@@ -1,12 +1,16 @@
 import 'server-only';
 import { cache } from 'react';
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
+import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { nextCookies } from 'better-auth/next-js';
 import { env } from '@/env';
 import { prisma } from './prisma';
+import { DEMO_USER } from './demo';
+import type { Role } from '@/generated/prisma/enums';
+import { can, DEMO_ROLE_COOKIE, isDemoRole, type Permission } from './permissions';
 
 export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
@@ -32,9 +36,50 @@ export const auth = betterAuth({
 /** The signed-in user's session, read once per request. */
 export const getSession = cache(async () => auth.api.getSession({ headers: await headers() }));
 
-/** The signed-in user; sends anyone else to the login page. */
-export async function requireUser() {
+export type CurrentUser = {
+  id: string;
+  name: string;
+  email: string;
+  /** The role in effect: for the demo account, the one picked in "View as". */
+  role: Role;
+  isDemo: boolean;
+};
+
+/** The signed-in user with their role, once per request; null when signed out. */
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const session = await getSession();
-  if (!session) redirect('/login');
-  return session.user;
+  if (!session) return null;
+  const { id, name, email } = session.user;
+  const isDemo = email === DEMO_USER.email;
+  let role: Role;
+  if (isDemo) {
+    const picked = (await cookies()).get(DEMO_ROLE_COOKIE)?.value;
+    role = isDemoRole(picked) ? picked : 'STOREKEEPER';
+  } else {
+    const row = await prisma.user.findUnique({ where: { id }, select: { role: true } });
+    role = row?.role ?? 'STOREKEEPER';
+  }
+  return { id, name, email, role, isDemo };
+});
+
+/** The signed-in user; sends anyone else to the login page. */
+export async function requireUser(): Promise<CurrentUser> {
+  const user = await getCurrentUser();
+  if (!user) redirect('/login');
+  return user;
+}
+
+/** Whether the signed-in user may do this (for showing or hiding controls). */
+export async function userCan(permission: Permission) {
+  return can((await requireUser()).role, permission);
+}
+
+/**
+ * For server actions: null if the user may do this, otherwise a message to
+ * show ("Accountants can't do this…").
+ */
+export async function forbidden(user: CurrentUser, permission: Permission) {
+  if (can(user.role, permission)) return null;
+  const t = await getTranslations('Roles');
+  return t('denied', { role: t(user.role) });
 }

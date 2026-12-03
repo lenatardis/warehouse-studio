@@ -75,3 +75,31 @@ test('receive → move → pick, recorded in the movement log', async ({ page })
     await expect(cells(i).nth(6)).toHaveText('Demo visitor');
   }
 });
+
+test('an accountant pays the receipt but cannot touch stock', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Try the demo' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page
+    .locator('aside')
+    .getByRole('group', { name: 'View as' })
+    .getByRole('button', { name: 'Accountant' })
+    .click();
+  await expect(
+    page.locator('aside').getByRole('button', { name: 'Accountant', pressed: true }),
+  ).toBeVisible();
+
+  // No stock operations for this role.
+  await page.goto('/cells/E-01-01');
+  await expect(page.getByRole('button', { name: /^Pick:/ })).toHaveCount(0);
+
+  // The receipt from the first test is unpaid; pay it in full.
+  await page.goto('/receipts');
+  await page.getByRole('link', { name: 'E2E-001' }).click();
+  await expect(page.locator('#payments-title + span')).toHaveText('Unpaid');
+  await expect(page.getByLabel(/^Amount/)).toHaveValue('25.00');
+  await page.getByLabel('Reference').fill('PP-E2E');
+  await page.getByRole('button', { name: 'Record payment' }).click();
+  await expect(page.locator('#payments-title + span')).toHaveText('Paid');
+  await expect(page.getByRole('button', { name: 'Record payment' })).toHaveCount(0);
+});

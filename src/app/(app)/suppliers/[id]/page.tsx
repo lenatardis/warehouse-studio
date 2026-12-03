@@ -1,3 +1,4 @@
+import { userCan } from '@/lib/auth';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getFormatter, getTranslations } from 'next-intl/server';
@@ -50,7 +51,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
         </Link>
       </div>
 
-      <section className="space-y-3">
+      <section className={(await userCan('suppliers')) ? 'space-y-3' : 'hidden'}>
         <h2 className="text-lg font-semibold">{t('edit')}</h2>
         <SupplierForm supplier={supplier} />
       </section>

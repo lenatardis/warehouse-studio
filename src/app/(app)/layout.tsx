@@ -39,14 +39,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
           <div className="space-y-3">
             <LanguageSwitcher />
-            <UserMenu name={user.name} email={user.email} />
+            <UserMenu user={user} />
           </div>
         </aside>
 
         {/* Top bar (below lg) */}
         <header className="dark sticky top-0 z-40 flex h-14 items-center justify-between gap-3 bg-sidebar px-4 text-foreground lg:hidden print:hidden">
           <div className="flex min-w-0 items-center gap-2">
-            <MobileMenu brand={brand} footer={<UserMenu name={user.name} email={user.email} />} />
+            <MobileMenu brand={brand} footer={<UserMenu user={user} />} />
             <Link href="/" className="truncate font-semibold">
               {t('name')}
             </Link>

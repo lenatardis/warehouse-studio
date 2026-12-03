@@ -1,3 +1,4 @@
+import { userCan } from '@/lib/auth';
 import Link from 'next/link';
 import { Package, SearchX } from 'lucide-react';
 import { EmptyState } from '@/components/EmptyState';
@@ -33,6 +34,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Q> 
       }
     : {};
 
+  const editable = await userCan('catalog');
   const [total, products] = await Promise.all([
     prisma.product.count({ where }),
     prisma.product.findMany({
@@ -59,7 +61,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Q> 
       <h1 className="text-2xl font-semibold">{t('title')}</h1>
 
       <SearchControls />
-      <AddProductForm />
+      {editable && <AddProductForm />}
 
       {products.length === 0 ? (
         q ? (
@@ -74,7 +76,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Q> 
       ) : (
         <ul className="divide-y">
           {products.map((p) => (
-            <ProductItem key={p.id} p={p} />
+            <ProductItem key={p.id} p={p} editable={editable} />
           ))}
         </ul>
       )}

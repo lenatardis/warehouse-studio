@@ -185,8 +185,16 @@ model Payment {
 // Sign-in (Better Auth). Field names follow Better Auth's core schema.
 // ---------------------------------------------------------------------------
 
+/// What a person may do (see src/lib/permissions.ts).
+enum Role {
+  ADMIN
+  STOREKEEPER
+  ACCOUNTANT
+}
+
 model User {
   id            String     @id
+  role          Role       @default(STOREKEEPER)
   name          String
   email         String     @unique
   emailVerified Boolean    @default(false)

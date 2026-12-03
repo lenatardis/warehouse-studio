@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { userCan } from '@/lib/auth';
 import { notFound } from 'next/navigation';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
@@ -38,6 +39,7 @@ export default async function CellPage({ params }: { params: Promise<{ code: str
   });
   if (!cell) notFound();
 
+  const allowStock = await userCan('stock');
   const [movements, allCells, t, tc, tu, tr, tm, format] = await Promise.all([
     prisma.movement.findMany({
       where: { unit: { cellId: cell.id } },
@@ -153,16 +155,18 @@ export default async function CellPage({ params }: { params: Promise<{ code: str
                       {format.number(u.qty)} {tu(u.variant.product.uom)}
                     </td>
                     <td className="py-2">
-                      <StockActions
-                        variantId={u.variantId}
-                        cellId={cell.id}
-                        cellCode={cell.code}
-                        sku={u.variant.product.sku}
-                        label={formatAttributes(u.variant.attributes)}
-                        available={u.qty}
-                        unit={tu(u.variant.product.uom)}
-                        cells={moveTargets}
-                      />
+                      {allowStock && (
+                        <StockActions
+                          variantId={u.variantId}
+                          cellId={cell.id}
+                          cellCode={cell.code}
+                          sku={u.variant.product.sku}
+                          label={formatAttributes(u.variant.attributes)}
+                          available={u.qty}
+                          unit={tu(u.variant.product.uom)}
+                          cells={moveTargets}
+                        />
+                      )}
                     </td>
                   </tr>
                 ))}

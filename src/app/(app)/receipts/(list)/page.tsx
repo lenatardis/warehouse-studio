@@ -1,3 +1,4 @@
+import { userCan } from '@/lib/auth';
 import Link from 'next/link';
 import { PackagePlus, SearchX } from 'lucide-react';
 import { EmptyState } from '@/components/EmptyState';
@@ -40,6 +41,7 @@ export default async function ReceiptsPage({
   };
 
   const showsPosted = !f.status || f.status === 'POSTED';
+  const canEnter = await userCan('receipts');
   const [t, format, suppliers, total, receipts, posted] = await Promise.all([
     getTranslations('Receipts'),
     getFormatter(),
@@ -90,12 +92,14 @@ export default async function ReceiptsPage({
               : t('summaryCount', { count: total })}
           </p>
         </div>
-        <Link
-          href="/receipts/new"
-          className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-        >
-          {t('new')}
-        </Link>
+        {canEnter && (
+          <Link
+            href="/receipts/new"
+            className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+          >
+            {t('new')}
+          </Link>
+        )}
       </div>
 
       <ReceiptFilters suppliers={suppliers} />

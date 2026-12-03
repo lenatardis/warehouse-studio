@@ -1,3 +1,4 @@
+import { userCan } from '@/lib/auth';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
@@ -40,6 +41,7 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
   });
   if (!product) notFound();
 
+  const editable = await userCan('catalog');
   const [t, tc, tu, format] = await Promise.all([
     getTranslations('ProductPage'),
     getTranslations('Common'),
@@ -114,7 +116,13 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
               </Link>
             </p>
           </div>
-          <VariantDialog productId={product.id} sku={product.sku} keySuggestions={keySuggestions} />
+          {editable && (
+            <VariantDialog
+              productId={product.id}
+              sku={product.sku}
+              keySuggestions={keySuggestions}
+            />
+          )}
         </div>
 
         {variants.length === 0 ? (
@@ -170,15 +178,17 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
                       {qty(v.total)}
                     </td>
                     <td className="py-2">
-                      <VariantActions
-                        productId={product.id}
-                        sku={product.sku}
-                        variantId={v.id}
-                        label={v.label}
-                        pairs={v.pairs}
-                        keySuggestions={keySuggestions}
-                        blockedReason={v.blockedReason}
-                      />
+                      {editable && (
+                        <VariantActions
+                          productId={product.id}
+                          sku={product.sku}
+                          variantId={v.id}
+                          label={v.label}
+                          pairs={v.pairs}
+                          keySuggestions={keySuggestions}
+                          blockedReason={v.blockedReason}
+                        />
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -188,7 +198,7 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
         )}
       </section>
 
-      <section aria-labelledby="details-heading" className="space-y-3">
+      <section aria-labelledby="details-heading" className={editable ? 'space-y-3' : 'hidden'}>
         <h2 id="details-heading" className="text-lg font-semibold">
           {t('details')}
         </h2>

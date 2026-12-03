@@ -12,7 +12,12 @@
  */
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient, type Currency, type UnitOfMeasure } from '../src/generated/prisma/client';
+import {
+  PrismaClient,
+  type Currency,
+  type Role,
+  type UnitOfMeasure,
+} from '../src/generated/prisma/client';
 import { checkTotals } from '../src/lib/receipts';
 import { centsToString, sumLinesCents, toCents } from '../src/lib/money';
 import { hashPassword } from 'better-auth/crypto';
@@ -763,11 +768,11 @@ const draftLines = (zone: Zone, count: number, currency: Currency): SimLine[] =>
 // ---------------------------------------------------------------------------
 
 /** Create the account, or reset its name and password; returns its id. */
-async function upsertUser(name: string, email: string, password: string) {
+async function upsertUser(name: string, email: string, password: string, role: Role) {
   const user = await prisma.user.upsert({
     where: { email },
-    create: { id: crypto.randomUUID(), name, email, emailVerified: true },
-    update: { name },
+    create: { id: crypto.randomUUID(), name, email, emailVerified: true, role },
+    update: { name, role },
     select: { id: true },
   });
   const hash = await hashPassword(password);
@@ -792,12 +797,17 @@ async function upsertUser(name: string, email: string, password: string) {
 }
 
 async function seedUsers() {
-  await upsertUser(DEMO_USER.name, DEMO_USER.email, DEMO_USER.password);
+  await upsertUser(DEMO_USER.name, DEMO_USER.email, DEMO_USER.password, 'STOREKEEPER');
   const { ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
   if (ADMIN_EMAIL && ADMIN_PASSWORD) {
     if (ADMIN_PASSWORD.length < 12)
       throw new Error('ADMIN_PASSWORD must be at least 12 characters');
-    return upsertUser(ADMIN_NAME || 'Admin', ADMIN_EMAIL.trim().toLowerCase(), ADMIN_PASSWORD);
+    return upsertUser(
+      ADMIN_NAME || 'Admin',
+      ADMIN_EMAIL.trim().toLowerCase(),
+      ADMIN_PASSWORD,
+      'ADMIN',
+    );
   }
   // Without ADMIN_* (e.g. the scheduled reseed, which only gets the database
   // address), keep the owner's existing account untouched and credit the demo
@@ -807,8 +817,12 @@ async function seedUsers() {
     orderBy: { createdAt: 'asc' },
     select: { id: true },
   });
-  if (!owner) console.warn('  No owner account (set ADMIN_EMAIL / ADMIN_PASSWORD to create one).');
-  return owner?.id ?? null;
+  if (!owner) {
+    console.warn('  No owner account (set ADMIN_EMAIL / ADMIN_PASSWORD to create one).');
+    return null;
+  }
+  await prisma.user.update({ where: { id: owner.id }, data: { role: 'ADMIN' } });
+  return owner.id;
 }
 
 async function main() {

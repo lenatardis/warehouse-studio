@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
-import { requireUser } from '@/lib/auth';
+import { forbidden, requireUser } from '@/lib/auth';
 import { Prisma } from '@/generated/prisma/client';
 import { Currency } from '@/generated/prisma/enums';
 import { isDecimal } from '@/lib/money';
@@ -96,6 +96,8 @@ export async function saveReceipt(
   version?: string,
 ): Promise<ReceiptActionState> {
   const user = await requireUser();
+  const denied = await forbidden(user, 'receipts');
+  if (denied) return { ok: false, message: denied };
   const [t, tr] = await Promise.all([
     getTranslations('Receipt.errors'),
     getTranslations('Receipt'),
@@ -155,6 +157,8 @@ export async function saveReceipt(
 
 export async function postReceiptAction(id: number, version?: string): Promise<ReceiptActionState> {
   const user = await requireUser();
+  const denied = await forbidden(user, 'receipts');
+  if (denied) return { ok: false, message: denied };
   const [t, tr, format] = await Promise.all([
     getTranslations('Receipt.errors'),
     getTranslations('Receipt'),
@@ -218,6 +222,8 @@ export async function postReceiptAction(id: number, version?: string): Promise<R
 
 export async function cancelReceiptAction(id: number): Promise<ReceiptActionState> {
   const user = await requireUser();
+  const denied = await forbidden(user, 'cancelReceipt');
+  if (denied) return { ok: false, message: denied };
   const [t, tr, format] = await Promise.all([
     getTranslations('Receipt.errors'),
     getTranslations('Receipt'),
@@ -265,7 +271,9 @@ export async function cancelReceiptAction(id: number): Promise<ReceiptActionStat
 
 /** Delete a draft (it never touched stock). Posted documents are kept forever. */
 export async function deleteDraftAction(id: number): Promise<ReceiptActionState> {
-  await requireUser();
+  const user = await requireUser();
+  const denied = await forbidden(user, 'receipts');
+  if (denied) return { ok: false, message: denied };
   const t = await getTranslations('Receipt.errors');
   const { count } = await prisma.receipt.deleteMany({ where: { id, status: 'DRAFT' } });
   if (count === 0) return { ok: false, message: t('notDraft') };
@@ -278,7 +286,9 @@ export async function nbuRateAction(
   currency: Currency,
   date: string,
 ): Promise<{ ok: true; rate: string } | { ok: false; message: string }> {
-  await requireUser();
+  const user = await requireUser();
+  const denied = await forbidden(user, 'receipts');
+  if (denied) return { ok: false, message: denied };
   const t = await getTranslations('Receipt.errors');
   if (currency === 'UAH' || !/^\d{4}-\d{2}-\d{2}$/.test(date))
     return { ok: false, message: t('dateInvalid') };
@@ -293,6 +303,8 @@ export async function addPaymentAction(
   input: { date: string; amount: string; note: string },
 ): Promise<ReceiptActionState> {
   const user = await requireUser();
+  const denied = await forbidden(user, 'payments');
+  if (denied) return { ok: false, message: denied };
   const [t, format] = await Promise.all([getTranslations('Payments'), getFormatter()]);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date) || Number.isNaN(Date.parse(input.date)))
     return { ok: false, message: t('errors.date') };
@@ -349,7 +361,9 @@ export async function deletePaymentAction(
   receiptId: number,
   paymentId: number,
 ): Promise<ReceiptActionState> {
-  await requireUser();
+  const user = await requireUser();
+  const denied = await forbidden(user, 'payments');
+  if (denied) return { ok: false, message: denied };
   const t = await getTranslations('Payments');
   const result = await deletePayment(prisma, paymentId);
   if (!result.ok) return { ok: false, message: t('errors.notFound') };

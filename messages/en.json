@@ -331,7 +331,8 @@
       "unknownCell": "no cell “{cell}”",
       "badQty": "quantity “{qty}” must be a whole number above 0",
       "badPrice": "price “{price}” must be a number with up to 4 decimals"
-    }
+    },
+    "notAllowed": "Receipts are entered by storekeepers. Your role can view them."
   },
   "Stock": {
     "pick": "Pick",
@@ -532,5 +533,14 @@
     },
     "owed": "Owed",
     "owedTotal": "Owed to suppliers"
+  },
+  "Roles": {
+    "ADMIN": "Admin",
+    "STOREKEEPER": "Storekeeper",
+    "ACCOUNTANT": "Accountant",
+    "denied": "You’re signed in as {role}, and that role can’t do this. Nothing was changed.",
+    "viewAs": "View as",
+    "viewAsHint": "Demo: try the app as each role.",
+    "yourRole": "Role: {role}"
   }
 }

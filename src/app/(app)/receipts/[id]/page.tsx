@@ -19,6 +19,8 @@ import { PaymentStatusBadge } from '@/components/PaymentStatusBadge';
 import { paymentStatus, sumPaidCents } from '@/lib/payables';
 import { DeletePaymentButton, PaymentForm } from '../Payments';
 import { todayInKyiv } from '../data';
+import { requireUser } from '@/lib/auth';
+import { can } from '@/lib/permissions';
 import { loadEditorOptions } from '../data';
 import { ReceiptEditor } from '../ReceiptEditor';
 
@@ -116,7 +118,8 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   );
 
   // ----- Draft: editable -----
-  if (receipt.status === 'DRAFT') {
+  const { role } = await requireUser();
+  if (receipt.status === 'DRAFT' && can(role, 'receipts')) {
     const options = await loadEditorOptions();
     return (
       <div className="container space-y-6">
@@ -301,11 +304,13 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
                           {p.createdBy?.name}
                         </td>
                         <td className="w-8 py-1 text-right">
-                          <DeletePaymentButton
-                            receiptId={receipt.id}
-                            paymentId={p.id}
-                            label={label}
-                          />
+                          {can(role, 'payments') && (
+                            <DeletePaymentButton
+                              receiptId={receipt.id}
+                              paymentId={p.id}
+                              label={label}
+                            />
+                          )}
                         </td>
                       </tr>
                     );
@@ -314,7 +319,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
               </table>
             </div>
           )}
-          {owedCents > 0n && (
+          {owedCents > 0n && can(role, 'payments') && (
             <PaymentForm
               receiptId={receipt.id}
               owed={centsToString(owedCents)}
@@ -325,7 +330,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
         </section>
       )}
 
-      <section className="space-y-3 print:hidden">
+      <section className={receipt.movements.length ? 'space-y-3 print:hidden' : 'hidden'}>
         <h2 className="text-lg font-semibold">{t('movements')}</h2>
         <div className="relative overflow-x-auto">
           <table className="w-full min-w-[40rem] text-sm">
@@ -373,7 +378,9 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
       {receipt.status === 'POSTED' && (
         <div className="space-y-2 border-t pt-4 print:hidden">
           <p className="max-w-2xl text-sm text-muted-foreground">{t('readOnly')}</p>
-          <CancelReceiptButton id={receipt.id} number={receipt.number} />
+          {can(role, 'cancelReceipt') && (
+            <CancelReceiptButton id={receipt.id} number={receipt.number} />
+          )}
         </div>
       )}
     </div>

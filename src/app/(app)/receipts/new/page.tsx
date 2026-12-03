@@ -1,10 +1,15 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
+import { userCan } from '@/lib/auth';
 import { loadEditorOptions, todayInKyiv } from '../data';
 import { ReceiptEditor } from '../ReceiptEditor';
 
 export default async function NewReceiptPage() {
-  const [t, options] = await Promise.all([getTranslations('Receipt'), loadEditorOptions()]);
+  const [t, options, allowed] = await Promise.all([
+    getTranslations('Receipt'),
+    loadEditorOptions(),
+    userCan('receipts'),
+  ]);
   return (
     <div className="container space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -16,19 +21,23 @@ export default async function NewReceiptPage() {
           {t('back')}
         </Link>
       </div>
-      <ReceiptEditor
-        options={options}
-        initial={{
-          supplierId: '',
-          number: '',
-          date: todayInKyiv(),
-          currency: 'UAH',
-          exchangeRate: '1',
-          docTotal: '',
-          comment: '',
-          lines: [{ key: 'first', variantId: '', cellId: '', qty: '', unitPrice: '' }],
-        }}
-      />
+      {!allowed ? (
+        <p className="text-sm text-muted-foreground">{t('notAllowed')}</p>
+      ) : (
+        <ReceiptEditor
+          options={options}
+          initial={{
+            supplierId: '',
+            number: '',
+            date: todayInKyiv(),
+            currency: 'UAH',
+            exchangeRate: '1',
+            docTotal: '',
+            comment: '',
+            lines: [{ key: 'first', variantId: '', cellId: '', qty: '', unitPrice: '' }],
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -19,9 +19,18 @@ regularly.
   full they are. Small parts are counted in pieces, cable on reels in metres.
 - **Supplier receipts.** A receipt is a draft until it's posted. The editor shows line totals
   live, checks them against the total printed on the supplier's invoice, warns before a cell
-  overflows, and converts USD/EUR documents to UAH at the rate stored on the receipt.
+  overflows and suggests cells in the same aisle that have room, and converts USD/EUR documents
+  to UAH at the rate stored on the receipt (one click fetches the National Bank of Ukraine's
+  official rate for the document's date). Lines can be imported from a CSV file, and a posted
+  receipt prints as a document with signature lines.
   Posting adds every line to stock in one transaction. A posted receipt can be cancelled,
   which writes reversal movements, but only while its stock is still in the cells.
+- **Payables.** Payments to suppliers are recorded against posted receipts, in the receipt's
+  currency, and can't exceed what's owed. Receipts show Unpaid / Partly paid / Paid; suppliers
+  and the dashboard show what's still owed.
+- **Roles.** Storekeepers handle goods (receipts, stock operations, the catalogue), accountants
+  handle money (payments, cancelling receipts, suppliers). Every server action checks the role,
+  and the UI hides what a role can't use. The demo has a **View as** switch to try both.
 - **Stock operations.** Pick (an order shipped), move between cells, and adjust after a
   stocktake (a reason is required). Stock never goes below zero and a cell never goes over
   capacity, even when two people act at the same moment.
@@ -30,8 +39,8 @@ regularly.
 - **Products and variants.** Variants are told apart by technical attributes (package,
   tolerance, voltage, length…). Anything with history can't be deleted, so the log stays
   complete.
-- **Dashboard.** Average cell fill, fill by aisle, low stock, weekly activity and the latest
-  operations.
+- **Dashboard.** Average cell fill, what's owed to suppliers, fill by aisle, low stock, weekly
+  activity and the latest operations.
 - English and Ukrainian UI, usable on a phone.
 
 | Receipt with a total that doesn't match the invoice   | Movement log                                    |
@@ -99,6 +108,7 @@ erDiagram
     Receipt |o--o{ Movement : "posted or cancelled as"
     User |o--o{ Movement : made
     User |o--o{ Receipt : entered
+    Receipt ||--o{ Payment : "paid by"
 
     Product {
         string sku UK
@@ -132,6 +142,11 @@ erDiagram
     ReceiptLine {
         int qty
         decimal unitPrice
+    }
+    Payment {
+        date date
+        decimal amount "in the receipt's currency"
+        string note
     }
 ```
 
@@ -191,8 +206,5 @@ Studio).
 
 ## Future ideas
 
-- Prefill exchange rates from the National Bank of Ukraine
-- Suggest cells with room when a receipt line doesn't fit
-- Supplier payables, CSV import of receipts, printable documents
-- Roles (storekeeper / accountant)
 - Several warehouses, barcode scanning, real-time updates between users
+- Payment due dates and an overdue list

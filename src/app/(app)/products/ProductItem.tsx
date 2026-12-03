@@ -12,7 +12,7 @@ import { useTranslations } from 'next-intl';
 type P = { id: number; sku: string; name: string };
 const initial: ActionState = { ok: false, message: '' };
 
-export function ProductItem({ p }: { p: P }) {
+export function ProductItem({ p, editable }: { p: P; editable: boolean }) {
   const t = useTranslations('Common');
   const tp = useTranslations('Products');
   const [editing, setEditing] = useState(false);
@@ -55,7 +55,7 @@ export function ProductItem({ p }: { p: P }) {
               <span className="font-mono">{p.sku}</span> — {p.name}
             </Link>
           </div>
-          <div className="flex gap-2">
+          <div className={editable ? 'flex gap-2' : 'hidden'}>
             <Button variant="outline" onClick={() => setEditing(true)}>
               {t('edit')}
             </Button>

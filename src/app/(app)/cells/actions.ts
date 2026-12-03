@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
-import { requireUser } from '@/lib/auth';
+import { forbidden, requireUser } from '@/lib/auth';
 import { adjustStock, moveStock, pickStock, type StockResult } from '@/lib/stock';
 import type { ActionState } from '@/app/(app)/products/actions';
 
@@ -28,6 +28,8 @@ export type StockInput = z.input<typeof StockInput>;
 
 export async function stockAction(input: StockInput): Promise<ActionState> {
   const user = await requireUser();
+  const denied = await forbidden(user, 'stock');
+  if (denied) return { ok: false, message: denied };
   const [t, ts, format] = await Promise.all([
     getTranslations('Stock.errors'),
     getTranslations('Stock'),

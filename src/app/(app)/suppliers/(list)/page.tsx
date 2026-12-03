@@ -1,3 +1,4 @@
+import { userCan } from '@/lib/auth';
 import { Truck } from 'lucide-react';
 import { EmptyState } from '@/components/EmptyState';
 import Link from 'next/link';
@@ -40,7 +41,7 @@ export default async function SuppliersPage() {
     <div className="container space-y-8">
       <h1 className="text-2xl font-semibold">{t('title')}</h1>
 
-      <SupplierForm />
+      {(await userCan('suppliers')) && <SupplierForm />}
 
       {suppliers.length === 0 ? (
         <EmptyState icon={Truck} title={t('empty')} text={t('emptyText')} />
