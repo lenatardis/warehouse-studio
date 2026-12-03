@@ -15,8 +15,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="min-h-dvh antialiased">
         <NextIntlClientProvider>
           <header className="border-b">
-            <div className="container flex h-14 items-center justify-between py-0">
-              <div className="flex items-center gap-2 sm:gap-6">
+            <div className="container flex h-14 items-center justify-between gap-3 py-0">
+              <div className="flex min-w-0 items-center gap-2 sm:gap-6">
                 <Link href="/" className="hidden font-semibold whitespace-nowrap sm:block">
                   {t('name')}
                 </Link>

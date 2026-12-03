@@ -1,0 +1,248 @@
+'use server';
+
+import { z } from 'zod';
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { getFormatter, getTranslations } from 'next-intl/server';
+import { prisma } from '@/lib/prisma';
+import { Prisma } from '@/generated/prisma/client';
+import { Currency } from '@/generated/prisma/enums';
+import { isDecimal } from '@/lib/money';
+import { cancelReceipt, postReceipt } from '@/lib/receipts';
+
+export type ReceiptActionState = { ok: boolean; message: string; id?: number };
+
+export type ReceiptInput = {
+  id?: number;
+  supplierId: string;
+  number: string;
+  date: string;
+  currency: Currency;
+  exchangeRate: string;
+  docTotal: string;
+  comment: string;
+  lines: { variantId: string; cellId: string; qty: string; unitPrice: string }[];
+};
+
+type T = Awaited<ReturnType<typeof getTranslations<'Receipt.errors'>>>;
+
+function receiptSchema(t: T) {
+  const line = z.object({
+    variantId: z.string(),
+    cellId: z.string(),
+    qty: z.string(),
+    unitPrice: z.string(),
+  });
+  return z
+    .object({
+      id: z.number().int().positive().optional(),
+      supplierId: z.coerce
+        .number({ error: t('supplierRequired') })
+        .int()
+        .positive(t('supplierRequired')),
+      number: z.string().trim().min(1, t('numberRequired')).max(50),
+      date: z.iso.date(t('dateInvalid')),
+      currency: z.enum(Currency),
+      exchangeRate: z.string().trim(),
+      docTotal: z
+        .string()
+        .trim()
+        .refine((v) => isDecimal(v, 2), t('totalInvalid')),
+      comment: z
+        .string()
+        .trim()
+        .max(500)
+        .transform((v) => v || null),
+      lines: z.array(line).max(200, t('tooManyLines')),
+    })
+    .superRefine((r, ctx) => {
+      const rateOk =
+        r.currency === 'UAH' || (isDecimal(r.exchangeRate, 6) && Number(r.exchangeRate) > 0);
+      if (!rateOk)
+        ctx.addIssue({ code: 'custom', path: ['exchangeRate'], message: t('rateInvalid') });
+      r.lines.forEach((l, i) => {
+        const n = i + 1;
+        const issue = (message: string) =>
+          ctx.addIssue({ code: 'custom', path: ['lines', i], message });
+        if (!/^\d+$/.test(l.variantId) || !/^\d+$/.test(l.cellId))
+          issue(t('lineIncomplete', { n }));
+        else if (!/^\d+$/.test(l.qty.trim()) || Number(l.qty) < 1 || Number(l.qty) > 1_000_000)
+          issue(t('qtyInvalid', { n }));
+        else if (!isDecimal(l.unitPrice, 4)) issue(t('priceInvalid', { n }));
+      });
+    });
+}
+
+const isPrismaError = (e: unknown, code: string) =>
+  e instanceof Prisma.PrismaClientKnownRequestError && e.code === code;
+
+/** Create a draft, or replace the header and lines of an existing draft. */
+export async function saveReceipt(input: ReceiptInput): Promise<ReceiptActionState> {
+  const [t, tr] = await Promise.all([
+    getTranslations('Receipt.errors'),
+    getTranslations('Receipt'),
+  ]);
+  const parsed = receiptSchema(t).safeParse(input);
+  if (!parsed.success)
+    return { ok: false, message: parsed.error.issues[0]?.message ?? t('failed') };
+
+  const { id, lines, ...header } = parsed.data;
+  const data = {
+    ...header,
+    date: new Date(`${header.date}T00:00:00Z`),
+    exchangeRate: header.currency === 'UAH' ? '1' : header.exchangeRate,
+  };
+  const lineRows = lines.map((l, i) => ({
+    position: i + 1,
+    variantId: Number(l.variantId),
+    cellId: Number(l.cellId),
+    qty: Number(l.qty),
+    unitPrice: l.unitPrice.trim(),
+  }));
+
+  try {
+    if (id === undefined) {
+      const created = await prisma.receipt.create({
+        data: { ...data, lines: { create: lineRows } },
+        select: { id: true },
+      });
+      revalidatePath('/receipts');
+      return { ok: true, message: tr('saved'), id: created.id };
+    }
+
+    const saved = await prisma.$transaction(async (tx) => {
+      // Lock the row so a draft can't be edited while someone posts it.
+      const rows = await tx.$queryRaw<{ status: string }[]>`
+        SELECT status::text AS status FROM "Receipt" WHERE id = ${id} FOR UPDATE`;
+      if (rows[0]?.status !== 'DRAFT') return false;
+      await tx.receiptLine.deleteMany({ where: { receiptId: id } });
+      await tx.receipt.update({
+        where: { id },
+        data: { ...data, lines: { create: lineRows } },
+      });
+      return true;
+    });
+    if (!saved) return { ok: false, message: t('notDraft') };
+  } catch (e) {
+    if (isPrismaError(e, 'P2002')) return { ok: false, message: t('numberTaken') };
+    console.error('saveReceipt failed', e);
+    return { ok: false, message: t('failed') };
+  }
+
+  revalidatePath('/receipts');
+  revalidatePath(`/receipts/${id}`);
+  return { ok: true, message: tr('saved'), id };
+}
+
+export async function postReceiptAction(id: number): Promise<ReceiptActionState> {
+  const [t, tr, format] = await Promise.all([
+    getTranslations('Receipt.errors'),
+    getTranslations('Receipt'),
+    getFormatter(),
+  ]);
+  const receipt = await prisma.receipt.findUnique({ where: { id }, select: { currency: true } });
+  if (!receipt) return { ok: false, message: t('notFound') };
+  const money = (amount: string) =>
+    format.number(Number(amount), { style: 'currency', currency: receipt.currency });
+
+  let result;
+  try {
+    result = await postReceipt(prisma, id);
+  } catch (e) {
+    console.error('postReceipt failed', e);
+    return { ok: false, message: t('failed') };
+  }
+  if (!result.ok) {
+    const e = result.error;
+    switch (e.code) {
+      case 'NOT_FOUND':
+        return { ok: false, message: t('notFound') };
+      case 'NOT_DRAFT':
+        return { ok: false, message: t('notDraft') };
+      case 'NO_LINES':
+        return { ok: false, message: t('noLines') };
+      case 'TOTAL_MISMATCH':
+        return {
+          ok: false,
+          message: t('totalMismatch', {
+            doc: money(e.docTotal),
+            lines: money(e.linesTotal),
+            diff: money(e.difference),
+          }),
+        };
+      case 'OVER_CAPACITY':
+        return {
+          ok: false,
+          message: t('overCapacity', {
+            cells: e.cells
+              .map((c) =>
+                t('overCapacityCell', {
+                  code: c.code,
+                  free: format.number(Math.max(0, c.capacity - c.current)),
+                  incoming: format.number(c.incoming),
+                }),
+              )
+              .join(', '),
+          }),
+        };
+    }
+  }
+
+  revalidatePath('/receipts');
+  revalidatePath(`/receipts/${id}`);
+  revalidatePath('/cells', 'layout');
+  return { ok: true, message: tr('posted') };
+}
+
+export async function cancelReceiptAction(id: number): Promise<ReceiptActionState> {
+  const [t, tr, format] = await Promise.all([
+    getTranslations('Receipt.errors'),
+    getTranslations('Receipt'),
+    getFormatter(),
+  ]);
+  let result;
+  try {
+    result = await cancelReceipt(prisma, id);
+  } catch (e) {
+    console.error('cancelReceipt failed', e);
+    return { ok: false, message: t('failed') };
+  }
+  if (!result.ok) {
+    const e = result.error;
+    switch (e.code) {
+      case 'NOT_FOUND':
+        return { ok: false, message: t('notFound') };
+      case 'NOT_POSTED':
+        return { ok: false, message: t('notPosted') };
+      case 'ALREADY_PICKED':
+        return {
+          ok: false,
+          message: t('alreadyPicked', {
+            units: e.units
+              .map((u) =>
+                t('alreadyPickedUnit', {
+                  cell: u.cellCode,
+                  needed: format.number(u.needed),
+                  available: format.number(u.available),
+                }),
+              )
+              .join(', '),
+          }),
+        };
+    }
+  }
+
+  revalidatePath('/receipts');
+  revalidatePath(`/receipts/${id}`);
+  revalidatePath('/cells', 'layout');
+  return { ok: true, message: tr('cancelled') };
+}
+
+/** Delete a draft (it never touched stock). Posted documents are kept forever. */
+export async function deleteDraftAction(id: number): Promise<ReceiptActionState> {
+  const t = await getTranslations('Receipt.errors');
+  const { count } = await prisma.receipt.deleteMany({ where: { id, status: 'DRAFT' } });
+  if (count === 0) return { ok: false, message: t('notDraft') };
+  revalidatePath('/receipts');
+  redirect('/receipts');
+}

@@ -1,0 +1,67 @@
+import Link from 'next/link';
+import { getFormatter, getTranslations } from 'next-intl/server';
+import { prisma } from '@/lib/prisma';
+import { SupplierForm } from './SupplierForm';
+
+export default async function SuppliersPage() {
+  const [t, format, suppliers] = await Promise.all([
+    getTranslations('Suppliers'),
+    getFormatter(),
+    prisma.supplier.findMany({
+      orderBy: { name: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        contact: true,
+        _count: { select: { receipts: true } },
+        receipts: { orderBy: { date: 'desc' }, take: 1, select: { date: true } },
+      },
+    }),
+  ]);
+
+  return (
+    <div className="container space-y-8">
+      <h1 className="text-2xl font-semibold">{t('title')}</h1>
+
+      <SupplierForm />
+
+      {suppliers.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t('empty')}</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="text-left text-muted-foreground">
+              <tr className="border-b">
+                <th className="py-2 pr-4 font-normal">{t('name')}</th>
+                <th className="py-2 pr-4 font-normal">{t('contact')}</th>
+                <th className="py-2 pr-4 text-right font-normal">{t('receipts')}</th>
+                <th className="py-2 text-right font-normal">{t('lastReceipt')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {suppliers.map((s) => (
+                <tr key={s.id} className="border-b last:border-0">
+                  <td className="py-2 pr-4">
+                    <Link href={`/suppliers/${s.id}`} className="font-medium hover:underline">
+                      {s.name}
+                    </Link>
+                  </td>
+                  <td className="py-2 pr-4 text-muted-foreground">{s.contact ?? '—'}</td>
+                  <td className="py-2 pr-4 text-right tabular-nums">{s._count.receipts}</td>
+                  <td className="py-2 text-right whitespace-nowrap tabular-nums">
+                    {s.receipts[0]
+                      ? format.dateTime(s.receipts[0].date, {
+                          dateStyle: 'medium',
+                          timeZone: 'UTC',
+                        })
+                      : '—'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

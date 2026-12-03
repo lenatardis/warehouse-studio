@@ -1,0 +1,486 @@
+'use client';
+
+import { useId, useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import { useFormatter, useTranslations } from 'next-intl';
+import { toast } from 'sonner';
+import { Trash2 } from 'lucide-react';
+import { Currency } from '@/generated/prisma/enums';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { cn } from '@/lib/utils';
+import { centsToNumber, isDecimal, lineTotalCents, toBaseCents, toCents } from '@/lib/money';
+import type { EditorOptions } from './data';
+import { deleteDraftAction, postReceiptAction, saveReceipt, type ReceiptInput } from './actions';
+
+type Line = ReceiptInput['lines'][number] & { key: string };
+export type EditorValue = Omit<ReceiptInput, 'id' | 'lines'> & { lines: Line[] };
+
+const FIELD = 'h-9 w-full rounded-md border bg-background px-2 text-sm';
+let nextKey = 0;
+const newLine = (): Line => ({
+  key: `l${nextKey++}`,
+  variantId: '',
+  cellId: '',
+  qty: '',
+  unitPrice: '',
+});
+
+/** A line as the server action takes it (without the React key). */
+const toInput = (l: Line): ReceiptInput['lines'][number] => ({
+  variantId: l.variantId,
+  cellId: l.cellId,
+  qty: l.qty,
+  unitPrice: l.unitPrice,
+});
+
+/** Comparable snapshot: what would be saved (ignores React keys). */
+const snapshot = (v: EditorValue) => JSON.stringify({ ...v, lines: v.lines.map(toInput) });
+
+const validQty = (qty: string) => /^\d+$/.test(qty.trim()) && Number(qty) >= 1;
+
+export function ReceiptEditor({
+  id,
+  initial,
+  options,
+}: {
+  /** Undefined for a new document. */
+  id?: number;
+  initial: EditorValue;
+  options: EditorOptions;
+}) {
+  const t = useTranslations('Receipt');
+  const tu = useTranslations('Units');
+  const format = useFormatter();
+  const router = useRouter();
+  const uid = useId();
+  const [value, setValue] = useState(initial);
+  const [saved, setSaved] = useState(() => snapshot(initial));
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pending, startTransition] = useTransition();
+  const [busy, setBusy] = useState<'save' | 'post' | 'delete' | null>(null);
+
+  const dirty = snapshot(value) !== saved;
+  const cur = value.currency;
+  const money = (cents: bigint, currency: string = cur) =>
+    format.number(centsToNumber(cents), { style: 'currency', currency });
+
+  // ----- derived numbers -------------------------------------------------
+  const lineCents = value.lines.map((l) =>
+    validQty(l.qty) && isDecimal(l.unitPrice, 4)
+      ? lineTotalCents(Number(l.qty), l.unitPrice)
+      : null,
+  );
+  const linesTotal = lineCents.reduce<bigint>((s, c) => s + (c ?? 0n), 0n);
+  const docCents = isDecimal(value.docTotal, 2) ? toCents(value.docTotal) : null;
+  const rateOk =
+    cur === 'UAH' || (isDecimal(value.exchangeRate, 6) && Number(value.exchangeRate) > 0);
+
+  // Free room per cell after everything this document puts there.
+  const incoming = new Map<string, number>();
+  for (const l of value.lines)
+    if (l.cellId && validQty(l.qty))
+      incoming.set(l.cellId, (incoming.get(l.cellId) ?? 0) + Number(l.qty));
+  const cellById = new Map(options.cells.map((c) => [String(c.id), c]));
+  const overBy = (cellId: string) => {
+    const c = cellById.get(cellId);
+    return c ? c.used + (incoming.get(cellId) ?? 0) - c.capacity : 0;
+  };
+
+  const uomOf = new Map(
+    options.products.flatMap((p) => p.variants.map((v) => [String(v.id), p.uom] as const)),
+  );
+
+  // ----- editing -----------------------------------------------------------
+  const setHeader = <K extends keyof EditorValue>(key: K, v: EditorValue[K]) => {
+    setNotice(null);
+    setValue((prev) => ({ ...prev, [key]: v }));
+  };
+  const setCurrency = (currency: Currency) => {
+    setNotice(null);
+    setValue((prev) => ({
+      ...prev,
+      currency,
+      exchangeRate: currency === 'UAH' ? '1' : (options.lastRates[currency] ?? ''),
+    }));
+  };
+  const setSupplier = (supplierId: string) => {
+    const usual = options.suppliers.find((s) => String(s.id) === supplierId)?.currency;
+    // On a new document, switch to the currency this supplier usually invoices in.
+    if (id === undefined && usual && usual !== value.currency) setCurrency(usual);
+    setHeader('supplierId', supplierId);
+  };
+  const setLine = (key: string, patch: Partial<Line>) => {
+    setNotice(null);
+    setValue((prev) => ({
+      ...prev,
+      lines: prev.lines.map((l) => (l.key === key ? { ...l, ...patch } : l)),
+    }));
+  };
+  const addLine = () => setValue((prev) => ({ ...prev, lines: [...prev.lines, newLine()] }));
+  const removeLine = (key: string) =>
+    setValue((prev) => ({ ...prev, lines: prev.lines.filter((l) => l.key !== key) }));
+
+  // ----- actions ------------------------------------------------------------
+  const checkTotals = () => {
+    if (docCents === null) return setNotice({ ok: false, text: t('errors.totalInvalid') });
+    const diff = docCents - linesTotal;
+    setNotice(
+      diff === 0n
+        ? { ok: true, text: t('totalsOk', { total: money(linesTotal) }) }
+        : {
+            ok: false,
+            text: t('totalsMismatch', {
+              doc: money(docCents),
+              lines: money(linesTotal),
+              diff: money(diff),
+            }),
+          },
+    );
+  };
+
+  const save = () => {
+    if (!dirty) return toast.info(t('noChanges'));
+    setBusy('save');
+    startTransition(async () => {
+      const { lines, ...header } = value;
+      const result = await saveReceipt({
+        ...header,
+        id,
+        lines: lines.map(toInput),
+      });
+      setBusy(null);
+      if (!result.ok) {
+        setNotice({ ok: false, text: result.message });
+        return;
+      }
+      toast.success(result.message);
+      if (id === undefined && result.id) {
+        router.push(`/receipts/${result.id}`);
+      } else {
+        setSaved(snapshot(value));
+        router.refresh();
+      }
+    });
+  };
+
+  const post = () => {
+    if (id === undefined || dirty) return setNotice({ ok: false, text: t('unsaved') });
+    if (!confirm(t('confirmPost', { number: value.number }))) return;
+    setBusy('post');
+    startTransition(async () => {
+      const result = await postReceiptAction(id);
+      setBusy(null);
+      if (result.ok) {
+        toast.success(result.message);
+        router.refresh();
+      } else {
+        setNotice({ ok: false, text: result.message });
+      }
+    });
+  };
+
+  const remove = () => {
+    if (id === undefined || !confirm(t('confirmDelete'))) return;
+    setBusy('delete');
+    startTransition(async () => {
+      // Redirects to the list on success.
+      const result = await deleteDraftAction(id);
+      setBusy(null);
+      if (!result.ok) setNotice({ ok: false, text: result.message });
+    });
+  };
+
+  const field = (name: string) => `${uid}-${name}`;
+
+  return (
+    <div className="space-y-8">
+      {/* ----- header ----- */}
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-2">
+          <Label htmlFor={field('supplier')}>{t('supplier')}</Label>
+          <select
+            id={field('supplier')}
+            className={FIELD}
+            value={value.supplierId}
+            onChange={(e) => setSupplier(e.target.value)}
+          >
+            <option value="">{t('chooseSupplier')}</option>
+            {options.suppliers.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor={field('number')}>{t('number')}</Label>
+          <Input
+            id={field('number')}
+            value={value.number}
+            maxLength={50}
+            placeholder={t('numberHint')}
+            onChange={(e) => setHeader('number', e.target.value)}
+          />
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor={field('date')}>{t('date')}</Label>
+          <Input
+            id={field('date')}
+            type="date"
+            value={value.date}
+            onChange={(e) => setHeader('date', e.target.value)}
+          />
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor={field('currency')}>{t('currency')}</Label>
+          <select
+            id={field('currency')}
+            className={FIELD}
+            value={cur}
+            onChange={(e) => setCurrency(e.target.value as Currency)}
+          >
+            {Object.values(Currency).map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </div>
+        {cur !== 'UAH' && (
+          <div className="grid gap-2">
+            <Label htmlFor={field('rate')}>{t('rate', { currency: cur })}</Label>
+            <Input
+              id={field('rate')}
+              inputMode="decimal"
+              value={value.exchangeRate}
+              aria-invalid={!rateOk}
+              aria-describedby={field('rate-hint')}
+              onChange={(e) => setHeader('exchangeRate', e.target.value.replace(',', '.'))}
+            />
+            <p id={field('rate-hint')} className="text-xs text-muted-foreground">
+              {t('rateHint')}
+            </p>
+          </div>
+        )}
+        <div className="grid gap-2">
+          <Label htmlFor={field('total')}>{t('docTotal', { currency: cur })}</Label>
+          <Input
+            id={field('total')}
+            inputMode="decimal"
+            value={value.docTotal}
+            aria-invalid={value.docTotal !== '' && docCents === null}
+            aria-describedby={field('total-hint')}
+            onChange={(e) => setHeader('docTotal', e.target.value.replace(',', '.'))}
+          />
+          <p id={field('total-hint')} className="text-xs text-muted-foreground">
+            {t('docTotalHint')}
+          </p>
+        </div>
+        <div className="grid gap-2 sm:col-span-2 lg:col-span-3">
+          <Label htmlFor={field('comment')}>{t('comment')}</Label>
+          <Input
+            id={field('comment')}
+            value={value.comment}
+            maxLength={500}
+            onChange={(e) => setHeader('comment', e.target.value)}
+          />
+        </div>
+      </section>
+
+      {/* ----- lines ----- */}
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">{t('lines')}</h2>
+        {value.lines.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t('noLines')}</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[52rem] text-sm">
+              <thead className="text-left text-muted-foreground">
+                <tr className="border-b">
+                  <th className="w-8 py-2 pr-2 font-normal">#</th>
+                  <th className="py-2 pr-2 font-normal">{t('colVariant')}</th>
+                  <th className="w-44 py-2 pr-2 font-normal">{t('colCell')}</th>
+                  <th className="w-24 py-2 pr-2 font-normal">{t('colQty')}</th>
+                  <th className="w-28 py-2 pr-2 font-normal">{t('colPrice')}</th>
+                  <th className="w-28 py-2 pr-2 text-right font-normal">{t('colAmount')}</th>
+                  <th className="w-10 py-2" />
+                </tr>
+              </thead>
+              <tbody>
+                {value.lines.map((l, i) => {
+                  const over = l.cellId ? overBy(l.cellId) : 0;
+                  const uom = uomOf.get(l.variantId);
+                  const n = i + 1;
+                  return (
+                    <tr key={l.key} className="border-b align-top last:border-0">
+                      <td className="py-2 pt-4 pr-2 text-muted-foreground tabular-nums">{n}</td>
+                      <td className="py-2 pr-2">
+                        <select
+                          aria-label={`${t('colVariant')} ${n}`}
+                          className={FIELD}
+                          value={l.variantId}
+                          onChange={(e) => setLine(l.key, { variantId: e.target.value })}
+                        >
+                          <option value="">{t('chooseVariant')}</option>
+                          {options.products.map((p) => (
+                            <optgroup key={p.sku} label={`${p.sku} — ${p.name}`}>
+                              {p.variants.map((v) => (
+                                <option key={v.id} value={v.id}>
+                                  {p.sku} · {v.label}
+                                </option>
+                              ))}
+                            </optgroup>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="py-2 pr-2">
+                        <select
+                          aria-label={`${t('colCell')} ${n}`}
+                          aria-invalid={over > 0}
+                          className={cn(FIELD, over > 0 && 'border-rose-500')}
+                          value={l.cellId}
+                          onChange={(e) => setLine(l.key, { cellId: e.target.value })}
+                        >
+                          <option value="">{t('chooseCell')}</option>
+                          {options.cells.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {t('cellOption', {
+                                code: c.code,
+                                free: format.number(Math.max(0, c.capacity - c.used)),
+                              })}
+                            </option>
+                          ))}
+                        </select>
+                        {over > 0 && (
+                          <p className="mt-1 text-xs text-rose-600">
+                            {t('overCell', {
+                              code: cellById.get(l.cellId)!.code,
+                              over: format.number(over),
+                            })}
+                          </p>
+                        )}
+                      </td>
+                      <td className="py-2 pr-2">
+                        <div className="flex items-center gap-1">
+                          <Input
+                            aria-label={`${t('colQty')} ${n}`}
+                            inputMode="numeric"
+                            value={l.qty}
+                            aria-invalid={l.qty !== '' && !validQty(l.qty)}
+                            onChange={(e) => setLine(l.key, { qty: e.target.value })}
+                            className="text-right tabular-nums"
+                          />
+                          {uom && <span className="text-xs text-muted-foreground">{tu(uom)}</span>}
+                        </div>
+                      </td>
+                      <td className="py-2 pr-2">
+                        <Input
+                          aria-label={`${t('colPrice')} ${n}`}
+                          inputMode="decimal"
+                          value={l.unitPrice}
+                          aria-invalid={l.unitPrice !== '' && !isDecimal(l.unitPrice, 4)}
+                          onChange={(e) =>
+                            setLine(l.key, { unitPrice: e.target.value.replace(',', '.') })
+                          }
+                          className="text-right tabular-nums"
+                        />
+                      </td>
+                      <td className="py-2 pt-4 pr-2 text-right whitespace-nowrap tabular-nums">
+                        {lineCents[i] !== null && lineCents[i] !== undefined
+                          ? money(lineCents[i])
+                          : '—'}
+                      </td>
+                      <td className="py-2 pt-3">
+                        <button
+                          type="button"
+                          onClick={() => removeLine(l.key)}
+                          aria-label={t('removeLine', { n })}
+                          title={t('removeLine', { n })}
+                          className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                        >
+                          <Trash2 aria-hidden className="size-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <Button type="button" variant="outline" onClick={addLine}>
+          {t('addLine')}
+        </Button>
+      </section>
+
+      {/* ----- totals ----- */}
+      <section className="ml-auto max-w-sm space-y-1.5 text-sm tabular-nums">
+        <div className="flex justify-between gap-4">
+          <span className="text-muted-foreground">{t('linesTotal')}</span>
+          <span>{money(linesTotal)}</span>
+        </div>
+        <div className="flex justify-between gap-4">
+          <span className="text-muted-foreground">{t('docTotalShort')}</span>
+          <span>{docCents === null ? '—' : money(docCents)}</span>
+        </div>
+        {docCents !== null && docCents !== linesTotal && (
+          <div className="flex justify-between gap-4 font-medium text-rose-700">
+            <span>{t('difference')}</span>
+            <span>{money(docCents - linesTotal)}</span>
+          </div>
+        )}
+        {cur !== 'UAH' && rateOk && (
+          <div className="flex justify-between gap-4 border-t pt-1.5">
+            <span className="text-muted-foreground">{t('inBase')}</span>
+            <span>{money(toBaseCents(linesTotal, value.exchangeRate), 'UAH')}</span>
+          </div>
+        )}
+      </section>
+
+      {/* ----- actions ----- */}
+      <div className="space-y-3 border-t pt-4">
+        {notice && (
+          <p
+            role={notice.ok ? 'status' : 'alert'}
+            className={cn('text-sm', notice.ok ? 'text-emerald-700' : 'text-rose-700')}
+          >
+            {notice.text}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" onClick={save} disabled={pending} aria-busy={busy === 'save'}>
+            {busy === 'save' ? t('saving') : t('save')}
+          </Button>
+          <Button type="button" variant="outline" onClick={checkTotals} disabled={pending}>
+            {t('checkTotals')}
+          </Button>
+          {id !== undefined && (
+            <>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={post}
+                disabled={pending}
+                aria-busy={busy === 'post'}
+              >
+                {busy === 'post' ? t('posting') : t('post')}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={remove}
+                disabled={pending}
+                aria-busy={busy === 'delete'}
+                className="ml-auto text-rose-700"
+              >
+                {t('deleteDraft')}
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

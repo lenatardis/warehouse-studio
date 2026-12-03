@@ -8,6 +8,8 @@ import { cn } from '@/lib/utils';
 const LINKS = [
   { href: '/', key: 'products', match: (p: string) => p === '/' || p.startsWith('/products') },
   { href: '/cells', key: 'cells', match: (p: string) => p.startsWith('/cells') },
+  { href: '/receipts', key: 'receipts', match: (p: string) => p.startsWith('/receipts') },
+  { href: '/suppliers', key: 'suppliers', match: (p: string) => p.startsWith('/suppliers') },
 ] as const;
 
 export function MainNav() {
@@ -15,7 +17,7 @@ export function MainNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="flex gap-1 text-sm">
+    <nav className="-mx-1 flex min-w-0 gap-1 overflow-x-auto px-1 text-sm">
       {LINKS.map(({ href, key, match }) => {
         const active = match(pathname);
         return (

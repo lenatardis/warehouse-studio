@@ -1,0 +1,260 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { getFormatter, getTranslations } from 'next-intl/server';
+import { prisma } from '@/lib/prisma';
+import { ReceiptStatusBadge } from '@/components/ReceiptStatusBadge';
+import { centsToNumber, lineTotalCents, toBaseCents, toCents } from '@/lib/money';
+import { formatAttributes } from '@/lib/variants';
+import { cn } from '@/lib/utils';
+import { CancelReceiptButton } from '../CancelReceiptButton';
+import { loadEditorOptions } from '../data';
+import { ReceiptEditor } from '../ReceiptEditor';
+
+export default async function ReceiptPage({ params }: { params: Promise<{ id: string }> }) {
+  const id = Number((await params).id);
+  if (!Number.isInteger(id) || id <= 0) notFound();
+
+  const receipt = await prisma.receipt.findUnique({
+    where: { id },
+    include: {
+      supplier: { select: { id: true, name: true } },
+      lines: {
+        orderBy: { position: 'asc' },
+        include: {
+          cell: { select: { code: true } },
+          variant: {
+            select: {
+              attributes: true,
+              product: { select: { id: true, sku: true, name: true, uom: true } },
+            },
+          },
+        },
+      },
+      movements: {
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          delta: true,
+          reason: true,
+          createdAt: true,
+          unit: {
+            select: {
+              cell: { select: { code: true } },
+              variant: { select: { product: { select: { sku: true, uom: true } } } },
+            },
+          },
+        },
+      },
+    },
+  });
+  if (!receipt) notFound();
+
+  const [t, tl, tu, tr, format] = await Promise.all([
+    getTranslations('Receipt'),
+    getTranslations('Receipts'),
+    getTranslations('Units'),
+    getTranslations('Reason'),
+    getFormatter(),
+  ]);
+
+  const header = (
+    <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="space-y-1">
+        <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold">
+          <span>{t('title', { number: receipt.number })}</span>
+          <ReceiptStatusBadge status={receipt.status} />
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          <Link href={`/suppliers/${receipt.supplier.id}`} className="hover:underline">
+            {receipt.supplier.name}
+          </Link>
+          {' · '}
+          {format.dateTime(receipt.date, { dateStyle: 'long', timeZone: 'UTC' })}
+        </p>
+      </div>
+      <Link
+        href="/receipts"
+        className="inline-flex h-9 items-center rounded-md border bg-background px-3 text-sm"
+      >
+        {t('back')}
+      </Link>
+    </div>
+  );
+
+  // ----- Draft: editable -----
+  if (receipt.status === 'DRAFT') {
+    const options = await loadEditorOptions();
+    return (
+      <div className="container space-y-6">
+        {header}
+        <ReceiptEditor
+          id={receipt.id}
+          options={options}
+          initial={{
+            supplierId: String(receipt.supplierId),
+            number: receipt.number,
+            date: receipt.date.toISOString().slice(0, 10),
+            currency: receipt.currency,
+            exchangeRate: receipt.exchangeRate.toString(),
+            docTotal: receipt.docTotal.toFixed(2),
+            comment: receipt.comment ?? '',
+            lines: receipt.lines.map((l) => ({
+              key: `db${l.id}`,
+              variantId: String(l.variantId),
+              cellId: String(l.cellId),
+              qty: String(l.qty),
+              unitPrice: l.unitPrice.toString(),
+            })),
+          }}
+        />
+      </div>
+    );
+  }
+
+  // ----- Posted or cancelled: read-only document -----
+  const cur = receipt.currency;
+  const money = (cents: bigint, currency: string = cur) =>
+    format.number(centsToNumber(cents), { style: 'currency', currency });
+  const docCents = toCents(receipt.docTotal);
+  const price = (p: { toString(): string }) =>
+    format.number(Number(p.toString()), {
+      style: 'currency',
+      currency: cur,
+      maximumFractionDigits: 4,
+    });
+  const when = (d: Date) => format.dateTime(d, { dateStyle: 'medium', timeStyle: 'short' });
+
+  return (
+    <div className="container space-y-8">
+      {header}
+
+      <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <dt className="text-muted-foreground">{t('docTotalShort')}</dt>
+          <dd className="font-medium tabular-nums">{money(docCents)}</dd>
+        </div>
+        {cur !== 'UAH' && (
+          <>
+            <div>
+              <dt className="text-muted-foreground">{t('rate', { currency: cur })}</dt>
+              <dd className="tabular-nums">{receipt.exchangeRate.toString()}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{t('inBase')}</dt>
+              <dd className="tabular-nums">
+                {money(toBaseCents(docCents, receipt.exchangeRate), 'UAH')}
+              </dd>
+            </div>
+          </>
+        )}
+        <div>
+          <dt className="text-muted-foreground">{tl('colStatus')}</dt>
+          <dd>
+            {receipt.postedAt && t('postedOn', { date: when(receipt.postedAt) })}
+            {receipt.cancelledAt && (
+              <>
+                <br />
+                {t('cancelledOn', { date: when(receipt.cancelledAt) })}
+              </>
+            )}
+          </dd>
+        </div>
+        {receipt.comment && (
+          <div className="sm:col-span-2 lg:col-span-4">
+            <dt className="text-muted-foreground">{t('comment')}</dt>
+            <dd>{receipt.comment}</dd>
+          </div>
+        )}
+      </dl>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">{t('lines')}</h2>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="text-left text-muted-foreground">
+              <tr className="border-b">
+                <th className="py-2 pr-4 font-normal">#</th>
+                <th className="py-2 pr-4 font-normal">{t('colVariant')}</th>
+                <th className="py-2 pr-4 font-normal">{t('colCell')}</th>
+                <th className="py-2 pr-4 text-right font-normal">{t('colQty')}</th>
+                <th className="py-2 pr-4 text-right font-normal">{t('colPrice')}</th>
+                <th className="py-2 text-right font-normal">{t('colAmount')}</th>
+              </tr>
+            </thead>
+            <tbody className="tabular-nums">
+              {receipt.lines.map((l) => (
+                <tr key={l.id} className="border-b last:border-0">
+                  <td className="py-2 pr-4 text-muted-foreground">{l.position}</td>
+                  <td className="py-2 pr-4">
+                    <Link href={`/products/${l.variant.product.id}`} className="hover:underline">
+                      <span className="font-mono">{l.variant.product.sku}</span>
+                    </Link>
+                    <span className="text-muted-foreground">
+                      {' '}
+                      · {formatAttributes(l.variant.attributes)}
+                    </span>
+                  </td>
+                  <td className="py-2 pr-4">
+                    <Link href={`/cells/${l.cell.code}`} className="font-mono hover:underline">
+                      {l.cell.code}
+                    </Link>
+                  </td>
+                  <td className="py-2 pr-4 text-right whitespace-nowrap">
+                    {format.number(l.qty)} {tu(l.variant.product.uom)}
+                  </td>
+                  <td className="py-2 pr-4 text-right whitespace-nowrap">{price(l.unitPrice)}</td>
+                  <td className="py-2 text-right whitespace-nowrap">
+                    {money(lineTotalCents(l.qty, l.unitPrice))}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">{t('movements')}</h2>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <tbody className="tabular-nums">
+              {receipt.movements.map((m) => (
+                <tr key={m.id} className="border-b last:border-0">
+                  <td className="py-2 pr-4 whitespace-nowrap">{when(m.createdAt)}</td>
+                  <td className="py-2 pr-4">{tr(m.reason)}</td>
+                  <td className="py-2 pr-4 font-mono">{m.unit.variant.product.sku}</td>
+                  <td className="py-2 pr-4">
+                    {m.unit.cell && (
+                      <Link
+                        href={`/cells/${m.unit.cell.code}`}
+                        className="font-mono hover:underline"
+                      >
+                        {m.unit.cell.code}
+                      </Link>
+                    )}
+                  </td>
+                  <td
+                    className={cn(
+                      'py-2 text-right font-medium whitespace-nowrap',
+                      m.delta > 0 && 'text-emerald-700',
+                    )}
+                  >
+                    {m.delta > 0 ? '+' : '−'}
+                    {format.number(Math.abs(m.delta))} {tu(m.unit.variant.product.uom)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {receipt.status === 'POSTED' && (
+        <div className="space-y-2 border-t pt-4">
+          <p className="max-w-2xl text-sm text-muted-foreground">{t('readOnly')}</p>
+          <CancelReceiptButton id={receipt.id} number={receipt.number} />
+        </div>
+      )}
+    </div>
+  );
+}

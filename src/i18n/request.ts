@@ -9,6 +9,8 @@ export default getRequestConfig(async () => {
 
   return {
     locale,
+    // One fixed zone for server and browser, so dates render identically on both.
+    timeZone: 'Europe/Kyiv',
     messages: (await import(`../../messages/${locale}.json`)).default,
   };
 });

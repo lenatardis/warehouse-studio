@@ -1,0 +1,100 @@
+import Link from 'next/link';
+import { getFormatter, getTranslations } from 'next-intl/server';
+import type { Currency, ReceiptStatus } from '@/generated/prisma/enums';
+import { ReceiptStatusBadge } from '@/components/ReceiptStatusBadge';
+import { centsToNumber, toBaseCents, toCents, type DecimalLike } from '@/lib/money';
+
+export type ReceiptRow = {
+  id: number;
+  number: string;
+  date: Date;
+  status: ReceiptStatus;
+  currency: Currency;
+  exchangeRate: DecimalLike;
+  docTotal: DecimalLike;
+  supplier: { id: number; name: string };
+  _count: { lines: number };
+};
+
+/** Prisma `select` matching ReceiptRow. */
+export const receiptRowSelect = {
+  id: true,
+  number: true,
+  date: true,
+  status: true,
+  currency: true,
+  exchangeRate: true,
+  docTotal: true,
+  supplier: { select: { id: true, name: true } },
+  _count: { select: { lines: true } },
+} as const;
+
+export async function ReceiptsTable({
+  receipts,
+  showSupplier = true,
+}: {
+  receipts: ReceiptRow[];
+  showSupplier?: boolean;
+}) {
+  const [t, format] = await Promise.all([getTranslations('Receipts'), getFormatter()]);
+  const money = (cents: bigint, currency: string) =>
+    format.number(centsToNumber(cents), { style: 'currency', currency });
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead className="text-left text-muted-foreground">
+          <tr className="border-b">
+            <th className="py-2 pr-4 font-normal">{t('colDate')}</th>
+            <th className="py-2 pr-4 font-normal">{t('colNumber')}</th>
+            {showSupplier && <th className="py-2 pr-4 font-normal">{t('colSupplier')}</th>}
+            <th className="py-2 pr-4 font-normal">{t('colStatus')}</th>
+            <th className="py-2 pr-4 text-right font-normal">{t('colLines')}</th>
+            <th className="py-2 pr-4 text-right font-normal">{t('colTotal')}</th>
+            <th className="py-2 text-right font-normal">{t('colTotalBase')}</th>
+          </tr>
+        </thead>
+        <tbody className="tabular-nums">
+          {receipts.map((r) => {
+            const cents = toCents(r.docTotal);
+            return (
+              <tr key={r.id} className="border-b last:border-0">
+                <td className="py-2 pr-4 whitespace-nowrap">
+                  {format.dateTime(r.date, { dateStyle: 'medium', timeZone: 'UTC' })}
+                </td>
+                <td className="py-2 pr-4">
+                  <Link
+                    href={`/receipts/${r.id}`}
+                    className="font-mono font-medium hover:underline"
+                  >
+                    {r.number}
+                  </Link>
+                </td>
+                {showSupplier && (
+                  <td className="py-2 pr-4">
+                    <Link href={`/suppliers/${r.supplier.id}`} className="hover:underline">
+                      {r.supplier.name}
+                    </Link>
+                  </td>
+                )}
+                <td className="py-2 pr-4">
+                  <ReceiptStatusBadge status={r.status} />
+                </td>
+                <td className="py-2 pr-4 text-right">{r._count.lines}</td>
+                <td className="py-2 pr-4 text-right whitespace-nowrap">
+                  {money(cents, r.currency)}
+                </td>
+                <td className="py-2 text-right whitespace-nowrap">
+                  {format.number(centsToNumber(toBaseCents(cents, r.exchangeRate)), {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

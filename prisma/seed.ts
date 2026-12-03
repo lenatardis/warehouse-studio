@@ -7,7 +7,9 @@
  */
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient, type UnitOfMeasure } from '../src/generated/prisma/client';
+import { PrismaClient, type Currency, type UnitOfMeasure } from '../src/generated/prisma/client';
+import { checkTotals } from '../src/lib/receipts';
+import { centsToString, sumLinesCents, toCents } from '../src/lib/money';
 
 const url = process.env.DIRECT_URL;
 if (!url) throw new Error('DIRECT_URL is not set (see .env.example)');
@@ -449,7 +451,8 @@ today.setHours(0, 0, 0, 0);
 const at = (daysAgo: number) =>
   new Date(today.getTime() - daysAgo * DAY + int(8, 17) * 3600_000 + int(0, 59) * 60_000);
 
-type SimMovement = { delta: number; reason: string; daysAgo: number };
+type Reason = 'RECEIPT' | 'RECEIPT_REVERSAL' | 'PICK' | 'MOVE' | 'ADJUST';
+type SimMovement = { delta: number; reason: Reason; daysAgo: number; doc?: number };
 type SimUnit = { variantKey: number; cellIdx: number; qty: number; moves: SimMovement[] };
 
 const fill = cellDefs.map(() => 0);
@@ -467,15 +470,17 @@ function placeReceipt(zone: Zone, wanted: number, exclude?: number) {
   return { cellIdx: i, qty };
 }
 
+const variantProduct: ProductDef[] = [];
 let variantKey = 0;
 for (const product of CATALOGUE) {
   for (let v = 0; v < product.variants.length; v++, variantKey++) {
+    variantProduct[variantKey] = product;
     const placed = placeReceipt(product.zone, int(...product.lot));
     if (!placed) continue;
 
     const unit: SimUnit = { variantKey, cellIdx: placed.cellIdx, qty: 0, moves: [] };
     units.push(unit);
-    const book = (u: SimUnit, delta: number, reason: string, daysAgo: number) => {
+    const book = (u: SimUnit, delta: number, reason: Reason, daysAgo: number) => {
       u.qty += delta;
       fill[u.cellIdx] = (fill[u.cellIdx] ?? 0) + delta;
       u.moves.push({ delta, reason, daysAgo });
@@ -517,6 +522,207 @@ for (const product of CATALOGUE) {
 }
 
 // ---------------------------------------------------------------------------
+// Receipt documents: every RECEIPT movement above belongs to one
+// ---------------------------------------------------------------------------
+// (All random draws below happen after the stock simulation, so adding
+// documents doesn't change the stock itself.)
+
+type SupplierDef = {
+  name: string;
+  contact: string;
+  currency: Currency;
+  prefix: string;
+  zones: Zone[];
+};
+const SUPPLIERS: SupplierDef[] = [
+  {
+    name: 'Voltex Components',
+    contact: 'orders@voltex.example',
+    currency: 'EUR',
+    prefix: 'VX',
+    zones: ['A'],
+  },
+  {
+    name: 'Dnipro Electro Supply',
+    contact: '+380 56 000 0000',
+    currency: 'UAH',
+    prefix: 'DES',
+    zones: ['A', 'B'],
+  },
+  {
+    name: 'Pacific Rim Parts',
+    contact: 'sales@pacificrim.example',
+    currency: 'USD',
+    prefix: 'PRP',
+    zones: ['B'],
+  },
+  {
+    name: 'Reel & Wire Co.',
+    contact: 'reelwire@example.com',
+    currency: 'UAH',
+    prefix: 'RW',
+    zones: ['C'],
+  },
+];
+
+/** Typical USD price per unit (or per metre), by SKU prefix. */
+const PRICE_USD: [prefix: string, min: number, max: number][] = [
+  ['RES-TF', 0.004, 0.01],
+  ['RES-MF', 0.015, 0.03],
+  ['CAP-MLCC', 0.01, 0.05],
+  ['CAP-EL', 0.08, 0.3],
+  ['LED', 0.02, 0.05],
+  ['FUSE', 0.1, 0.4],
+  ['DIO', 0.03, 0.08],
+  ['TR', 0.03, 0.05],
+  ['FET', 0.6, 0.9],
+  ['CON-JST', 0.04, 0.08],
+  ['CON-PIN', 0.2, 0.35],
+  ['CON-TB', 0.15, 0.3],
+  ['CON-USBC', 0.25, 0.4],
+  ['CON-DC', 0.2, 0.35],
+  ['CON-RJ45', 1.0, 1.5],
+  ['MCU-STM32', 2.5, 3.2],
+  ['MCU-ESP32', 3.0, 4.5],
+  ['MCU-RP2040', 0.8, 1.0],
+  ['SEN-BME', 3.5, 4.5],
+  ['SEN-DS18', 1.2, 2.2],
+  ['REL-SPDT', 0.8, 1.1],
+  ['REL-SSR', 5.5, 7.5],
+  ['PSU-DIN-24', 18, 45],
+  ['PSU-DIN-12', 16, 30],
+  ['PSU-ADP', 4, 6],
+  ['DCDC', 1.4, 2.0],
+  ['DISP', 2.6, 3.4],
+  ['BAT', 2.8, 4.0],
+  ['CAB-CAT6', 0.3, 0.45],
+  ['CAB-SIL', 0.2, 0.4],
+  ['CAB-PWR', 0.8, 1.1],
+  ['CAB-RIBBON', 0.5, 0.9],
+  ['CAB-COAX', 0.6, 0.8],
+  ['HST', 0.3, 0.6],
+];
+const usdPrice = variantProduct.map((p) => {
+  const [, min, max] = PRICE_USD.find(([prefix]) => p.sku.startsWith(prefix)) ?? ['', 0.1, 1];
+  return min + rand() * (max - min);
+});
+
+/** UAH per unit of currency on a given day: a gentle, repeatable wobble. */
+const rateOn = (currency: Currency, daysAgo: number) =>
+  currency === 'UAH'
+    ? 1
+    : Number(((currency === 'USD' ? 41.2 : 47.9) + Math.sin(daysAgo / 9) * 0.35).toFixed(4));
+
+/** Price per unit in the document's currency: 4 decimals abroad, 2 in UAH. */
+const priceIn = (currency: Currency, usd: number, daysAgo: number) => {
+  const value = currency === 'USD' ? usd : (usd * 41.2) / rateOn(currency, daysAgo);
+  return currency === 'UAH' ? (usd * rateOn('USD', daysAgo)).toFixed(2) : value.toFixed(4);
+};
+
+type SimLine = { unitIdx: number; qty: number; unitPrice: string };
+type SimDoc = {
+  supplier: number;
+  number: string;
+  daysAgo: number;
+  status: 'DRAFT' | 'POSTED' | 'CANCELLED';
+  lines: SimLine[];
+  docTotal: string;
+  comment?: string;
+};
+const docs: SimDoc[] = [];
+const docSeq = SUPPLIERS.map(() => int(1200, 4800));
+const newDoc = (supplier: number, daysAgo: number, status: SimDoc['status']): SimDoc => {
+  const s = SUPPLIERS[supplier]!;
+  docSeq[supplier]! += int(3, 40);
+  return {
+    supplier,
+    number: `${s.prefix}-${docSeq[supplier]}`,
+    daysAgo,
+    status,
+    lines: [],
+    docTotal: '0',
+  };
+};
+
+// Deliveries arrive weekly: receipts in the same week and zone share one
+// document, dated on the week's first delivery day.
+const byWeek = new Map<string, { zone: Zone; refs: { unitIdx: number; move: SimMovement }[] }>();
+units.forEach((u, unitIdx) => {
+  const zone = cellDefs[u.cellIdx]!.zone;
+  for (const move of u.moves) {
+    if (move.reason !== 'RECEIPT') continue;
+    const key = `${zone}/${Math.ceil(move.daysAgo / 7)}`;
+    const group = byWeek.get(key) ?? { zone, refs: [] };
+    group.refs.push({ unitIdx, move });
+    byWeek.set(key, group);
+  }
+});
+for (const { zone, refs } of [...byWeek.values()]) {
+  const day = Math.max(...refs.map((r) => r.move.daysAgo));
+  const candidates = SUPPLIERS.map((s, i) => ({ s, i })).filter(({ s }) => s.zones.includes(zone));
+  const doc = newDoc(pick(candidates).i, day, 'POSTED');
+  const currency = SUPPLIERS[doc.supplier]!.currency;
+  for (const { unitIdx, move } of refs) {
+    move.daysAgo = day; // the stock arrives when the document is posted
+    move.doc = docs.length;
+    const usd = usdPrice[units[unitIdx]!.variantKey]!;
+    doc.lines.push({ unitIdx, qty: move.delta, unitPrice: priceIn(currency, usd, day) });
+  }
+  docs.push(doc);
+}
+
+const total = (lines: SimLine[]) => centsToString(sumLinesCents(lines));
+for (const doc of docs) doc.docTotal = total(doc.lines);
+
+// A cancelled receipt: posted by mistake, reversed the next day (net zero stock).
+{
+  const unitIdx = units.findIndex((u) => cellDefs[u.cellIdx]!.zone === 'A' && u.qty > 0);
+  const doc = newDoc(1, 40, 'CANCELLED');
+  const qty = 200;
+  doc.lines.push({
+    unitIdx,
+    qty,
+    unitPrice: priceIn('UAH', usdPrice[units[unitIdx]!.variantKey]!, 40),
+  });
+  doc.docTotal = total(doc.lines);
+  doc.comment = 'Posted twice by mistake — cancelled, see the original document.';
+  units[unitIdx]!.moves.push(
+    { delta: qty, reason: 'RECEIPT', daysAgo: 40, doc: docs.length },
+    { delta: -qty, reason: 'RECEIPT_REVERSAL', daysAgo: 39, doc: docs.length },
+  );
+  docs.push(doc);
+}
+
+// Two drafts to try in the UI: one ready to post, one with a typo in its total.
+const draftLines = (zone: Zone, count: number, currency: Currency): SimLine[] =>
+  units
+    .map((u, unitIdx) => ({ u, unitIdx }))
+    .filter(({ u }) => cellDefs[u.cellIdx]!.zone === zone && u.qty > 0)
+    .slice(0, count)
+    .map(({ u, unitIdx }) => {
+      const p = variantProduct[u.variantKey]!;
+      const cell = cellDefs[u.cellIdx]!;
+      const room = cell.capacity - (fill[u.cellIdx] ?? 0);
+      return {
+        unitIdx,
+        qty: Math.max(1, Math.min(int(...p.lot), Math.floor(room / count))),
+        unitPrice: priceIn(currency, usdPrice[u.variantKey]!, 0),
+      };
+    });
+{
+  const ready = newDoc(2, 1, 'DRAFT');
+  ready.lines = draftLines('B', 3, 'USD');
+  ready.docTotal = total(ready.lines);
+  docs.push(ready);
+
+  const typo = newDoc(0, 0, 'DRAFT');
+  typo.lines = draftLines('A', 2, 'EUR');
+  typo.docTotal = centsToString(toCents(total(typo.lines)) + 120n);
+  typo.comment = 'Check the total against the paper invoice.';
+  docs.push(typo);
+}
+
+// ---------------------------------------------------------------------------
 // Write to the database
 // ---------------------------------------------------------------------------
 
@@ -525,7 +731,7 @@ async function main() {
   console.log(`Seeding ${host} …`);
 
   await prisma.$executeRawUnsafe(
-    'TRUNCATE "Movement", "Unit", "Cell", "Variant", "Product" RESTART IDENTITY CASCADE',
+    'TRUNCATE "Movement", "ReceiptLine", "Receipt", "Supplier", "Unit", "Cell", "Variant", "Product" RESTART IDENTITY CASCADE',
   );
 
   const products = await prisma.product.createManyAndReturn({
@@ -556,12 +762,63 @@ async function main() {
     select: { id: true },
   });
 
+  const suppliers = await prisma.supplier.createManyAndReturn({
+    data: SUPPLIERS.map(({ name, contact }) => ({ name, contact })),
+    select: { id: true },
+  });
+
+  // Documents in date order, so their ids follow the calendar.
+  const docOrder = docs.map((_, i) => i).sort((a, b) => docs[b]!.daysAgo - docs[a]!.daysAgo);
+  const postedAt = docs.map((d) => at(d.daysAgo));
+  const receipts = await prisma.receipt.createManyAndReturn({
+    data: docOrder.map((i) => {
+      const d = docs[i]!;
+      const currency = SUPPLIERS[d.supplier]!.currency;
+      const when = postedAt[i]!;
+      return {
+        number: d.number,
+        date: new Date(Date.UTC(when.getFullYear(), when.getMonth(), when.getDate())),
+        supplierId: suppliers[d.supplier]!.id,
+        currency,
+        exchangeRate: rateOn(currency, d.daysAgo).toString(),
+        docTotal: d.docTotal,
+        comment: d.comment ?? null,
+        status: d.status,
+        postedAt: d.status === 'DRAFT' ? null : when,
+        cancelledAt: d.status === 'CANCELLED' ? at(d.daysAgo - 1) : null,
+        createdAt: when,
+      };
+    }),
+    select: { id: true },
+  });
+  const receiptId = new Map(docOrder.map((docIdx, k) => [docIdx, receipts[k]!.id]));
+
+  await prisma.receiptLine.createMany({
+    data: docs.flatMap((d, docIdx) =>
+      d.lines.map((l, position) => ({
+        receiptId: receiptId.get(docIdx)!,
+        position: position + 1,
+        variantId: variants[units[l.unitIdx]!.variantKey]!.id,
+        cellId: cells[units[l.unitIdx]!.cellIdx]!.id,
+        qty: l.qty,
+        unitPrice: l.unitPrice,
+      })),
+    ),
+  });
+
   const movements = units.flatMap((u, i) =>
     u.moves.map((m) => ({
       unitId: unitRows[i]!.id,
       delta: m.delta,
       reason: m.reason,
-      createdAt: at(m.daysAgo),
+      receiptId: m.doc === undefined ? null : receiptId.get(m.doc)!,
+      // Receipt movements happen when their document is posted (or cancelled).
+      createdAt:
+        m.doc === undefined
+          ? at(m.daysAgo)
+          : m.reason === 'RECEIPT_REVERSAL'
+            ? at(m.daysAgo)
+            : postedAt[m.doc]!,
     })),
   );
   // Insert in time order, so ids follow the history.
@@ -572,7 +829,12 @@ async function main() {
   const empty = fill.filter((f) => f === 0).length;
   console.log(
     `✓ ${products.length} products, ${variants.length} variants, ${cells.length} cells ` +
-      `(${full} ≥85% full, ${empty} empty), ${unitRows.length} stock units, ${movements.length} movements`,
+      `(${full} ≥85% full, ${empty} empty), ${unitRows.length} stock units, ${movements.length} movements, ` +
+      `${suppliers.length} suppliers, ${receipts.length} receipts`,
+  );
+  const mismatched = docs.filter((d) => !checkTotals(d.docTotal, d.lines).ok).length;
+  console.log(
+    `  receipts whose total doesn't match their lines: ${mismatched} (expected 1, the typo draft)`,
   );
 }
 

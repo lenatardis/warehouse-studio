@@ -4,21 +4,13 @@ import { getFormatter, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
 import { FILL_STEP_CLASS } from '@/lib/cells';
 import { cn } from '@/lib/utils';
+import { formatAttributes } from '@/lib/variants';
 import { StatusBadge } from '../CellParts';
 import { toCellView } from '../data';
 
 const REASONS = ['RECEIPT', 'RECEIPT_REVERSAL', 'PICK', 'MOVE', 'ADJUST'] as const;
 const reasonKey = (reason: string | null) =>
   REASONS.find((r) => r === reason) ?? ('other' as const);
-
-/** `{ package: "0805", tolerance: "1%" }` → `package 0805 · tolerance 1%` */
-function formatAttributes(attributes: unknown) {
-  if (!attributes || typeof attributes !== 'object' || Array.isArray(attributes)) return '—';
-  const parts = Object.entries(attributes).map(
-    ([key, value]) => `${key.replace(/_/g, ' ')} ${String(value)}`,
-  );
-  return parts.length ? parts.join(' · ') : '—';
-}
 
 export default async function CellPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
