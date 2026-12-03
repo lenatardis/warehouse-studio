@@ -1,96 +1,298 @@
 import Link from 'next/link';
-import { getTranslations } from 'next-intl/server';
-import { prisma } from '@/lib/prisma';
-import { z } from 'zod';
-import { AddProductForm } from './products/AddProductForm';
-import { ProductItem } from './products/ProductItem';
-import { SearchControls } from './products/SearchControl';
+import { getFormatter, getTranslations } from 'next-intl/server';
+import { TriangleAlert } from 'lucide-react';
+import { FILL_STEP_CLASS, fillStep } from '@/lib/cells';
+import { cn } from '@/lib/utils';
+import { formatAttributes } from '@/lib/variants';
+import { ActivityChart } from './_dashboard/ActivityChart';
+import { LOW_STOCK, loadDashboard } from './_dashboard/data';
 
-type Q = Record<string, string | string[] | undefined>;
-const PAGE_SIZE = 10;
+/** Fill colour of a meter: the cell map's scale, without its label colours. */
+const meterClass = (pct: number) => FILL_STEP_CLASS[fillStep(pct, 100)].split(' ')[0];
 
-const SearchSchema = z.object({
-  q: z.string().trim().max(100).optional(),
-  sort: z.enum(['createdAt', 'name', 'sku']).default('createdAt'),
-  dir: z.enum(['asc', 'desc']).default('desc'),
-  page: z.coerce.number().int().min(1).default(1),
-});
+function Meter({ pct, label, className }: { pct: number; label: string; className?: string }) {
+  return (
+    <div
+      role="meter"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={pct}
+      aria-label={label}
+      className={cn('overflow-hidden rounded-full border bg-muted', className)}
+    >
+      <div className={cn('h-full rounded-full', meterClass(pct))} style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
 
-export default async function Page({ searchParams }: { searchParams: Promise<Q> }) {
-  const t = await getTranslations('Products');
-  const sp = SearchSchema.parse(await searchParams);
-  const q = sp.q ?? '';
-  const { sort, dir, page } = sp;
+function Tile({
+  label,
+  children,
+  href,
+}: {
+  label: string;
+  children: React.ReactNode;
+  href?: string;
+}) {
+  const body = (
+    <>
+      <div className="text-sm text-muted-foreground">{label}</div>
+      <div className="mt-1 text-2xl font-semibold">{children}</div>
+    </>
+  );
+  const box = 'block rounded-lg border p-4';
+  return href ? (
+    <Link href={href} className={cn(box, 'transition-colors hover:bg-muted/50')}>
+      {body}
+    </Link>
+  ) : (
+    <div className={box}>{body}</div>
+  );
+}
 
-  const where = q
-    ? {
-        OR: [
-          { sku: { contains: q, mode: 'insensitive' as const } },
-          { name: { contains: q, mode: 'insensitive' as const } },
-        ],
-      }
-    : {};
+function SectionTitle({
+  id,
+  children,
+  link,
+}: {
+  id: string;
+  children: React.ReactNode;
+  link?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <h2 id={id} className="text-lg font-semibold">
+        {children}
+      </h2>
+      {link && <div className="text-sm">{link}</div>}
+    </div>
+  );
+}
 
-  const [total, products] = await Promise.all([
-    prisma.product.count({ where }),
-    prisma.product.findMany({
-      where,
-      orderBy: { [sort]: dir },
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
-    }),
+const moreLink = 'text-muted-foreground underline-offset-2 hover:text-foreground hover:underline';
+
+export default async function Dashboard() {
+  const [d, t, tu, tr, format] = await Promise.all([
+    loadDashboard(),
+    getTranslations('Dashboard'),
+    getTranslations('Units'),
+    getTranslations('Reason'),
+    getFormatter(),
   ]);
-
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-
-  const qs = (p: number) => {
-    const s = new URLSearchParams();
-    if (q) s.set('q', q);
-    if (sort !== 'createdAt') s.set('sort', sort);
-    if (dir !== 'desc') s.set('dir', dir);
-    s.set('page', String(p));
-    return `/?${s.toString()}`;
-  };
+  const n = (x: number) => format.number(x);
 
   return (
-    <div className="container space-y-6">
+    <div className="container space-y-10">
       <h1 className="text-2xl font-semibold">{t('title')}</h1>
 
-      <SearchControls />
-      <AddProductForm />
+      {/* Headline + KPI row */}
+      <section
+        aria-label={t('overview')}
+        className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"
+      >
+        <Link
+          href="/cells"
+          className="flex flex-col justify-between gap-4 rounded-lg border p-5 transition-colors hover:bg-muted/50"
+        >
+          <div>
+            <div className="text-sm text-muted-foreground">{t('fillLabel')}</div>
+            <div className="mt-1 text-5xl font-semibold">{d.fill}%</div>
+          </div>
+          <Meter pct={d.fill} label={t('fillLabel')} className="h-3" />
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            <span>{t('cells', { count: d.cells })}</span>
+            {d.nearlyFull > 0 && (
+              <span className="inline-flex items-center gap-1 rounded bg-warning px-1.5 py-0.5 text-xs font-semibold text-fill-ink">
+                <TriangleAlert aria-hidden className="size-3" />
+                {t('nearlyFull', { count: d.nearlyFull })}
+              </span>
+            )}
+            <span>{t('emptyCells', { count: d.emptyCells })}</span>
+          </div>
+        </Link>
 
-      <ul className="divide-y">
-        {products.map((p) => (
-          <ProductItem key={p.id} p={p} />
-        ))}
-        {products.length === 0 && <li className="py-4 text-slate-500">{t('empty')}</li>}
-      </ul>
-
-      <div className="flex items-center justify-between pt-2">
-        <span className="text-sm text-muted-foreground">
-          {t('pageInfo', { page, totalPages, total })}
-        </span>
-        <div className="flex gap-2">
-          <Link
-            href={page > 1 ? qs(page - 1) : '#'}
-            aria-disabled={page <= 1}
-            data-disabled={page <= 1}
-            tabIndex={page <= 1 ? -1 : 0}
-            className="flex h-9 items-center rounded-md border bg-background px-3 data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
-          >
-            <span>{t('prev')}</span>
-          </Link>
-          <Link
-            href={page < totalPages ? qs(page + 1) : '#'}
-            aria-disabled={page >= totalPages}
-            data-disabled={page >= totalPages}
-            tabIndex={page >= totalPages ? -1 : 0}
-            className="flex h-9 items-center rounded-md border bg-background px-3 data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
-          >
-            <span>{t('next')}</span>
-          </Link>
+        <div className="grid grid-cols-2 gap-4">
+          <Tile label={t('products')} href="/products">
+            {n(d.products)}
+          </Tile>
+          <Tile label={t('variants')}>{n(d.variants)}</Tile>
+          <Tile label={t('inStock')}>
+            <span className="flex flex-wrap gap-x-4">
+              {d.stock.length === 0
+                ? '0'
+                : d.stock.map((s) => (
+                    <span key={s.uom}>
+                      {n(s.qty)}{' '}
+                      <span className="text-base font-normal text-muted-foreground">
+                        {tu(s.uom)}
+                      </span>
+                    </span>
+                  ))}
+            </span>
+          </Tile>
+          <Tile label={t('drafts')} href="/receipts?status=DRAFT">
+            {n(d.drafts)}
+          </Tile>
         </div>
+      </section>
+
+      <div className="grid gap-10 lg:grid-cols-2">
+        {/* Fill per aisle: a meter list */}
+        <section aria-labelledby="aisles" className="space-y-3">
+          <SectionTitle
+            id="aisles"
+            link={
+              <Link href="/cells" className={moreLink}>
+                {t('openMap')}
+              </Link>
+            }
+          >
+            {t('aislesTitle')}
+          </SectionTitle>
+          <ul className="space-y-3">
+            {d.aisles.map((a) => (
+              <li
+                key={a.aisle}
+                className="grid grid-cols-[6rem_1fr_3rem] items-center gap-3 text-sm"
+              >
+                <span>
+                  {t('aisle', { aisle: a.aisle })}
+                  <span className="block text-xs text-muted-foreground">
+                    {t('cells', { count: a.cells })}
+                  </span>
+                </span>
+                <Meter pct={a.fill} label={t('aisleFill', { aisle: a.aisle })} className="h-2" />
+                <span className="text-right font-medium tabular-nums">{a.fill}%</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* Low stock */}
+        <section aria-labelledby="low" className="space-y-3">
+          <SectionTitle id="low">
+            {t('lowTitle')}{' '}
+            <span className="text-sm font-normal text-muted-foreground">
+              {t('lowSubtitle', { count: d.lowStockCount, min: LOW_STOCK })}
+            </span>
+          </SectionTitle>
+          {d.lowStock.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t('lowEmpty')}</p>
+          ) : (
+            <ul className="divide-y text-sm">
+              {d.lowStock.map((v) => (
+                <li key={v.variantId} className="flex items-baseline justify-between gap-3 py-2">
+                  <Link href={`/products/${v.productId}`} className="min-w-0 hover:underline">
+                    <span className="font-mono">{v.sku}</span>
+                    <span className="text-muted-foreground">
+                      {' '}
+                      · {formatAttributes(v.attributes)}
+                    </span>
+                  </Link>
+                  <span className="shrink-0 font-medium whitespace-nowrap tabular-nums">
+                    {v.qty === 0 ? (
+                      <span className="inline-flex items-center gap-1 text-rose-700">
+                        <TriangleAlert aria-hidden className="size-3.5" />
+                        {t('outOfStock')}
+                      </span>
+                    ) : (
+                      `${n(v.qty)} ${tu(v.uom)}`
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {d.lowStockCount > d.lowStock.length && (
+            <p className="text-xs text-muted-foreground">
+              {t('lowMore', { count: d.lowStockCount - d.lowStock.length })}
+            </p>
+          )}
+        </section>
       </div>
+
+      <section aria-labelledby="activity" className="space-y-3">
+        <SectionTitle
+          id="activity"
+          link={
+            <Link href="/movements" className={moreLink}>
+              {t('allMovements')}
+            </Link>
+          }
+        >
+          {t('activityTitle')}
+        </SectionTitle>
+        <ActivityChart weeks={d.activity} />
+      </section>
+
+      <section aria-labelledby="latest" className="space-y-3">
+        <SectionTitle id="latest">{t('latestTitle')}</SectionTitle>
+        {d.latest.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t('latestEmpty')}</p>
+        ) : (
+          <ul className="divide-y text-sm">
+            {d.latest.map((m) => {
+              const product = m.variant.product;
+              const cellLink = (code: string) => (
+                <Link href={`/cells/${code}`} className="font-mono hover:underline">
+                  {code}
+                </Link>
+              );
+              return (
+                <li key={m.id} className="flex items-start justify-between gap-4 py-2">
+                  <div className="min-w-0 space-y-0.5">
+                    <div>
+                      <Link href={`/products/${product.id}`} className="font-mono hover:underline">
+                        {product.sku}
+                      </Link>
+                      <span className="text-muted-foreground">
+                        {' '}
+                        · {formatAttributes(m.variant.attributes)}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                      <span className="tabular-nums">
+                        {format.dateTime(m.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}
+                      </span>
+                      <span aria-hidden>·</span>
+                      {m.receipt ? (
+                        <Link href={`/receipts/${m.receipt.id}`} className="hover:underline">
+                          {tr(m.reason)} {m.receipt.number}
+                        </Link>
+                      ) : (
+                        <span>{tr(m.reason)}</span>
+                      )}
+                      {m.cell && (
+                        <>
+                          <span aria-hidden>·</span>
+                          <span>
+                            {cellLink(m.cell)}
+                            {m.toCell && (
+                              <>
+                                {' → '}
+                                {cellLink(m.toCell)}
+                              </>
+                            )}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  <span
+                    className={cn(
+                      'shrink-0 font-medium whitespace-nowrap tabular-nums',
+                      m.reason !== 'MOVE' && m.delta > 0 && 'text-emerald-700',
+                    )}
+                  >
+                    {m.reason === 'MOVE' ? '' : m.delta > 0 ? '+' : '−'}
+                    {n(Math.abs(m.delta))} {tu(product.uom)}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

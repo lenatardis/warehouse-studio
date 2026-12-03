@@ -92,6 +92,7 @@
     "variantDeleted": "Варіант видалено"
   },
   "Nav": {
+    "dashboard": "Огляд",
     "products": "Товари",
     "cells": "Карта комірок",
     "receipts": "Надходження",
@@ -372,5 +373,50 @@
     "edit": "Змінити",
     "delete": "Видалити",
     "confirmDelete": "Видалити варіант «{label}»?"
+  },
+  "Dashboard": {
+    "title": "Огляд складу",
+    "overview": "Огляд",
+    "fillLabel": "Середня заповненість комірок",
+    "cells": "{count, plural, one {# комірка} few {# комірки} many {# комірок} other {# комірки}}",
+    "nearlyFull": "майже повних: {count}",
+    "emptyCells": "{count, plural, =0 {порожніх немає} other {порожніх: #}}",
+    "products": "Товари",
+    "variants": "Варіанти",
+    "inStock": "На складі",
+    "drafts": "Надходження до проведення",
+    "aislesTitle": "Заповненість за рядами",
+    "aisle": "Ряд {aisle}",
+    "aisleFill": "Заповненість ряду {aisle}",
+    "openMap": "Відкрити карту комірок →",
+    "lowTitle": "Малий залишок",
+    "lowSubtitle": "{count, plural, =0 {немає} one {# варіант} few {# варіанти} many {# варіантів} other {# варіанта}} менше {min}",
+    "lowEmpty": "Усіх варіантів достатньо.",
+    "lowMore": "і ще {count}",
+    "outOfStock": "Немає в наявності",
+    "activityTitle": "Активність",
+    "activitySubtitle": "Складські операції за тиждень, останні {weeks} тижнів · усього {total}",
+    "allMovements": "Усі рухи →",
+    "weekRange": "{from} – {to}",
+    "operations": "{count, plural, one {# операція} few {# операції} many {# операцій} other {# операції}}",
+    "soFar": "поки що",
+    "thisWeek": "Цей тиждень",
+    "kinds": {
+      "received": "Прийнято",
+      "picked": "Відібрано",
+      "moved": "Переміщено",
+      "adjusted": "Скориговано",
+      "reversed": "Сторновано"
+    },
+    "showTable": "Показати таблицею",
+    "colWeek": "Тиждень",
+    "colTotal": "Усього",
+    "latestTitle": "Останні рухи",
+    "latestEmpty": "Рухів ще немає.",
+    "colDate": "Дата",
+    "colReason": "Причина",
+    "colProduct": "Товар",
+    "colCell": "Комірка",
+    "colChange": "Зміна"
   }
 }

@@ -94,7 +94,7 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
           </p>
         </div>
         <Link
-          href="/"
+          href="/products"
           className="inline-flex h-9 items-center rounded-md border bg-background px-3 text-sm"
         >
           {tc('back')}

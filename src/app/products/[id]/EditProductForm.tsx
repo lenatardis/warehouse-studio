@@ -24,7 +24,7 @@ export function EditProductForm({ id, sku, name }: { id: number; sku: string; na
       const result = await deleteProduct(id);
       if (result.ok) {
         toast.success(result.message);
-        router.push('/');
+        router.push('/products');
       } else {
         toast.error(result.message);
       }

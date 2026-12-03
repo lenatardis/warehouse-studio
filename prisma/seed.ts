@@ -495,13 +495,15 @@ for (const product of CATALOGUE) {
       u.moves.push({ delta, reason, daysAgo });
     };
 
-    let day = int(60, 90);
-    book(unit, placed.qty, 'RECEIPT', day);
+    const start = int(60, 90);
+    book(unit, placed.qty, 'RECEIPT', start);
 
-    // Picks, with an occasional restock and inventory correction.
-    const events = int(2, 7);
-    for (let e = 0; e < events && day > 1; e++) {
-      day -= int(1, Math.max(1, Math.floor(day / (events - e + 1))));
+    // Picks, with an occasional restock and inventory correction, spread
+    // evenly up to yesterday, so recent weeks are as busy as older ones.
+    const days = Array.from({ length: int(2, 7) }, () => int(1, start - 1)).sort((a, b) => b - a);
+    let day = start;
+    for (const eventDay of days) {
+      day = eventDay;
       if (chance(0.12)) {
         const delta = chance(0.5) ? -int(1, 5) : int(1, 3);
         if (unit.qty + delta >= 0) book(unit, delta, 'ADJUST', day);

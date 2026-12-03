@@ -48,3 +48,4 @@ next-env.d.ts
 # local AI assistant notes (not part of the repo)
 CLAUDE.md
 .claude/
+AGENTS.md

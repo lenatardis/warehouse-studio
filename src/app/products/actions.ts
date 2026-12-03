@@ -46,6 +46,7 @@ export async function createProduct(_prev: ActionState, formData: FormData): Pro
     return { ok: false, message: t('createFailed') };
   }
 
+  revalidatePath('/products');
   revalidatePath('/');
   return { ok: true, message: t('created') };
 }
@@ -75,6 +76,7 @@ export async function updateProduct(_prev: ActionState, formData: FormData): Pro
     return { ok: false, message: t('updateFailed') };
   }
 
+  revalidatePath('/products');
   revalidatePath('/');
   revalidatePath(`/products/${id}`);
   return { ok: true, message: t('saved') };
@@ -104,6 +106,7 @@ export async function deleteProduct(id: number): Promise<ActionState> {
     console.error('deleteProduct failed', e);
     return { ok: false, message: t('deleteFailed') };
   }
+  revalidatePath('/products');
   revalidatePath('/');
   return { ok: true, message: t('productDeleted') };
 }

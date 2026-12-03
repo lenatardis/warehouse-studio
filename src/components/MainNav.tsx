@@ -6,7 +6,8 @@ import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 
 const LINKS = [
-  { href: '/', key: 'products', match: (p: string) => p === '/' || p.startsWith('/products') },
+  { href: '/', key: 'dashboard', match: (p: string) => p === '/' },
+  { href: '/products', key: 'products', match: (p: string) => p.startsWith('/products') },
   { href: '/cells', key: 'cells', match: (p: string) => p.startsWith('/cells') },
   { href: '/movements', key: 'movements', match: (p: string) => p.startsWith('/movements') },
   { href: '/receipts', key: 'receipts', match: (p: string) => p.startsWith('/receipts') },

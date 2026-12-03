@@ -92,6 +92,7 @@
     "variantDeleted": "Variant deleted"
   },
   "Nav": {
+    "dashboard": "Dashboard",
     "products": "Products",
     "cells": "Cell map",
     "receipts": "Receipts",
@@ -372,5 +373,50 @@
     "edit": "Edit",
     "delete": "Delete",
     "confirmDelete": "Delete the variant “{label}”?"
+  },
+  "Dashboard": {
+    "title": "Dashboard",
+    "overview": "Overview",
+    "fillLabel": "Average cell fill",
+    "cells": "{count, plural, one {# cell} other {# cells}}",
+    "nearlyFull": "{count} nearly full",
+    "emptyCells": "{count, plural, =0 {none empty} one {# empty} other {# empty}}",
+    "products": "Products",
+    "variants": "Variants",
+    "inStock": "In stock",
+    "drafts": "Receipts to post",
+    "aislesTitle": "Fill by aisle",
+    "aisle": "Aisle {aisle}",
+    "aisleFill": "Aisle {aisle} fill",
+    "openMap": "Open the cell map →",
+    "lowTitle": "Low stock",
+    "lowSubtitle": "{count, plural, =0 {nothing} one {# variant} other {# variants}} below {min}",
+    "lowEmpty": "Every variant has enough stock.",
+    "lowMore": "and {count} more",
+    "outOfStock": "Out of stock",
+    "activityTitle": "Activity",
+    "activitySubtitle": "Stock operations per week, last {weeks} weeks · {total} in total",
+    "allMovements": "All movements →",
+    "weekRange": "{from} – {to}",
+    "operations": "{count, plural, one {# operation} other {# operations}}",
+    "soFar": "so far",
+    "thisWeek": "This week",
+    "kinds": {
+      "received": "Received",
+      "picked": "Picked",
+      "moved": "Moved",
+      "adjusted": "Adjusted",
+      "reversed": "Reversed"
+    },
+    "showTable": "Show as a table",
+    "colWeek": "Week",
+    "colTotal": "Total",
+    "latestTitle": "Latest movements",
+    "latestEmpty": "No movements yet.",
+    "colDate": "Date",
+    "colReason": "Reason",
+    "colProduct": "Product",
+    "colCell": "Cell",
+    "colChange": "Change"
   }
 }

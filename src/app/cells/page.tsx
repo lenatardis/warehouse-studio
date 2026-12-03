@@ -1,4 +1,5 @@
 import { getFormatter, getTranslations } from 'next-intl/server';
+import { averageFill } from '@/lib/cells';
 import { CellTile, FillLegend, StatusBadge } from './CellParts';
 import { loadCells, type CellView } from './data';
 
@@ -17,9 +18,7 @@ async function Aisle({ aisle, cells }: { aisle: string; cells: CellView[] }) {
     -1,
   );
   const byPosition = new Map(cells.map((c) => [`${c.rack}/${c.shelf}`, c]));
-  const avg = Math.round(
-    (cells.reduce((s, c) => s + Math.min(c.qty / c.capacity, 1), 0) / cells.length) * 100,
-  );
+  const avg = averageFill(cells);
   const pad = (n: number) => String(n).padStart(2, '0');
 
   return (

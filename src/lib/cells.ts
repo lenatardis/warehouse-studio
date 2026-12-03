@@ -34,3 +34,14 @@ export const FILL_STEP_CLASS = [
 
 /** Upper bound (in %) of each step, for the legend. */
 export const FILL_STEP_MAX = [0, 20, 40, 60, 80, 100] as const;
+
+/**
+ * Average fill of a group of cells, in %: the mean of each cell's own fill
+ * (capped at 100%). It doesn't depend on units, so cells holding pieces and
+ * cells holding metres of cable can be averaged together.
+ */
+export function averageFill(cells: { qty: number; capacity: number }[]): number {
+  if (cells.length === 0) return 0;
+  const sum = cells.reduce((s, c) => s + (c.capacity > 0 ? Math.min(c.qty / c.capacity, 1) : 0), 0);
+  return Math.round((sum / cells.length) * 100);
+}

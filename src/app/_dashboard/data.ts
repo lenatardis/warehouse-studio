@@ -1,0 +1,200 @@
+import 'server-only';
+import { prisma } from '@/lib/prisma';
+import { averageFill, parseCellCode } from '@/lib/cells';
+import { TIME_ZONE } from '@/lib/dates';
+import { loadCells } from '@/app/cells/data';
+import type { MovementReason, UnitOfMeasure } from '@/generated/prisma/client';
+
+/** A variant with less than this in stock (in its own unit) counts as low. */
+export const LOW_STOCK = 20;
+/** How many weeks the activity chart shows, the current one included. */
+export const ACTIVITY_WEEKS = 12;
+
+export type WeekActivity = {
+  /** Monday of the week, YYYY-MM-DD (Kyiv calendar). */
+  week: string;
+  received: number;
+  picked: number;
+  /** Moves count once, not once per half. */
+  moved: number;
+  adjusted: number;
+  reversed: number;
+  total: number;
+};
+
+export type LowStockItem = {
+  variantId: number;
+  productId: number;
+  sku: string;
+  name: string;
+  uom: UnitOfMeasure;
+  attributes: unknown;
+  qty: number;
+};
+
+type MovementRow = {
+  id: number;
+  batchId: string | null;
+  delta: number;
+  reason: MovementReason;
+  createdAt: Date;
+  receipt: { id: number; number: string } | null;
+  unit: {
+    cell: { code: string } | null;
+    variant: { attributes: unknown; product: { id: number; sku: string; uom: UnitOfMeasure } };
+  };
+};
+
+/** One line of the "latest" list: a move's two halves become one line, from → to. */
+export type Operation = Omit<MovementRow, 'unit' | 'batchId'> & {
+  variant: MovementRow['unit']['variant'];
+  cell: string | null;
+  /** For a move: the cell the stock went to (`cell` is where it came from). */
+  toCell: string | null;
+};
+
+function toOperations(rows: MovementRow[]): Operation[] {
+  const ops: Operation[] = [];
+  const seen = new Set<string>();
+  for (const m of rows) {
+    const base = {
+      id: m.id,
+      delta: m.delta,
+      reason: m.reason,
+      createdAt: m.createdAt,
+      receipt: m.receipt,
+      variant: m.unit.variant,
+      cell: m.unit.cell?.code ?? null,
+      toCell: null,
+    };
+    if (m.reason !== 'MOVE' || !m.batchId) {
+      ops.push(base);
+      continue;
+    }
+    if (seen.has(m.batchId)) continue;
+    seen.add(m.batchId);
+    const halves = rows.filter((r) => r.batchId === m.batchId);
+    const from = halves.find((r) => r.delta < 0);
+    const to = halves.find((r) => r.delta > 0);
+    ops.push({
+      ...base,
+      delta: Math.abs(m.delta),
+      cell: from?.unit.cell?.code ?? null,
+      toCell: to?.unit.cell?.code ?? null,
+    });
+  }
+  return ops;
+}
+
+export async function loadDashboard() {
+  const [cells, products, variants, drafts, stockByUom, lowStock, activity, latest] =
+    await Promise.all([
+      loadCells(),
+      prisma.product.count(),
+      prisma.variant.count(),
+      prisma.receipt.count({ where: { status: 'DRAFT' } }),
+      prisma.$queryRaw<{ uom: UnitOfMeasure; qty: number }[]>`
+        SELECT p.uom, COALESCE(SUM(u.qty), 0)::int AS qty
+        FROM "Unit" u
+        JOIN "Variant" v ON v.id = u."variantId"
+        JOIN "Product" p ON p.id = v."productId"
+        GROUP BY p.uom
+        ORDER BY p.uom`,
+      prisma.$queryRaw<(LowStockItem & { matches: number })[]>`
+        SELECT v.id AS "variantId", p.id AS "productId", p.sku, p.name, p.uom, v.attributes,
+               COALESCE(SUM(u.qty), 0)::int AS qty,
+               (COUNT(*) OVER ())::int AS matches
+        FROM "Variant" v
+        JOIN "Product" p ON p.id = v."productId"
+        LEFT JOIN "Unit" u ON u."variantId" = v.id
+        GROUP BY v.id, p.id
+        HAVING COALESCE(SUM(u.qty), 0) < ${LOW_STOCK}
+        ORDER BY qty, p.sku, v.id
+        LIMIT 8`,
+      // createdAt is stored as UTC without a zone: convert to Kyiv time before
+      // cutting it into weeks, so a Monday 01:00 move lands in the right week.
+      prisma.$queryRaw<(Omit<WeekActivity, 'week' | 'total'> & { week: Date })[]>`
+        WITH weeks AS (
+          SELECT generate_series(
+                   date_trunc('week', now() AT TIME ZONE ${TIME_ZONE}) - ${ACTIVITY_WEEKS - 1} * interval '1 week',
+                   date_trunc('week', now() AT TIME ZONE ${TIME_ZONE}),
+                   interval '1 week'
+                 )::date AS week
+        )
+        SELECT w.week,
+               COUNT(m.id) FILTER (WHERE m.reason = 'RECEIPT')::int AS received,
+               COUNT(m.id) FILTER (WHERE m.reason = 'PICK')::int AS picked,
+               COUNT(m.id) FILTER (WHERE m.reason = 'MOVE' AND m.delta > 0)::int AS moved,
+               COUNT(m.id) FILTER (WHERE m.reason = 'ADJUST')::int AS adjusted,
+               COUNT(m.id) FILTER (WHERE m.reason = 'RECEIPT_REVERSAL')::int AS reversed
+        FROM weeks w
+        LEFT JOIN "Movement" m
+          ON date_trunc('week', (m."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${TIME_ZONE})::date = w.week
+        GROUP BY w.week
+        ORDER BY w.week`,
+      prisma.movement.findMany({
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        // Enough rows for 8 operations even when they're all moves (2 rows each).
+        take: 16,
+        select: {
+          id: true,
+          batchId: true,
+          delta: true,
+          reason: true,
+          createdAt: true,
+          receipt: { select: { id: true, number: true } },
+          unit: {
+            select: {
+              cell: { select: { code: true } },
+              variant: {
+                select: {
+                  attributes: true,
+                  product: { select: { id: true, sku: true, uom: true } },
+                },
+              },
+            },
+          },
+        },
+      }),
+    ]);
+
+  const aisles = [...new Set(cells.map((c) => parseCellCode(c.code).aisle))].sort().map((aisle) => {
+    const inAisle = cells.filter((c) => c.aisle === aisle);
+    return {
+      aisle,
+      cells: inAisle.length,
+      fill: averageFill(inAisle),
+      nearlyFull: inAisle.filter((c) => c.status === 'nearlyFull' || c.status === 'full').length,
+    };
+  });
+
+  return {
+    fill: averageFill(cells),
+    cells: cells.length,
+    nearlyFull: cells.filter((c) => c.status === 'nearlyFull' || c.status === 'full').length,
+    emptyCells: cells.filter((c) => c.status === 'empty').length,
+    aisles,
+    products,
+    variants,
+    drafts,
+    stock: stockByUom,
+    lowStock: lowStock.map((v): LowStockItem => ({
+      variantId: v.variantId,
+      productId: v.productId,
+      sku: v.sku,
+      name: v.name,
+      uom: v.uom,
+      attributes: v.attributes,
+      qty: v.qty,
+    })),
+    lowStockCount: lowStock[0]?.matches ?? 0,
+    activity: activity.map((w) => ({
+      ...w,
+      week: w.week.toISOString().slice(0, 10),
+      total: w.received + w.picked + w.moved + w.adjusted + w.reversed,
+    })) satisfies WeekActivity[],
+    latest: toOperations(latest).slice(0, 8),
+  };
+}
+
+export type Dashboard = Awaited<ReturnType<typeof loadDashboard>>;
