@@ -3,8 +3,18 @@
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
-import { getTranslations } from 'next-intl/server';
+import { getFormatter, getTranslations } from 'next-intl/server';
 import { Prisma } from '@/generated/prisma/client';
+import {
+  MAX_ATTRIBUTES,
+  MAX_KEY,
+  MAX_VALUE,
+  deleteProduct as deleteProductWithCheck,
+  deleteVariant,
+  normalizeAttributes,
+  saveVariant,
+  type DeleteError,
+} from '@/lib/variants';
 
 export type ActionState = { ok: boolean; message: string };
 
@@ -70,7 +80,102 @@ export async function updateProduct(_prev: ActionState, formData: FormData): Pro
   return { ok: true, message: t('saved') };
 }
 
-export async function deleteProduct(id: number): Promise<void> {
-  await prisma.product.delete({ where: { id } });
+/** Maps a refused delete to a message for the person. */
+function deleteMessage(t: T, e: DeleteError, n: (x: number) => string): string {
+  switch (e.code) {
+    case 'NOT_FOUND':
+      return t('notFound');
+    case 'HAS_STOCK':
+      return t('deleteHasStock', { qty: n(e.qty) });
+    case 'HAS_HISTORY':
+      return t('deleteHasHistory');
+    case 'IN_RECEIPTS':
+      return t('deleteInReceipts');
+  }
+}
+
+export async function deleteProduct(id: number): Promise<ActionState> {
+  const [t, format] = await Promise.all([getTranslations('Actions'), getFormatter()]);
+  if (!Number.isInteger(id) || id <= 0) return { ok: false, message: t('notFound') };
+  try {
+    const r = await deleteProductWithCheck(prisma, id);
+    if (!r.ok) return { ok: false, message: deleteMessage(t, r.error, format.number) };
+  } catch (e) {
+    console.error('deleteProduct failed', e);
+    return { ok: false, message: t('deleteFailed') };
+  }
   revalidatePath('/');
+  return { ok: true, message: t('productDeleted') };
+}
+
+const VariantInput = z.object({
+  productId: z.number().int().positive(),
+  variantId: z.number().int().positive().optional(),
+  pairs: z.array(z.object({ key: z.string().max(200), value: z.string().max(200) })).max(50),
+});
+export type VariantInput = z.input<typeof VariantInput>;
+
+export async function saveVariantAction(input: VariantInput): Promise<ActionState> {
+  const t = await getTranslations('Actions');
+  const parsed = VariantInput.safeParse(input);
+  if (!parsed.success) return { ok: false, message: t('variantFailed') };
+  const { productId, variantId, pairs } = parsed.data;
+
+  const attrs = normalizeAttributes(pairs);
+  if (!attrs.ok) {
+    const e = attrs.error;
+    switch (e.code) {
+      case 'EMPTY':
+        return { ok: false, message: t('attrsEmpty') };
+      case 'TOO_MANY':
+        return { ok: false, message: t('attrsTooMany', { max: MAX_ATTRIBUTES }) };
+      case 'KEY_REQUIRED':
+        return { ok: false, message: t('attrKeyRequired') };
+      case 'VALUE_REQUIRED':
+        return { ok: false, message: t('attrValueRequired', { key: e.key }) };
+      case 'TOO_LONG':
+        return { ok: false, message: t('attrTooLong', { key: MAX_KEY, value: MAX_VALUE }) };
+      case 'DUPLICATE_KEY':
+        return { ok: false, message: t('attrDuplicateKey', { key: e.key }) };
+    }
+  }
+
+  try {
+    const r = await saveVariant(prisma, { productId, variantId, attributes: attrs.attributes });
+    if (!r.ok) {
+      switch (r.error.code) {
+        case 'NOT_FOUND':
+          return { ok: false, message: t('notFound') };
+        case 'DUPLICATE':
+          return { ok: false, message: t('variantDuplicate') };
+        case 'UNCHANGED':
+          return { ok: false, message: t('variantUnchanged') };
+      }
+    }
+  } catch (e) {
+    console.error('saveVariant failed', e);
+    return { ok: false, message: t('variantFailed') };
+  }
+
+  revalidatePath(`/products/${productId}`);
+  revalidatePath('/cells', 'layout');
+  revalidatePath('/receipts', 'layout');
+  return { ok: true, message: variantId ? t('variantSaved') : t('variantAdded') };
+}
+
+export async function deleteVariantAction(
+  productId: number,
+  variantId: number,
+): Promise<ActionState> {
+  const [t, format] = await Promise.all([getTranslations('Actions'), getFormatter()]);
+  if (!Number.isInteger(variantId) || variantId <= 0) return { ok: false, message: t('notFound') };
+  try {
+    const r = await deleteVariant(prisma, variantId);
+    if (!r.ok) return { ok: false, message: deleteMessage(t, r.error, format.number) };
+  } catch (e) {
+    console.error('deleteVariant failed', e);
+    return { ok: false, message: t('deleteFailed') };
+  }
+  revalidatePath(`/products/${productId}`);
+  return { ok: true, message: t('variantDeleted') };
 }

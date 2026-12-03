@@ -60,7 +60,11 @@ export function ProductItem({ p }: { p: P }) {
               {t('edit')}
             </Button>
             <form
-              action={deleteProduct.bind(null, p.id)}
+              action={async () => {
+                const result = await deleteProduct(p.id);
+                if (result.ok) toast.success(result.message);
+                else toast.error(result.message);
+              }}
               onSubmit={(e) => {
                 if (!confirm(tp('confirmDelete'))) e.preventDefault();
               }}

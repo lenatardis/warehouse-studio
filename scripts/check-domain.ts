@@ -16,6 +16,14 @@ import {
   type Result,
 } from '../src/lib/receipts';
 import { adjustStock, moveStock, pickStock, type StockResult } from '../src/lib/stock';
+import {
+  deleteProduct,
+  deleteVariant,
+  normalizeAttributes,
+  saveVariant,
+  type DeleteResult,
+  type SaveVariantResult,
+} from '../src/lib/variants';
 
 const url = process.env.DATABASE_URL ?? '';
 const host = url ? new URL(url).hostname : '';
@@ -172,6 +180,7 @@ async function main() {
   check('cell never exceeds capacity', (await cellFree(cellId)) >= 0);
 
   await stockChecks();
+  await variantChecks();
 
   // Whatever happened above, the ledger must still explain every quantity.
   const drift = await db.$queryRaw<{ n: bigint }[]>`
@@ -303,6 +312,107 @@ async function stockChecks() {
     `concurrent picks (3 + 3 of ${left}): exactly one wins`,
     results.filter((x) => x.ok).length === 1 && (await stockOf(v, roomy.id)) === left - 3,
     results,
+  );
+}
+
+async function variantChecks() {
+  console.log('\n— variants');
+  const code = (r: SaveVariantResult | DeleteResult) => (r.ok ? 'OK' : r.error.code);
+
+  // Attribute input
+  const n = normalizeAttributes([
+    { key: ' Max  Current ', value: ' 2 A ' },
+    { key: '', value: '' },
+  ]);
+  check(
+    'attribute names are normalised, blank rows ignored',
+    n.ok && JSON.stringify(n.attributes) === '{"max_current":"2 A"}',
+    n,
+  );
+  const dup = normalizeAttributes([
+    { key: 'Package', value: '0805' },
+    { key: 'package', value: '1206' },
+  ]);
+  check('the same attribute twice is refused', !dup.ok && dup.error.code === 'DUPLICATE_KEY', dup);
+  const noValue = normalizeAttributes([{ key: 'package', value: ' ' }]);
+  check(
+    'an attribute without a value is refused',
+    !noValue.ok && noValue.error.code === 'VALUE_REQUIRED',
+    noValue,
+  );
+  const none = normalizeAttributes([{ key: '', value: '' }]);
+  check('a variant needs at least one attribute', !none.ok && none.error.code === 'EMPTY', none);
+
+  // Create / edit
+  const product = await db.product.create({
+    data: { sku: `TEST-VAR-${Date.now()}`, name: 'Variant checks' },
+  });
+  const a = { package: '0805', tolerance: '1%' };
+  let s = await saveVariant(db, { productId: product.id, attributes: a });
+  check('a variant is created', s.ok, s);
+  const variantId = s.ok ? s.variantId : 0;
+  s = await saveVariant(db, {
+    productId: product.id,
+    attributes: { tolerance: '1%', package: '0805' },
+  });
+  check('the same attributes in another order are a duplicate', code(s) === 'DUPLICATE', s);
+  s = await saveVariant(db, { productId: product.id, variantId, attributes: a });
+  check('saving without changes is refused', code(s) === 'UNCHANGED', s);
+  const results = await Promise.all([
+    saveVariant(db, { productId: product.id, attributes: { package: '1206' } }),
+    saveVariant(db, { productId: product.id, attributes: { package: '1206' } }),
+  ]);
+  check(
+    'adding the same variant twice at once: exactly one wins',
+    results.filter((x) => x.ok).length === 1 && results.some((x) => code(x) === 'DUPLICATE'),
+    results,
+  );
+  s = await saveVariant(db, { productId: product.id, variantId, attributes: { package: '0603' } });
+  check('a variant is edited', s.ok, s);
+
+  // Delete: refused once it has anything to do with stock
+  const cells = await db.cell.findMany({ include: { units: true }, orderBy: { id: 'asc' } });
+  const cell = cells.find((c) => c.capacity - c.units.reduce((t, u) => t + u.qty, 0) >= 2)!;
+  const receipt = await draft(
+    'VAR',
+    [{ variantId, cellId: cell.id, qty: 2, unitPrice: '1.0000' }],
+    '2.00',
+  );
+  let d = await deleteVariant(db, variantId);
+  check('a variant on a draft receipt cannot be deleted', code(d) === 'IN_RECEIPTS', d);
+  const posted = await postReceipt(db, receipt.id);
+  check('(setup) the receipt posts', posted.ok, posted);
+  d = await deleteVariant(db, variantId);
+  check('a variant in stock cannot be deleted', code(d) === 'HAS_STOCK', d);
+  const picked = await pickStock(db, { variantId, cellId: cell.id, qty: 2 });
+  check('(setup) all of it is picked', picked.ok, picked);
+  d = await deleteVariant(db, variantId);
+  check('a variant with movements cannot be deleted', code(d) === 'HAS_HISTORY', d);
+  d = await deleteProduct(db, product.id);
+  check('a product whose variant has history cannot be deleted', !d.ok, d);
+  check(
+    'its movements are all still there',
+    (await db.movement.count({ where: { unit: { variantId } } })) === 2,
+  );
+
+  // Delete: allowed while nothing has happened
+  const spare = results.find((x) => x.ok);
+  d = spare?.ok
+    ? await deleteVariant(db, spare.variantId)
+    : { ok: false, error: { code: 'NOT_FOUND' } };
+  check('a fresh variant is deleted', d.ok, d);
+  const clean = await db.product.create({
+    data: {
+      sku: `TEST-DEL-${Date.now()}`,
+      name: 'Delete me',
+      variants: { create: [{ attributes: a }] },
+    },
+  });
+  d = await deleteProduct(db, clean.id);
+  check(
+    'a product without history is deleted with its variants',
+    d.ok && (await db.variant.count({ where: { productId: clean.id } })) === 0,
+    d,
   );
 }
 

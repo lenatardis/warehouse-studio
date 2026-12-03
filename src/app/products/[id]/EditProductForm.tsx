@@ -1,6 +1,7 @@
 'use client';
 
-import { useActionState, useEffect } from 'react';
+import { useActionState, useEffect, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import { updateProduct, deleteProduct, type ActionState } from '../actions';
 import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
@@ -14,6 +15,21 @@ export function EditProductForm({ id, sku, name }: { id: number; sku: string; na
   const t = useTranslations('Common');
   const tp = useTranslations('Products');
   const [state, formAction, pending] = useActionState(updateProduct, initial);
+  const router = useRouter();
+  const [deleting, startDelete] = useTransition();
+
+  const remove = () => {
+    if (!confirm(tp('confirmDelete'))) return;
+    startDelete(async () => {
+      const result = await deleteProduct(id);
+      if (result.ok) {
+        toast.success(result.message);
+        router.push('/');
+      } else {
+        toast.error(result.message);
+      }
+    });
+  };
 
   useEffect(() => {
     if (!state.message) return;
@@ -42,11 +58,11 @@ export function EditProductForm({ id, sku, name }: { id: number; sku: string; na
           </Button>
 
           <Button
+            type="button"
             variant="destructive"
-            formAction={deleteProduct.bind(null, id)}
-            onClick={(e) => {
-              if (!confirm(tp('confirmDelete'))) e.preventDefault();
-            }}
+            onClick={remove}
+            disabled={deleting}
+            aria-busy={deleting}
           >
             {t('delete')}
           </Button>

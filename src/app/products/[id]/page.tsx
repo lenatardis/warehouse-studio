@@ -2,7 +2,9 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
+import { formatAttributes, toPairs } from '@/lib/variants';
 import { EditProductForm } from './EditProductForm';
+import { VariantActions, VariantDialog } from './VariantEditor';
 
 export default async function ProductDetails({ params }: { params: Promise<{ id: string }> }) {
   const { id: idStr } = await params;
@@ -11,36 +13,191 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
 
   const product = await prisma.product.findUnique({
     where: { id },
+    select: {
+      id: true,
+      sku: true,
+      name: true,
+      uom: true,
+      createdAt: true,
+      variants: {
+        orderBy: { id: 'asc' },
+        select: {
+          id: true,
+          attributes: true,
+          _count: { select: { receiptLines: true } },
+          units: {
+            orderBy: { cell: { code: 'asc' } },
+            select: {
+              id: true,
+              qty: true,
+              cell: { select: { code: true } },
+              _count: { select: { movements: true } },
+            },
+          },
+        },
+      },
+    },
   });
   if (!product) notFound();
 
-  const [t, tc, format] = await Promise.all([
+  const [t, tc, tu, format] = await Promise.all([
     getTranslations('ProductPage'),
     getTranslations('Common'),
+    getTranslations('Units'),
     getFormatter(),
   ]);
   const created = format.dateTime(product.createdAt, { dateStyle: 'medium', timeStyle: 'short' });
+  const unit = tu(product.uom);
+  const qty = (n: number) => `${format.number(n)} ${unit}`;
+
+  const variants = product.variants.map((v) => {
+    const stocked = v.units.filter((u) => u.qty > 0);
+    const total = stocked.reduce((s, u) => s + u.qty, 0);
+    const hasHistory = v.units.some((u) => u._count.movements > 0);
+    // Same order of reasons as the server check in deleteVariant.
+    const blockedReason =
+      total > 0
+        ? t('blockedStock')
+        : hasHistory
+          ? t('blockedHistory')
+          : v._count.receiptLines > 0
+            ? t('blockedReceipts')
+            : null;
+    return {
+      id: v.id,
+      label: formatAttributes(v.attributes),
+      pairs: toPairs(v.attributes),
+      stocked,
+      total,
+      blockedReason,
+    };
+  });
+  const grandTotal = variants.reduce((s, v) => s + v.total, 0);
+  // Attribute names already used on this product, offered while typing.
+  const keySuggestions = [...new Set(variants.flatMap((v) => v.pairs.map((p) => p.key)))];
 
   return (
-    <div className="container space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{t('title', { id: product.id })}</h1>
+    <div className="container space-y-8">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold">
+            <span className="font-mono">{product.sku}</span>
+            <span className="text-muted-foreground"> — </span>
+            {product.name}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {t.rich('created', {
+              id: product.id,
+              date: created,
+              mono: (chunks) => <span className="font-mono">{chunks}</span>,
+            })}
+          </p>
+        </div>
         <Link
           href="/"
-          className="inline-flex h-9 items-center rounded-md border bg-background px-3"
+          className="inline-flex h-9 items-center rounded-md border bg-background px-3 text-sm"
         >
           {tc('back')}
         </Link>
       </div>
 
-      <div className="text-sm text-muted-foreground">
-        {t.rich('created', {
-          date: created,
-          mono: (chunks) => <span className="font-mono">{chunks}</span>,
-        })}
-      </div>
+      <section aria-labelledby="stock-heading" className="space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <div className="space-y-1">
+            <h2 id="stock-heading" className="text-lg font-semibold">
+              {t('stock')}
+            </h2>
+            <p className="text-sm text-muted-foreground tabular-nums">
+              {t('stockSummary', { qty: qty(grandTotal), variants: variants.length })}
+              {' · '}
+              <Link
+                href={`/movements?q=${encodeURIComponent(product.sku)}`}
+                className="underline-offset-2 hover:underline"
+              >
+                {t('history')}
+              </Link>
+            </p>
+          </div>
+          <VariantDialog productId={product.id} sku={product.sku} keySuggestions={keySuggestions} />
+        </div>
 
-      <EditProductForm id={product.id} sku={product.sku} name={product.name} />
+        {variants.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t('noVariants')}</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[36rem] text-sm">
+              <thead className="text-left text-muted-foreground">
+                <tr className="border-b">
+                  <th className="py-2 pr-4 font-normal">{t('colVariant')}</th>
+                  <th className="py-2 pr-4 font-normal">{t('colCells')}</th>
+                  <th className="py-2 pr-4 text-right font-normal">{t('colTotal')}</th>
+                  <th className="py-2 font-normal">
+                    <span className="sr-only">{t('colActions')}</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {variants.map((v) => (
+                  <tr key={v.id} className="border-b align-top last:border-0">
+                    <td className="py-2 pr-4">{v.label}</td>
+                    <td className="py-2 pr-4">
+                      {v.stocked.length === 0 ? (
+                        <span className="text-muted-foreground">{t('notStocked')}</span>
+                      ) : (
+                        <ul className="flex flex-wrap gap-1.5">
+                          {v.stocked.map((u) => (
+                            <li key={u.id}>
+                              {u.cell ? (
+                                <Link
+                                  href={`/cells/${u.cell.code}`}
+                                  className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 whitespace-nowrap hover:bg-muted"
+                                >
+                                  <span className="font-mono">{u.cell.code}</span>
+                                  <span className="text-muted-foreground tabular-nums">
+                                    {qty(u.qty)}
+                                  </span>
+                                </Link>
+                              ) : (
+                                <span className="inline-flex items-center gap-1.5 rounded-md border border-dashed px-2 py-0.5 whitespace-nowrap">
+                                  {t('noCell')}
+                                  <span className="text-muted-foreground tabular-nums">
+                                    {qty(u.qty)}
+                                  </span>
+                                </span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </td>
+                    <td className="py-2 pr-4 text-right font-medium whitespace-nowrap tabular-nums">
+                      {qty(v.total)}
+                    </td>
+                    <td className="py-2">
+                      <VariantActions
+                        productId={product.id}
+                        sku={product.sku}
+                        variantId={v.id}
+                        label={v.label}
+                        pairs={v.pairs}
+                        keySuggestions={keySuggestions}
+                        blockedReason={v.blockedReason}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section aria-labelledby="details-heading" className="space-y-3">
+        <h2 id="details-heading" className="text-lg font-semibold">
+          {t('details')}
+        </h2>
+        <EditProductForm id={product.id} sku={product.sku} name={product.name} />
+      </section>
     </div>
   );
 }

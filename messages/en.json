@@ -38,8 +38,21 @@
     "submitting": "Adding…"
   },
   "ProductPage": {
-    "title": "Product #{id}",
-    "created": "Created: <mono>{date}</mono>"
+    "created": "Product #{id} · created <mono>{date}</mono>",
+    "stock": "Stock",
+    "stockSummary": "{qty} in stock · {variants, plural, one {# variant} other {# variants}}",
+    "history": "Movement history →",
+    "noVariants": "No variants yet. Add one to receive this product.",
+    "colVariant": "Variant",
+    "colCells": "Cells",
+    "colTotal": "Total",
+    "colActions": "Actions",
+    "notStocked": "Not in stock",
+    "noCell": "No cell",
+    "details": "Details",
+    "blockedStock": "This variant can't be deleted while it's in stock. Pick or adjust the stock out first.",
+    "blockedHistory": "This variant can't be deleted: it has movements, and the history has to stay complete.",
+    "blockedReceipts": "This variant can't be deleted: it's used on a receipt. Remove it from the receipt first."
   },
   "NotFound": {
     "title": "Product not found",
@@ -58,7 +71,25 @@
     "createFailed": "Couldn't create the product",
     "updateFailed": "Couldn't save the changes",
     "created": "Product added",
-    "saved": "Saved"
+    "saved": "Saved",
+    "notFound": "It no longer exists. Reload the page.",
+    "deleteHasStock": "Can't delete: {qty} still in stock. Pick or adjust the stock out first.",
+    "deleteHasHistory": "Can't delete: it has stock movements, and the history has to stay complete.",
+    "deleteInReceipts": "Can't delete: it's used on a receipt.",
+    "deleteFailed": "Couldn't delete it",
+    "productDeleted": "Product deleted",
+    "variantFailed": "Couldn't save the variant",
+    "attrsEmpty": "Add at least one attribute",
+    "attrsTooMany": "At most {max} attributes",
+    "attrKeyRequired": "Every value needs an attribute name",
+    "attrValueRequired": "Enter a value for “{key}”",
+    "attrTooLong": "Names are up to {key} characters and values up to {value}",
+    "attrDuplicateKey": "“{key}” is there twice",
+    "variantDuplicate": "This product already has a variant with these attributes",
+    "variantUnchanged": "Nothing has changed",
+    "variantAdded": "Variant added",
+    "variantSaved": "Variant saved",
+    "variantDeleted": "Variant deleted"
   },
   "Nav": {
     "products": "Products",
@@ -320,5 +351,26 @@
     "pageInfo": "Page {page} / {totalPages}",
     "prev": "Prev",
     "next": "Next"
+  },
+  "Variants": {
+    "add": "Add variant",
+    "addTitle": "New variant",
+    "editTitle": "Edit variant",
+    "hint": "Technical attributes that tell this variant apart, e.g. package 0805, tolerance 1%.",
+    "key": "Attribute",
+    "value": "Value",
+    "keyPlaceholder": "package",
+    "valuePlaceholder": "0805",
+    "keyN": "Attribute {n}",
+    "valueN": "Value {n}",
+    "remove": "Remove",
+    "removeN": "Remove attribute {n}",
+    "addAttribute": "+ Attribute",
+    "save": "Save",
+    "saving": "Saving…",
+    "close": "Close",
+    "edit": "Edit",
+    "delete": "Delete",
+    "confirmDelete": "Delete the variant “{label}”?"
   }
 }
