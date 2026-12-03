@@ -22,7 +22,7 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
-    "check:receipts": "tsx scripts/check-receipts.ts",
+    "check:domain": "tsx scripts/check-domain.ts",
     "db:studio": "prisma studio"
   },
   "dependencies": {

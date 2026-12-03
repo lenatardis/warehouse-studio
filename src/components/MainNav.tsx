@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 const LINKS = [
   { href: '/', key: 'products', match: (p: string) => p === '/' || p.startsWith('/products') },
   { href: '/cells', key: 'cells', match: (p: string) => p.startsWith('/cells') },
+  { href: '/movements', key: 'movements', match: (p: string) => p.startsWith('/movements') },
   { href: '/receipts', key: 'receipts', match: (p: string) => p.startsWith('/receipts') },
   { href: '/suppliers', key: 'suppliers', match: (p: string) => p.startsWith('/suppliers') },
 ] as const;

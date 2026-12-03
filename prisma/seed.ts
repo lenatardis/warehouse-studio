@@ -452,7 +452,16 @@ const at = (daysAgo: number) =>
   new Date(today.getTime() - daysAgo * DAY + int(8, 17) * 3600_000 + int(0, 59) * 60_000);
 
 type Reason = 'RECEIPT' | 'RECEIPT_REVERSAL' | 'PICK' | 'MOVE' | 'ADJUST';
-type SimMovement = { delta: number; reason: Reason; daysAgo: number; doc?: number };
+type SimMovement = {
+  delta: number;
+  reason: Reason;
+  daysAgo: number;
+  doc?: number;
+  /** Shared by the two halves of a MOVE. */
+  batch?: number;
+  note?: string;
+};
+let moveBatches = 0;
 type SimUnit = { variantKey: number; cellIdx: number; qty: number; moves: SimMovement[] };
 
 const fill = cellDefs.map(() => 0);
@@ -516,6 +525,7 @@ for (const product of CATALOGUE) {
         const moveDay = int(1, day - 1);
         book(unit, -target.qty, 'MOVE', moveDay);
         book(second, target.qty, 'MOVE', moveDay);
+        unit.moves.at(-1)!.batch = second.moves.at(-1)!.batch = moveBatches++;
       }
     }
   }
@@ -693,6 +703,23 @@ for (const doc of docs) doc.docTotal = total(doc.lines);
   docs.push(doc);
 }
 
+// Notes, as people would type them: order numbers on picks, reasons on
+// adjustments and moves.
+{
+  let order = int(10200, 10900);
+  const down = ['Damaged in handling', 'Stocktake: short', 'Sample for QA'];
+  const up = ['Stocktake: found', 'Miscount at receipt corrected', 'Returned by customer'];
+  for (const u of units)
+    for (const m of u.moves) {
+      if (m.reason === 'PICK') m.note = `SO-${(order += int(1, 9))}`;
+      else if (m.reason === 'ADJUST') m.note = pick(m.delta < 0 ? down : up);
+      else if (m.reason === 'MOVE') m.note = 'Re-slotting';
+    }
+}
+
+/** A stable UUID per move, so reseeds give identical data. */
+const batchUuid = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
+
 // Two drafts to try in the UI: one ready to post, one with a typo in its total.
 const draftLines = (zone: Zone, count: number, currency: Currency): SimLine[] =>
   units
@@ -806,16 +833,25 @@ async function main() {
     ),
   });
 
+  // Both halves of a move happen at the same moment.
+  const batchTime = new Map<number, Date>();
+  const timeOf = (m: SimMovement) => {
+    if (m.batch === undefined) return at(m.daysAgo);
+    if (!batchTime.has(m.batch)) batchTime.set(m.batch, at(m.daysAgo));
+    return batchTime.get(m.batch)!;
+  };
   const movements = units.flatMap((u, i) =>
     u.moves.map((m) => ({
       unitId: unitRows[i]!.id,
       delta: m.delta,
       reason: m.reason,
+      note: m.note ?? null,
+      batchId: m.batch === undefined ? null : batchUuid(m.batch),
       receiptId: m.doc === undefined ? null : receiptId.get(m.doc)!,
       // Receipt movements happen when their document is posted (or cancelled).
       createdAt:
         m.doc === undefined
-          ? at(m.daysAgo)
+          ? timeOf(m)
           : m.reason === 'RECEIPT_REVERSAL'
             ? at(m.daysAgo)
             : postedAt[m.doc]!,

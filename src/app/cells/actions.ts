@@ -1,0 +1,88 @@
+'use server';
+
+import { z } from 'zod';
+import { revalidatePath } from 'next/cache';
+import { getFormatter, getTranslations } from 'next-intl/server';
+import { prisma } from '@/lib/prisma';
+import { adjustStock, moveStock, pickStock, type StockResult } from '@/lib/stock';
+import type { ActionState } from '@/app/products/actions';
+
+const id = z.coerce.number().int().positive();
+const qty = z.coerce.number().int().min(1).max(1_000_000);
+const note = z.string().trim().max(200).optional();
+
+const StockInput = z.discriminatedUnion('op', [
+  z.object({ op: z.literal('pick'), variantId: id, cellId: id, qty, note }),
+  z.object({ op: z.literal('move'), variantId: id, cellId: id, toCellId: id, qty, note }),
+  z.object({
+    op: z.literal('adjust'),
+    variantId: id,
+    cellId: id,
+    qty,
+    direction: z.enum(['add', 'remove']),
+    note: z.string().trim().max(200),
+  }),
+]);
+export type StockInput = z.input<typeof StockInput>;
+
+export async function stockAction(input: StockInput): Promise<ActionState> {
+  const [t, ts, format] = await Promise.all([
+    getTranslations('Stock.errors'),
+    getTranslations('Stock'),
+    getFormatter(),
+  ]);
+  const parsed = StockInput.safeParse(input);
+  if (!parsed.success) {
+    const field = parsed.error.issues[0]?.path[0];
+    return { ok: false, message: field === 'qty' ? t('invalidQty') : t('failed') };
+  }
+  const op = parsed.data;
+
+  let result: StockResult;
+  let success: string;
+  try {
+    if (op.op === 'pick') {
+      result = await pickStock(prisma, op);
+      success = ts('picked', { qty: format.number(op.qty) });
+    } else if (op.op === 'move') {
+      result = await moveStock(prisma, { ...op, fromCellId: op.cellId });
+      const to = await prisma.cell.findUnique({
+        where: { id: op.toCellId },
+        select: { code: true },
+      });
+      success = ts('moved', { qty: format.number(op.qty), cell: to?.code ?? '' });
+    } else {
+      const delta = op.direction === 'add' ? op.qty : -op.qty;
+      result = await adjustStock(prisma, { ...op, delta });
+      success = ts('adjusted', { delta: `${delta > 0 ? '+' : '−'}${format.number(op.qty)}` });
+    }
+  } catch (e) {
+    console.error('stockAction failed', e);
+    return { ok: false, message: t('failed') };
+  }
+
+  if (!result.ok) {
+    const e = result.error;
+    switch (e.code) {
+      case 'INVALID_QTY':
+        return { ok: false, message: t('invalidQty') };
+      case 'SAME_CELL':
+        return { ok: false, message: t('sameCell') };
+      case 'NOTE_REQUIRED':
+        return { ok: false, message: t('noteRequired') };
+      case 'NOT_FOUND':
+        return { ok: false, message: t('notFound') };
+      case 'INSUFFICIENT':
+        return { ok: false, message: t('insufficient', { available: format.number(e.available) }) };
+      case 'OVER_CAPACITY':
+        return {
+          ok: false,
+          message: t('overCapacity', { cell: e.cell, free: format.number(e.free) }),
+        };
+    }
+  }
+
+  revalidatePath('/cells', 'layout');
+  revalidatePath('/movements');
+  return { ok: true, message: success };
+}

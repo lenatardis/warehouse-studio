@@ -39,10 +39,11 @@ export function toCellView(
   };
 }
 
-export async function loadCells(): Promise<CellView[]> {
+export async function loadCells(): Promise<(CellView & { id: number })[]> {
   const cells = await prisma.cell.findMany({
     orderBy: { code: 'asc' },
     select: {
+      id: true,
       code: true,
       capacity: true,
       units: {
@@ -56,11 +57,12 @@ export async function loadCells(): Promise<CellView[]> {
     },
   });
 
-  return cells.map((c) =>
-    toCellView(
+  return cells.map((c) => ({
+    id: c.id,
+    ...toCellView(
       c.code,
       c.capacity,
       c.units.map((u) => ({ qty: u.qty, variantId: u.variantId, uom: u.variant.product.uom })),
     ),
-  );
+  }));
 }

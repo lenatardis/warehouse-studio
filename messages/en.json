@@ -64,7 +64,8 @@
     "products": "Products",
     "cells": "Cell map",
     "receipts": "Receipts",
-    "suppliers": "Suppliers"
+    "suppliers": "Suppliers",
+    "movements": "Movements"
   },
   "Units": {
     "PCS": "pcs",
@@ -247,5 +248,77 @@
       "notFound": "Receipt not found",
       "failed": "Something went wrong, nothing was changed"
     }
+  },
+  "Stock": {
+    "pick": "Pick",
+    "move": "Move",
+    "adjust": "Adjust",
+    "actionsFor": "{sku} in {cell}",
+    "available": "{qty} in this cell",
+    "qty": "Quantity",
+    "toCell": "To cell",
+    "chooseCell": "Choose a cell…",
+    "cellFree": "{code} · {free} free",
+    "orderNo": "Order no. (optional)",
+    "moveNote": "Note (optional)",
+    "change": "Change",
+    "add": "Add",
+    "remove": "Remove",
+    "reason": "Reason",
+    "reasonHint": "Required, e.g. \"Stocktake: found\"",
+    "submitPick": "Pick",
+    "submitMove": "Move",
+    "submitAdjust": "Save adjustment",
+    "close": "Close",
+    "working": "Saving…",
+    "picked": "Picked {qty}",
+    "moved": "Moved {qty} to {cell}",
+    "adjusted": "Adjusted by {delta}",
+    "errors": {
+      "invalidQty": "Enter a whole quantity above 0",
+      "sameCell": "Choose a different cell",
+      "noteRequired": "Give a reason for the adjustment",
+      "notFound": "This stock no longer exists — reload the page",
+      "insufficient": "Not enough stock: only {available} in this cell",
+      "overCapacity": "Not enough room in {cell}: {free} free",
+      "failed": "Something went wrong, nothing was changed"
+    },
+    "suggestions": {
+      "add": {
+        "r1": "Stocktake: found",
+        "r2": "Miscount at receipt corrected",
+        "r3": "Returned by customer"
+      },
+      "remove": {
+        "r1": "Stocktake: short",
+        "r2": "Damaged in handling",
+        "r3": "Sample for QA"
+      }
+    }
+  },
+  "Movements": {
+    "title": "Movements",
+    "subtitle": "{count, plural, one {# movement} other {# movements}} · every change of stock, newest first",
+    "filterProduct": "Product",
+    "productPlaceholder": "SKU…",
+    "filterCell": "Cell",
+    "filterReason": "Reason",
+    "from": "From",
+    "to": "To",
+    "all": "All",
+    "reset": "Reset",
+    "empty": "No movements match these filters.",
+    "colDate": "Date",
+    "colReason": "Reason",
+    "colProduct": "Product",
+    "colCell": "Cell",
+    "colChange": "Change",
+    "colDetails": "Details",
+    "toCell": "to {cell}",
+    "fromCell": "from {cell}",
+    "receipt": "Receipt {number}",
+    "pageInfo": "Page {page} / {totalPages}",
+    "prev": "Prev",
+    "next": "Next"
   }
 }

@@ -1,6 +1,6 @@
 /**
- * End-to-end checks for posting and cancelling receipts, against the LOCAL
- * database (it creates and cancels test documents). Run: `pnpm check:receipts`,
+ * End-to-end checks of the business rules (receipts and stock operations),
+ * against the LOCAL database: it writes test data. Run `pnpm check:domain`,
  * then `pnpm db:seed` to get clean demo data back.
  *
  * Will become proper Vitest tests in Phase 4.
@@ -15,6 +15,7 @@ import {
   type PostError,
   type Result,
 } from '../src/lib/receipts';
+import { adjustStock, moveStock, pickStock, type StockResult } from '../src/lib/stock';
 
 const url = process.env.DATABASE_URL ?? '';
 const host = url ? new URL(url).hostname : '';
@@ -170,8 +171,139 @@ async function main() {
   );
   check('cell never exceeds capacity', (await cellFree(cellId)) >= 0);
 
+  await stockChecks();
+
+  // Whatever happened above, the ledger must still explain every quantity.
+  const drift = await db.$queryRaw<{ n: bigint }[]>`
+    SELECT COUNT(*) AS n FROM "Unit" u
+    WHERE u.qty <> (SELECT COALESCE(SUM(delta), 0) FROM "Movement" m WHERE m."unitId" = u.id)`;
+  check('every stock quantity equals the sum of its movements', drift[0]!.n === 0n, drift);
+
   console.log(failed ? `\n${failed} check(s) FAILED` : '\nall checks passed');
   console.log('Run `pnpm db:seed` to reset the demo data.');
+}
+
+async function stockChecks() {
+  console.log('\n— stock operations');
+  const unit = await db.unit.findFirstOrThrow({
+    where: { qty: { gte: 20 }, cell: { code: { startsWith: 'A' } } },
+    include: { cell: true },
+  });
+  const v = unit.variantId;
+  const from = unit.cellId!;
+  const err = (r: StockResult) => (r.ok ? 'OK' : r.error.code);
+  const movesBefore = await db.movement.count();
+
+  // Pick
+  let r = await pickStock(db, { variantId: v, cellId: from, qty: unit.qty + 1 });
+  check(
+    'pick more than available is refused',
+    !r.ok && r.error.code === 'INSUFFICIENT' && r.error.available === unit.qty,
+    r,
+  );
+  check(
+    '…and nothing changed',
+    (await db.movement.count()) === movesBefore && (await stockOf(v, from)) === unit.qty,
+  );
+  r = await pickStock(db, { variantId: v, cellId: from, qty: 0 });
+  check('pick of 0 is refused', err(r) === 'INVALID_QTY', r);
+  r = await pickStock(db, { variantId: v, cellId: from, qty: 5, note: 'SO-TEST-1' });
+  const pick = await db.movement.findFirst({ where: { unitId: unit.id }, orderBy: { id: 'desc' } });
+  check(
+    'pick 5 takes 5 out, with a PICK movement and its note',
+    r.ok &&
+      (await stockOf(v, from)) === unit.qty - 5 &&
+      pick?.reason === 'PICK' &&
+      pick.delta === -5 &&
+      pick.note === 'SO-TEST-1',
+    { r, pick },
+  );
+
+  // Move
+  r = await moveStock(db, { variantId: v, fromCellId: from, toCellId: from, qty: 1 });
+  check('move into the same cell is refused', err(r) === 'SAME_CELL', r);
+  const target = await db.cell.findFirstOrThrow({
+    where: { code: { startsWith: 'A' }, id: { not: from } },
+    orderBy: { code: 'desc' },
+  });
+  const targetFree = await cellFree(target.id);
+  if (targetFree < 5) {
+    r = await moveStock(db, { variantId: v, fromCellId: from, toCellId: target.id, qty: 5 });
+    check('move into a cell without room is refused', err(r) === 'OVER_CAPACITY', r);
+  }
+  const roomy = await db.cell.findFirstOrThrow({ where: { code: 'A-03-03' } }); // empty in the seed
+  const src = await stockOf(v, from);
+  r = await moveStock(db, {
+    variantId: v,
+    fromCellId: from,
+    toCellId: roomy.id,
+    qty: 4,
+    note: 'Re-slotting',
+  });
+  const pair = await db.movement.findMany({
+    where: { reason: 'MOVE' },
+    orderBy: { id: 'desc' },
+    take: 2,
+  });
+  check(
+    'move 4: source −4, target +4',
+    r.ok && (await stockOf(v, from)) === src - 4 && (await stockOf(v, roomy.id)) === 4,
+    r,
+  );
+  check(
+    '…as two MOVE movements sharing one batchId and summing to 0',
+    pair.length === 2 &&
+      !!pair[0]!.batchId &&
+      pair[0]!.batchId === pair[1]!.batchId &&
+      pair[0]!.delta + pair[1]!.delta === 0,
+    pair,
+  );
+  const roomyFree = await cellFree(roomy.id);
+  r = await moveStock(db, { variantId: v, fromCellId: from, toCellId: roomy.id, qty: src - 4 + 1 });
+  check('move more than the source holds is refused', err(r) === 'INSUFFICIENT', r);
+
+  // Adjust
+  r = await adjustStock(db, { variantId: v, cellId: roomy.id, delta: 1, note: '   ' });
+  check('adjust without a reason is refused', err(r) === 'NOTE_REQUIRED', r);
+  r = await adjustStock(db, { variantId: v, cellId: roomy.id, delta: -5, note: 'Stocktake' });
+  check(
+    'adjust below zero is refused',
+    !r.ok && r.error.code === 'INSUFFICIENT' && r.error.available === 4,
+    r,
+  );
+  r = await adjustStock(db, {
+    variantId: v,
+    cellId: roomy.id,
+    delta: roomyFree + 1,
+    note: 'Found',
+  });
+  check('adjust up beyond capacity is refused', err(r) === 'OVER_CAPACITY', r);
+  r = await adjustStock(db, {
+    variantId: v,
+    cellId: roomy.id,
+    delta: -1,
+    note: 'Damaged in handling',
+  });
+  check('adjust −1 works', r.ok && (await stockOf(v, roomy.id)) === 3, r);
+  r = await adjustStock(db, {
+    variantId: v,
+    cellId: roomy.id,
+    delta: 2,
+    note: 'Found during stocktake',
+  });
+  check('adjust +2 works', r.ok && (await stockOf(v, roomy.id)) === 5, r);
+
+  // Two picks race for the same stock: each fits alone, not both together
+  const left = await stockOf(v, roomy.id); // 5
+  const results = await Promise.all([
+    pickStock(db, { variantId: v, cellId: roomy.id, qty: 3 }),
+    pickStock(db, { variantId: v, cellId: roomy.id, qty: 3 }),
+  ]);
+  check(
+    `concurrent picks (3 + 3 of ${left}): exactly one wins`,
+    results.filter((x) => x.ok).length === 1 && (await stockOf(v, roomy.id)) === left - 3,
+    results,
+  );
 }
 
 main()

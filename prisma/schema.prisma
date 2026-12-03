@@ -75,11 +75,16 @@ model Movement {
   /// The receipt that caused this movement (RECEIPT / RECEIPT_REVERSAL).
   receipt   Receipt?       @relation(fields: [receiptId], references: [id], onDelete: Restrict)
   receiptId Int?
+  /// Why: required for ADJUST (e.g. "Cycle count"), optional for PICK (e.g. an order number).
+  note      String?
+  /// Movements written by one operation share it: the two halves of a MOVE.
+  batchId   String?        @db.Uuid
   createdAt DateTime       @default(now())
 
   @@index([unitId])
   @@index([receiptId])
   @@index([createdAt])
+  @@index([batchId])
 }
 
 // ---------------------------------------------------------------------------

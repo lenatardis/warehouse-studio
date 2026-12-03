@@ -6,11 +6,8 @@ import { FILL_STEP_CLASS } from '@/lib/cells';
 import { cn } from '@/lib/utils';
 import { formatAttributes } from '@/lib/variants';
 import { StatusBadge } from '../CellParts';
-import { toCellView } from '../data';
-
-const REASONS = ['RECEIPT', 'RECEIPT_REVERSAL', 'PICK', 'MOVE', 'ADJUST'] as const;
-const reasonKey = (reason: string | null) =>
-  REASONS.find((r) => r === reason) ?? ('other' as const);
+import { loadCells, toCellView } from '../data';
+import { StockActions } from '../StockActions';
 
 export default async function CellPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
@@ -41,7 +38,7 @@ export default async function CellPage({ params }: { params: Promise<{ code: str
   });
   if (!cell) notFound();
 
-  const [movements, t, tc, tu, tr, format] = await Promise.all([
+  const [movements, allCells, t, tc, tu, tr, tm, format] = await Promise.all([
     prisma.movement.findMany({
       where: { unit: { cellId: cell.id } },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -50,16 +47,20 @@ export default async function CellPage({ params }: { params: Promise<{ code: str
         id: true,
         delta: true,
         reason: true,
+        note: true,
         createdAt: true,
+        receipt: { select: { id: true, number: true } },
         unit: {
           select: { variant: { select: { product: { select: { sku: true, uom: true } } } } },
         },
       },
     }),
+    loadCells(),
     getTranslations('CellPage'),
     getTranslations('Cells'),
     getTranslations('Units'),
     getTranslations('Reason'),
+    getTranslations('Movements'),
     getFormatter(),
   ]);
 
@@ -69,6 +70,9 @@ export default async function CellPage({ params }: { params: Promise<{ code: str
     cell.units.map((u) => ({ qty: u.qty, variantId: u.variantId, uom: u.variant.product.uom })),
   );
   const unit = view.uom ? ` ${tu(view.uom)}` : '';
+  const moveTargets = allCells
+    .filter((c) => c.id !== cell.id)
+    .map((c) => ({ id: c.id, code: c.code, free: c.capacity - c.qty }));
 
   return (
     <div className="container space-y-8">
@@ -128,7 +132,10 @@ export default async function CellPage({ params }: { params: Promise<{ code: str
               <tr className="border-b">
                 <th className="py-2 pr-4 font-normal">{t('colProduct')}</th>
                 <th className="py-2 pr-4 font-normal">{t('colVariant')}</th>
-                <th className="py-2 text-right font-normal">{t('colQty')}</th>
+                <th className="py-2 pr-4 text-right font-normal">{t('colQty')}</th>
+                <th className="py-2 font-normal">
+                  <span className="sr-only">{tm('colDetails')}</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -141,8 +148,20 @@ export default async function CellPage({ params }: { params: Promise<{ code: str
                     </Link>
                   </td>
                   <td className="py-2 pr-4">{formatAttributes(u.variant.attributes)}</td>
-                  <td className="py-2 text-right tabular-nums">
+                  <td className="py-2 pr-4 text-right whitespace-nowrap tabular-nums">
                     {format.number(u.qty)} {tu(u.variant.product.uom)}
+                  </td>
+                  <td className="py-2">
+                    <StockActions
+                      variantId={u.variantId}
+                      cellId={cell.id}
+                      cellCode={cell.code}
+                      sku={u.variant.product.sku}
+                      label={formatAttributes(u.variant.attributes)}
+                      available={u.qty}
+                      unit={tu(u.variant.product.uom)}
+                      cells={moveTargets}
+                    />
                   </td>
                 </tr>
               ))}
@@ -162,7 +181,8 @@ export default async function CellPage({ params }: { params: Promise<{ code: str
                 <th className="py-2 pr-4 font-normal">{t('colDate')}</th>
                 <th className="py-2 pr-4 font-normal">{t('colProduct')}</th>
                 <th className="py-2 pr-4 font-normal">{t('colReason')}</th>
-                <th className="py-2 text-right font-normal">{t('colChange')}</th>
+                <th className="py-2 pr-4 text-right font-normal">{t('colChange')}</th>
+                <th className="py-2 font-normal">{tm('colDetails')}</th>
               </tr>
             </thead>
             <tbody>
@@ -172,15 +192,24 @@ export default async function CellPage({ params }: { params: Promise<{ code: str
                     {format.dateTime(m.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}
                   </td>
                   <td className="py-2 pr-4 font-mono">{m.unit.variant.product.sku}</td>
-                  <td className="py-2 pr-4">{tr(reasonKey(m.reason))}</td>
+                  <td className="py-2 pr-4">{tr(m.reason)}</td>
                   <td
                     className={cn(
-                      'py-2 text-right font-medium tabular-nums',
+                      'py-2 pr-4 text-right font-medium whitespace-nowrap tabular-nums',
                       m.delta > 0 ? 'text-emerald-700' : 'text-foreground',
                     )}
                   >
                     {m.delta > 0 ? '+' : '−'}
                     {format.number(Math.abs(m.delta))} {tu(m.unit.variant.product.uom)}
+                  </td>
+                  <td className="py-2 text-muted-foreground">
+                    {m.receipt ? (
+                      <Link href={`/receipts/${m.receipt.id}`} className="hover:underline">
+                        {tm('receipt', { number: m.receipt.number })}
+                      </Link>
+                    ) : (
+                      m.note
+                    )}
                   </td>
                 </tr>
               ))}
