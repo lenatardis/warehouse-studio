@@ -44,7 +44,7 @@
     "submitting": "Adding…"
   },
   "ProductPage": {
-    "created": "Product #{id} · created <mono>{date}</mono>",
+    "created": "Product #{id} · created {date}",
     "stock": "Stock",
     "stockSummary": "{qty} in stock · {variants, plural, one {# variant} other {# variants}}",
     "history": "Movement history →",
@@ -214,7 +214,8 @@
     "next": "Next",
     "clearFilters": "Clear the filters",
     "emptyNone": "No receipts yet",
-    "emptyNoneText": "A receipt records goods arriving from a supplier. Posting it puts the stock into cells."
+    "emptyNoneText": "A receipt records goods arriving from a supplier. Posting it puts the stock into cells.",
+    "summaryCount": "{count, plural, one {# receipt} other {# receipts}}"
   },
   "Receipt": {
     "titleNew": "New receipt",

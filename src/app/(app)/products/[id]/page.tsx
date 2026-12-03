@@ -86,11 +86,7 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
             {product.name}
           </h1>
           <p className="text-sm text-muted-foreground">
-            {t.rich('created', {
-              id: product.id,
-              date: created,
-              mono: (chunks) => <span className="font-mono">{chunks}</span>,
-            })}
+            {t('created', { id: product.id, date: created })}
           </p>
         </div>
         <Link

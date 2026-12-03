@@ -39,6 +39,7 @@ export default async function ReceiptsPage({
     },
   };
 
+  const showsPosted = !f.status || f.status === 'POSTED';
   const [t, format, suppliers, total, receipts, posted] = await Promise.all([
     getTranslations('Receipts'),
     getFormatter(),
@@ -51,11 +52,14 @@ export default async function ReceiptsPage({
       take: PAGE_SIZE,
       select: receiptRowSelect,
     }),
-    // Posted total in UAH across all matching receipts (not just this page).
-    prisma.receipt.findMany({
-      where: { ...where, status: 'POSTED' },
-      select: { docTotal: true, exchangeRate: true },
-    }),
+    // Posted total in UAH across all matching receipts (not just this page);
+    // only when the status filter lets posted receipts through.
+    showsPosted
+      ? prisma.receipt.findMany({
+          where: { ...where, status: 'POSTED' },
+          select: { docTotal: true, exchangeRate: true },
+        })
+      : Promise.resolve([]),
   ]);
 
   const postedBase = posted.reduce(
@@ -75,13 +79,15 @@ export default async function ReceiptsPage({
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold">{t('title')}</h1>
           <p className="text-sm text-muted-foreground">
-            {t('summary', {
-              count: total,
-              total: format.number(centsToNumber(postedBase), {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              }),
-            })}
+            {showsPosted
+              ? t('summary', {
+                  count: total,
+                  total: format.number(centsToNumber(postedBase), {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  }),
+                })
+              : t('summaryCount', { count: total })}
           </p>
         </div>
         <Link
