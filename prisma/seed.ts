@@ -7,7 +7,8 @@
  *
  * Accounts are kept (upserted, not wiped), so a reseed doesn't sign anyone out:
  * the demo account, and the owner's account from ADMIN_NAME / ADMIN_EMAIL /
- * ADMIN_PASSWORD when those are set. The demo history is attributed to the owner.
+ * ADMIN_PASSWORD when those are set (otherwise an existing owner account is
+ * kept as it is). The demo history is attributed to the owner.
  */
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -793,12 +794,21 @@ async function upsertUser(name: string, email: string, password: string) {
 async function seedUsers() {
   await upsertUser(DEMO_USER.name, DEMO_USER.email, DEMO_USER.password);
   const { ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
-  if (!ADMIN_EMAIL || !ADMIN_PASSWORD) {
-    console.warn('  ADMIN_EMAIL / ADMIN_PASSWORD not set: only the demo account exists.');
-    return null;
+  if (ADMIN_EMAIL && ADMIN_PASSWORD) {
+    if (ADMIN_PASSWORD.length < 12)
+      throw new Error('ADMIN_PASSWORD must be at least 12 characters');
+    return upsertUser(ADMIN_NAME || 'Admin', ADMIN_EMAIL.trim().toLowerCase(), ADMIN_PASSWORD);
   }
-  if (ADMIN_PASSWORD.length < 12) throw new Error('ADMIN_PASSWORD must be at least 12 characters');
-  return upsertUser(ADMIN_NAME || 'Admin', ADMIN_EMAIL.trim().toLowerCase(), ADMIN_PASSWORD);
+  // Without ADMIN_* (e.g. the scheduled reseed, which only gets the database
+  // address), keep the owner's existing account untouched and credit the demo
+  // history to it. The owner is the one account that isn't the demo one.
+  const owner = await prisma.user.findFirst({
+    where: { email: { not: DEMO_USER.email } },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true },
+  });
+  if (!owner) console.warn('  No owner account (set ADMIN_EMAIL / ADMIN_PASSWORD to create one).');
+  return owner?.id ?? null;
 }
 
 async function main() {
