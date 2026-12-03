@@ -15,7 +15,8 @@
     "delete": "Delete",
     "back": "← Back",
     "error": "Something went wrong",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "print": "Print"
   },
   "Products": {
     "title": "Products",
@@ -295,9 +296,37 @@
       "alreadyPickedUnit": "{cell}: needs {needed}, has {available}",
       "notFound": "Receipt not found",
       "failed": "Something went wrong, nothing was changed",
-      "stale": "Someone else changed this draft after you opened it. Reload the page to see their version (your unsaved changes here will be lost)."
+      "stale": "Someone else changed this draft after you opened it. Reload the page to see their version (your unsaved changes here will be lost).",
+      "nbuNoRate": "The NBU has no rate for this date yet",
+      "nbuUnavailable": "The NBU website didn’t answer. Try again, or enter the rate yourself"
     },
-    "enteredBy": "Entered by"
+    "enteredBy": "Entered by",
+    "nbuUse": "use the NBU rate for this date",
+    "nbuLoading": "Asking the NBU…",
+    "nbuApplied": "NBU rate applied: {rate}",
+    "roomIn": "Room for all of it in:",
+    "useCell": "Put this line into {code}",
+    "noRoom": "No other cell in this aisle has room for all of it: split the line between cells.",
+    "printTitle": "Goods receipt",
+    "signDelivered": "Delivered by (supplier)",
+    "signReceived": "Received by (warehouse)",
+    "csv": {
+      "import": "Import lines from CSV",
+      "template": "Download a CSV template",
+      "imported": "{count, plural, one {# line imported} other {# lines imported}}. Check them, then save.",
+      "failed": "Nothing was imported. Fix these rows in the file and try again:",
+      "row": "Row {row}",
+      "more": "…and {count} more",
+      "missingColumns": "the header needs the columns {columns}",
+      "empty": "the file has no lines",
+      "tooMany": "at most {max} lines per file",
+      "unknownSku": "no product with SKU “{sku}”",
+      "variantRequired": "{sku} has several variants: fill in the variant column",
+      "unknownVariant": "{sku} has no variant “{variant}”",
+      "unknownCell": "no cell “{cell}”",
+      "badQty": "quantity “{qty}” must be a whole number above 0",
+      "badPrice": "price “{price}” must be a number with up to 4 decimals"
+    }
   },
   "Stock": {
     "pick": "Pick",

@@ -10,6 +10,7 @@ import { Prisma } from '@/generated/prisma/client';
 import { Currency } from '@/generated/prisma/enums';
 import { isDecimal } from '@/lib/money';
 import { cancelReceipt, postReceipt, updateDraft } from '@/lib/receipts';
+import { fetchNbuRate } from '@/lib/nbu';
 
 /** `version`: the draft's new version after a save (see `updateDraft`). */
 export type ReceiptActionState = { ok: boolean; message: string; id?: number; version?: string };
@@ -267,4 +268,18 @@ export async function deleteDraftAction(id: number): Promise<ReceiptActionState>
   if (count === 0) return { ok: false, message: t('notDraft') };
   revalidatePath('/receipts');
   redirect('/receipts');
+}
+
+/** The NBU's official rate for the receipt's currency and date. */
+export async function nbuRateAction(
+  currency: Currency,
+  date: string,
+): Promise<{ ok: true; rate: string } | { ok: false; message: string }> {
+  await requireUser();
+  const t = await getTranslations('Receipt.errors');
+  if (currency === 'UAH' || !/^\d{4}-\d{2}-\d{2}$/.test(date))
+    return { ok: false, message: t('dateInvalid') };
+  const result = await fetchNbuRate(currency, date);
+  if (result.ok) return { ok: true, rate: result.rate };
+  return { ok: false, message: t(result.error === 'NO_RATE' ? 'nbuNoRate' : 'nbuUnavailable') };
 }

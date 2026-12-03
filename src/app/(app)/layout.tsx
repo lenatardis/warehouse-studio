@@ -30,9 +30,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       >
         {t('skip')}
       </a>
-      <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] print:block">
         {/* Sidebar (lg and up): dark slate, using the .dark theme tokens */}
-        <aside className="dark sticky top-0 hidden h-dvh flex-col gap-8 overflow-y-auto bg-sidebar p-4 text-foreground lg:flex">
+        <aside className="dark sticky top-0 hidden h-dvh flex-col gap-8 overflow-y-auto bg-sidebar p-4 text-foreground lg:flex print:hidden!">
           {brand}
           <div className="flex-1">
             <AppNav />
@@ -44,7 +44,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </aside>
 
         {/* Top bar (below lg) */}
-        <header className="dark sticky top-0 z-40 flex h-14 items-center justify-between gap-3 bg-sidebar px-4 text-foreground lg:hidden">
+        <header className="dark sticky top-0 z-40 flex h-14 items-center justify-between gap-3 bg-sidebar px-4 text-foreground lg:hidden print:hidden">
           <div className="flex min-w-0 items-center gap-2">
             <MobileMenu brand={brand} footer={<UserMenu name={user.name} email={user.email} />} />
             <Link href="/" className="truncate font-semibold">

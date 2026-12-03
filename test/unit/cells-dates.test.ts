@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { averageFill, fillStatus, fillStep, parseCellCode } from '@/lib/cells';
+import { averageFill, fillStatus, fillStep, parseCellCode, suggestCells } from '@/lib/cells';
 import { endOfDay, startOfDay } from '@/lib/dates';
 
 describe('cells', () => {
@@ -47,5 +47,25 @@ describe('Kyiv calendar days', () => {
     expect(endOfDay('2026-10-25').getTime() - startOfDay('2026-10-25').getTime()).toBe(
       25 * 3600_000,
     );
+  });
+});
+
+describe('suggestCells', () => {
+  const cells = [
+    { id: 1, code: 'A-01-01', free: 5 },
+    { id: 2, code: 'A-01-02', free: 300 },
+    { id: 3, code: 'A-02-01', free: 50 },
+    { id: 4, code: 'B-01-01', free: 40 },
+    { id: 5, code: 'B-01-02', free: 1000 },
+  ];
+
+  it('offers cells of the same aisle with enough room, tightest fit first', () => {
+    expect(suggestCells(cells, 30, 'A-01-01').map((c) => c.code)).toEqual(['A-02-01', 'A-01-02']);
+    expect(suggestCells(cells, 30, 'B-01-01').map((c) => c.code)).toEqual(['B-01-02']);
+  });
+
+  it('never offers the cell that did not fit, and nothing when nothing fits', () => {
+    expect(suggestCells(cells, 5, 'A-01-01').map((c) => c.code)).not.toContain('A-01-01');
+    expect(suggestCells(cells, 5000, 'A-01-01')).toEqual([]);
   });
 });

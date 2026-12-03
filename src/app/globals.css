@@ -114,3 +114,18 @@
     @apply mx-auto max-w-5xl p-6;
   }
 }
+
+/* Printed documents: plain black on white, no link styling. */
+@media print {
+  @page {
+    margin: 15mm;
+  }
+  body {
+    background: white;
+    color: black;
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+}

@@ -3,10 +3,11 @@ import { notFound } from 'next/navigation';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
 import { ReceiptStatusBadge } from '@/components/ReceiptStatusBadge';
-import { centsToNumber, lineTotalCents, toBaseCents, toCents } from '@/lib/money';
+import { centsToNumber, lineTotalCents, sumLinesCents, toBaseCents, toCents } from '@/lib/money';
 import { formatAttributes } from '@/lib/variants';
 import { cn } from '@/lib/utils';
 import { CancelReceiptButton } from '../CancelReceiptButton';
+import { PrintButton } from '@/components/PrintButton';
 import { loadEditorOptions } from '../data';
 import { ReceiptEditor } from '../ReceiptEditor';
 
@@ -56,11 +57,12 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   const postedBy = byWhom('RECEIPT');
   const cancelledBy = byWhom('RECEIPT_REVERSAL');
 
-  const [t, tl, tu, tr, format] = await Promise.all([
+  const [t, tl, tu, tr, ta, format] = await Promise.all([
     getTranslations('Receipt'),
     getTranslations('Receipts'),
     getTranslations('Units'),
     getTranslations('Reason'),
+    getTranslations('App'),
     getFormatter(),
   ]);
 
@@ -79,12 +81,15 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           {format.dateTime(receipt.date, { dateStyle: 'long', timeZone: 'UTC' })}
         </p>
       </div>
-      <Link
-        href="/receipts"
-        className="inline-flex h-9 items-center rounded-md border bg-background px-3 text-sm"
-      >
-        {t('back')}
-      </Link>
+      <div className="flex gap-2 print:hidden">
+        {receipt.status !== 'DRAFT' && <PrintButton />}
+        <Link
+          href="/receipts"
+          className="inline-flex h-9 items-center rounded-md border bg-background px-3 text-sm"
+        >
+          {t('back')}
+        </Link>
+      </div>
     </div>
   );
 
@@ -133,7 +138,10 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   const when = (d: Date) => format.dateTime(d, { dateStyle: 'medium', timeStyle: 'short' });
 
   return (
-    <div className="container space-y-8">
+    <div className="container space-y-8 print:max-w-none print:space-y-6 print:px-0">
+      <p className="hidden text-sm print:block">
+        <strong>{ta('name')}</strong> · {ta('tagline')} · {t('printTitle')}
+      </p>
       {header}
 
       <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
@@ -210,7 +218,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
                       · {formatAttributes(l.variant.attributes)}
                     </span>
                   </td>
-                  <td className="py-2 pr-4">
+                  <td className="py-2 pr-4 whitespace-nowrap">
                     <Link href={`/cells/${l.cell.code}`} className="font-mono hover:underline">
                       {l.cell.code}
                     </Link>
@@ -225,11 +233,21 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
                 </tr>
               ))}
             </tbody>
+            <tfoot>
+              <tr className="border-t font-medium">
+                <td colSpan={5} className="py-2 pr-4 text-right">
+                  {t('linesTotal')}
+                </td>
+                <td className="py-2 text-right whitespace-nowrap tabular-nums">
+                  {money(sumLinesCents(receipt.lines))}
+                </td>
+              </tr>
+            </tfoot>
           </table>
         </div>
       </section>
 
-      <section className="space-y-3">
+      <section className="space-y-3 print:hidden">
         <h2 className="text-lg font-semibold">{t('movements')}</h2>
         <div className="relative overflow-x-auto">
           <table className="w-full min-w-[40rem] text-sm">
@@ -265,8 +283,17 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
         </div>
       </section>
 
+      <div className="hidden grid-cols-2 gap-12 pt-10 text-sm print:grid">
+        {[t('signDelivered'), t('signReceived')].map((label) => (
+          <div key={label} className="space-y-1">
+            <div className="h-10 border-b border-black" />
+            <p>{label}</p>
+          </div>
+        ))}
+      </div>
+
       {receipt.status === 'POSTED' && (
-        <div className="space-y-2 border-t pt-4">
+        <div className="space-y-2 border-t pt-4 print:hidden">
           <p className="max-w-2xl text-sm text-muted-foreground">{t('readOnly')}</p>
           <CancelReceiptButton id={receipt.id} number={receipt.number} />
         </div>

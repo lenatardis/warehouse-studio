@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, useTransition } from 'react';
+import { useId, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
@@ -11,8 +11,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { centsToNumber, isDecimal, lineTotalCents, toBaseCents, toCents } from '@/lib/money';
+import { suggestCells } from '@/lib/cells';
+import { CSV_TEMPLATE, importReceiptLines, type CsvProblem } from '@/lib/csv-import';
 import type { EditorOptions } from './data';
-import { deleteDraftAction, postReceiptAction, saveReceipt, type ReceiptInput } from './actions';
+import {
+  deleteDraftAction,
+  nbuRateAction,
+  postReceiptAction,
+  saveReceipt,
+  type ReceiptInput,
+} from './actions';
 
 type Line = ReceiptInput['lines'][number] & { key: string };
 export type EditorValue = Omit<ReceiptInput, 'id' | 'lines'> & { lines: Line[] };
@@ -62,10 +70,12 @@ export function ReceiptEditor({
   // Sent with every save and post, so the server can tell if someone else
   // changed the draft in the meantime.
   const [version, setVersion] = useState(loadedVersion);
+  const [csvProblems, setCsvProblems] = useState<CsvProblem[]>([]);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [saved, setSaved] = useState(() => snapshot(initial));
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
-  const [busy, setBusy] = useState<'save' | 'post' | 'delete' | null>(null);
+  const [busy, setBusy] = useState<'save' | 'post' | 'delete' | 'rate' | null>(null);
 
   const dirty = snapshot(value) !== saved;
   const cur = value.currency;
@@ -124,6 +134,48 @@ export function ReceiptEditor({
       lines: prev.lines.map((l) => (l.key === key ? { ...l, ...patch } : l)),
     }));
   };
+  /** Lines from a CSV file: replaces blank lines, keeps the ones already filled in. */
+  const importCsv = async (file: File) => {
+    setNotice(null);
+    const result = importReceiptLines(await file.text(), options);
+    if (!result.ok) {
+      setCsvProblems(result.problems);
+      return;
+    }
+    setCsvProblems([]);
+    setValue((prev) => ({
+      ...prev,
+      lines: [
+        ...prev.lines.filter((l) => l.variantId || l.cellId || l.qty || l.unitPrice),
+        ...result.lines.map((l) => ({ ...l, key: `l${nextKey++}` })),
+      ],
+    }));
+    toast.success(t('csv.imported', { count: result.lines.length }));
+  };
+
+  const csvProblemText = (p: CsvProblem) => {
+    switch (p.code) {
+      case 'MISSING_COLUMNS':
+        return t('csv.missingColumns', { columns: p.columns.join(', ') });
+      case 'EMPTY':
+        return t('csv.empty');
+      case 'TOO_MANY':
+        return t('csv.tooMany', { max: p.max });
+      case 'UNKNOWN_SKU':
+        return t('csv.unknownSku', { sku: p.sku });
+      case 'VARIANT_REQUIRED':
+        return t('csv.variantRequired', { sku: p.sku });
+      case 'UNKNOWN_VARIANT':
+        return t('csv.unknownVariant', { sku: p.sku, variant: p.variant });
+      case 'UNKNOWN_CELL':
+        return t('csv.unknownCell', { cell: p.cell });
+      case 'BAD_QTY':
+        return t('csv.badQty', { qty: p.qty });
+      case 'BAD_PRICE':
+        return t('csv.badPrice', { price: p.price });
+    }
+  };
+
   const addLine = () => setValue((prev) => ({ ...prev, lines: [...prev.lines, newLine()] }));
   const removeLine = (key: string) =>
     setValue((prev) => ({ ...prev, lines: prev.lines.filter((l) => l.key !== key) }));
@@ -144,6 +196,20 @@ export function ReceiptEditor({
             }),
           },
     );
+  };
+
+  const applyNbuRate = () => {
+    setBusy('rate');
+    startTransition(async () => {
+      const result = await nbuRateAction(value.currency, value.date);
+      setBusy(null);
+      if (result.ok) {
+        setHeader('exchangeRate', result.rate);
+        toast.success(t('nbuApplied', { rate: result.rate }));
+      } else {
+        setNotice({ ok: false, text: result.message });
+      }
+    });
   };
 
   const save = () => {
@@ -263,7 +329,15 @@ export function ReceiptEditor({
               onChange={(e) => setHeader('exchangeRate', e.target.value.replace(',', '.'))}
             />
             <p id={field('rate-hint')} className="text-xs text-muted-foreground">
-              {t('rateHint')}
+              {t('rateHint')} ·{' '}
+              <button
+                type="button"
+                onClick={applyNbuRate}
+                disabled={pending || !value.date}
+                className="font-medium text-primary underline-offset-2 hover:underline disabled:opacity-60"
+              >
+                {busy === 'rate' ? t('nbuLoading') : t('nbuUse')}
+              </button>
             </p>
           </div>
         )}
@@ -314,6 +388,19 @@ export function ReceiptEditor({
               <tbody>
                 {value.lines.map((l, i) => {
                   const over = l.cellId ? overBy(l.cellId) : 0;
+                  // Cells that could take this whole line instead.
+                  const suggestions =
+                    over > 0 && cellById.get(l.cellId)
+                      ? suggestCells(
+                          options.cells.map((c) => ({
+                            id: c.id,
+                            code: c.code,
+                            free: c.capacity - c.used - (incoming.get(String(c.id)) ?? 0),
+                          })),
+                          Number(l.qty),
+                          cellById.get(l.cellId)!.code,
+                        )
+                      : [];
                   const uom = uomOf.get(l.variantId);
                   const n = i + 1;
                   return (
@@ -357,12 +444,32 @@ export function ReceiptEditor({
                           ))}
                         </select>
                         {over > 0 && (
-                          <p className="mt-1 text-xs text-rose-600">
-                            {t('overCell', {
-                              code: cellById.get(l.cellId)!.code,
-                              over: format.number(over),
-                            })}
-                          </p>
+                          <div className="mt-1 space-y-1 text-xs">
+                            <p className="text-rose-600">
+                              {t('overCell', {
+                                code: cellById.get(l.cellId)!.code,
+                                over: format.number(over),
+                              })}
+                            </p>
+                            {suggestions.length > 0 ? (
+                              <p className="flex flex-wrap items-center gap-1 text-muted-foreground">
+                                {t('roomIn')}
+                                {suggestions.map((c) => (
+                                  <button
+                                    key={c.id}
+                                    type="button"
+                                    onClick={() => setLine(l.key, { cellId: String(c.id) })}
+                                    title={t('useCell', { code: c.code })}
+                                    className="rounded border px-1.5 py-0.5 font-mono text-foreground hover:bg-muted"
+                                  >
+                                    {c.code}
+                                  </button>
+                                ))}
+                              </p>
+                            ) : (
+                              <p className="text-muted-foreground">{t('noRoom')}</p>
+                            )}
+                          </div>
                         )}
                       </td>
                       <td className="py-2 pr-2">
@@ -413,9 +520,50 @@ export function ReceiptEditor({
             </table>
           </div>
         )}
-        <Button type="button" variant="outline" onClick={addLine}>
-          {t('addLine')}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" onClick={addLine}>
+            {t('addLine')}
+          </Button>
+          <Button type="button" variant="outline" onClick={() => fileInput.current?.click()}>
+            {t('csv.import')}
+          </Button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".csv,text/csv"
+            className="hidden"
+            aria-label={t('csv.import')}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) void importCsv(file);
+            }}
+          />
+          <a
+            href={`data:text/csv;charset=utf-8,${encodeURIComponent(CSV_TEMPLATE)}`}
+            download="receipt-lines.csv"
+            className="text-sm text-muted-foreground underline-offset-2 hover:underline"
+          >
+            {t('csv.template')}
+          </a>
+        </div>
+        {csvProblems.length > 0 && (
+          <div role="alert" className="space-y-1 rounded-md border border-rose-300 p-3 text-sm">
+            <p className="font-medium text-rose-700">{t('csv.failed')}</p>
+            <ul className="list-disc space-y-0.5 pl-5 text-rose-700">
+              {csvProblems.slice(0, 10).map((p, i) => (
+                <li key={i}>
+                  {t('csv.row', { row: p.row })}: {csvProblemText(p)}
+                </li>
+              ))}
+            </ul>
+            {csvProblems.length > 10 && (
+              <p className="text-muted-foreground">
+                {t('csv.more', { count: csvProblems.length - 10 })}
+              </p>
+            )}
+          </div>
+        )}
       </section>
 
       {/* ----- totals ----- */}

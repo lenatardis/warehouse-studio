@@ -45,3 +45,23 @@ export function averageFill(cells: { qty: number; capacity: number }[]): number 
   const sum = cells.reduce((s, c) => s + (c.capacity > 0 ? Math.min(c.qty / c.capacity, 1) : 0), 0);
   return Math.round((sum / cells.length) * 100);
 }
+
+/**
+ * Cells that can take `qty` more, in the same aisle as `near` (the cell that
+ * didn't fit): each aisle holds one kind of goods (small parts, modules,
+ * cable reels), so a line never gets sent to the wrong kind of shelf. Tightest
+ * fit first, so big empty cells stay free for big deliveries. `free` is each
+ * cell's room after everything already planned for it.
+ */
+export function suggestCells<C extends { id: number; code: string; free: number }>(
+  cells: C[],
+  qty: number,
+  near: string,
+  limit = 3,
+): C[] {
+  const aisle = parseCellCode(near).aisle;
+  return cells
+    .filter((c) => c.free >= qty && c.code !== near && parseCellCode(c.code).aisle === aisle)
+    .sort((a, b) => a.free - b.free || a.code.localeCompare(b.code))
+    .slice(0, limit);
+}
