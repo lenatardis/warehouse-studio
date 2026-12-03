@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+import { formatAttributes, normalizeAttributes, toPairs } from '@/lib/variants';
+
+describe('normalizeAttributes', () => {
+  it('normalises names and spacing, and ignores blank rows', () => {
+    expect(
+      normalizeAttributes([
+        { key: ' Max  Current ', value: ' 2   A ' },
+        { key: '', value: '' },
+      ]),
+    ).toEqual({
+      ok: true,
+      attributes: { max_current: '2 A' },
+    });
+  });
+
+  it.each([
+    [[{ key: '', value: '' }], 'EMPTY'],
+    [[{ key: '', value: '0805' }], 'KEY_REQUIRED'],
+    [[{ key: 'package', value: ' ' }], 'VALUE_REQUIRED'],
+    [
+      [
+        { key: 'Package', value: '0805' },
+        { key: 'package', value: '1206' },
+      ],
+      'DUPLICATE_KEY',
+    ],
+    [[{ key: 'k'.repeat(31), value: 'v' }], 'TOO_LONG'],
+    [Array.from({ length: 9 }, (_, i) => ({ key: `k${i}`, value: 'v' })), 'TOO_MANY'],
+  ])('refuses %j with %s', (pairs, code) => {
+    const r = normalizeAttributes(pairs);
+    expect(r.ok ? 'OK' : r.error.code).toBe(code);
+  });
+});
+
+describe('formatting', () => {
+  it('shows attributes as one readable line', () => {
+    expect(formatAttributes({ package: '0805', max_current: '2 A' })).toBe(
+      'package 0805 · max current 2 A',
+    );
+    expect(formatAttributes({})).toBe('—');
+    expect(formatAttributes(null)).toBe('—');
+  });
+
+  it('round-trips to editable pairs', () => {
+    expect(toPairs({ max_current: '2 A' })).toEqual([{ key: 'max current', value: '2 A' }]);
+    expect(toPairs(['not', 'an object'])).toEqual([]);
+  });
+});

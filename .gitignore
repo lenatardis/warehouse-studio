@@ -49,3 +49,7 @@ next-env.d.ts
 CLAUDE.md
 .claude/
 AGENTS.md
+
+# test reports
+/playwright-report/
+/test-results/

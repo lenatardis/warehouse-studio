@@ -98,6 +98,12 @@ export async function postReceipt(
       incoming.set(line.cellId, (incoming.get(line.cellId) ?? 0) + line.qty);
     }
     const cellIds = [...incoming.keys()].sort((a, b) => a - b);
+    await tx.$queryRaw`
+      SELECT id FROM "Cell" WHERE id IN (${Prisma.join(cellIds)}) ORDER BY id FOR UPDATE`;
+    // Read the stock in a separate statement, AFTER the locks are held: a
+    // statement sees the database as it was when the statement started, so
+    // summing in the locking query would miss stock that a concurrent
+    // operation committed while we waited for its lock.
     const cells = await tx.$queryRaw<
       { id: number; code: string; capacity: number; current: bigint }[]
     >`
@@ -105,8 +111,7 @@ export async function postReceipt(
              COALESCE((SELECT SUM(u.qty) FROM "Unit" u WHERE u."cellId" = c.id), 0) AS current
       FROM "Cell" c
       WHERE c.id IN (${Prisma.join(cellIds)})
-      ORDER BY c.id
-      FOR UPDATE`;
+      ORDER BY c.id`;
 
     const over = cells
       .map((c) => ({

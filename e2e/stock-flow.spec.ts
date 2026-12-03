@@ -1,0 +1,77 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/** Run a stock operation from a cell page through its dialog. */
+async function stockAction(
+  page: Page,
+  cell: string,
+  op: 'Pick' | 'Move',
+  fill: (d: ReturnType<Page['locator']>) => Promise<void>,
+) {
+  await page.goto(`/cells/${cell}`);
+  await page.getByRole('button', { name: `${op}: E2E-RES in ${cell}` }).click();
+  const dialog = page.locator('dialog[open]');
+  await fill(dialog);
+  await dialog.getByRole('button', { name: op, exact: true }).click();
+  await expect(dialog).toBeHidden();
+}
+
+test('receive → move → pick, recorded in the movement log', async ({ page }) => {
+  // Signed out: the app sends us to the login page and back again.
+  await page.goto('/receipts/new');
+  await expect(page).toHaveURL(/\/login\?next=%2Freceipts%2Fnew/);
+  await page.getByRole('button', { name: 'Try the demo' }).click();
+  await expect(page).toHaveURL(/\/receipts\/new$/);
+
+  // Receive: 50 pcs at 0.50 into E-01-01.
+  await page.getByLabel('Supplier', { exact: true }).selectOption({ label: 'E2E Components' });
+  await page.getByLabel("Supplier's document no.").fill('E2E-001');
+  await page.getByLabel(/^Document total/).fill('25.00');
+  await page.getByLabel('Product / variant 1').selectOption({ label: 'E2E-RES · package 0805' });
+  await page.getByLabel('Cell 1').selectOption({ label: 'E-01-01 · 100 free' });
+  await page.getByLabel('Qty 1').fill('50');
+  await page.getByLabel('Unit price 1').fill('0.50');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page).toHaveURL(/\/receipts\/\d+$/);
+
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Post', exact: true }).click();
+  await expect(page.locator('dd', { hasText: /^Posted .* · Demo visitor$/ })).toBeVisible();
+
+  // Move 20 to E-01-02, then pick 5 from there.
+  await stockAction(page, 'E-01-01', 'Move', async (d) => {
+    await d.getByLabel(/^Quantity/).fill('20');
+    await d.getByLabel('To cell').selectOption({ label: 'E-01-02 · 100 free' });
+  });
+  await stockAction(page, 'E-01-02', 'Pick', async (d) => {
+    await d.getByLabel(/^Quantity/).fill('5');
+    await d.getByLabel('Order no. (optional)').fill('SO-E2E');
+  });
+
+  // Over-picking is refused with a clear message, and changes nothing.
+  await page.getByRole('button', { name: 'Pick: E2E-RES in E-01-02' }).click();
+  const dialog = page.locator('dialog[open]');
+  await dialog.getByLabel(/^Quantity/).evaluate((el) => el.removeAttribute('max'));
+  await dialog.getByLabel(/^Quantity/).fill('16');
+  await dialog.getByRole('button', { name: 'Pick', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Not enough stock: only 15 in this cell');
+  await dialog.getByRole('button', { name: 'Close' }).click();
+
+  // The log tells the whole story, newest first, each line signed.
+  await page.goto('/movements?q=E2E-RES');
+  const rows = page.locator('tbody tr');
+  await expect(rows).toHaveCount(4);
+  const cells = (i: number) => rows.nth(i).locator('td');
+  const expected = [
+    ['Pick', 'E-01-02', '−5 pcs', 'SO-E2E'],
+    ['Move', 'E-01-02', '+20 pcs', 'from E-01-01'],
+    ['Move', 'E-01-01', '−20 pcs', 'to E-01-02'],
+    ['Receipt', 'E-01-01', '+50 pcs', 'Receipt E2E-001'],
+  ];
+  for (const [i, [reason, cell, change, details]] of expected.entries()) {
+    await expect(cells(i).nth(1)).toHaveText(reason!);
+    await expect(cells(i).nth(3)).toHaveText(cell!);
+    await expect(cells(i).nth(4)).toHaveText(change!);
+    await expect(cells(i).nth(5)).toContainText(details!);
+    await expect(cells(i).nth(6)).toHaveText('Demo visitor');
+  }
+});

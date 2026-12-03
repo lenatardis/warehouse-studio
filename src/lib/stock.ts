@@ -27,13 +27,15 @@ const isQty = (qty: number) => Number.isInteger(qty) && qty > 0 && qty <= 1_000_
 /** Lock cells (in id order) and return their free room. */
 async function lockCells(tx: Tx, cellIds: number[]) {
   const ids = [...new Set(cellIds)].sort((a, b) => a - b);
+  await tx.$queryRaw`SELECT id FROM "Cell" WHERE id = ANY(${ids}) ORDER BY id FOR UPDATE`;
+  // A separate statement, so it sees stock committed while we waited for the
+  // locks (each statement reads the database as of its own start).
   const rows = await tx.$queryRaw<{ id: number; code: string; free: bigint }[]>`
     SELECT c.id, c.code,
            c.capacity - COALESCE((SELECT SUM(u.qty) FROM "Unit" u WHERE u."cellId" = c.id), 0) AS free
     FROM "Cell" c
     WHERE c.id = ANY(${ids})
-    ORDER BY c.id
-    FOR UPDATE`;
+    ORDER BY c.id`;
   return new Map(rows.map((r) => [r.id, { code: r.code, free: Number(r.free) }]));
 }
 
