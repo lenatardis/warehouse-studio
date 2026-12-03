@@ -169,8 +169,8 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">{t('lines')}</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+        <div className="relative overflow-x-auto">
+          <table className="w-full min-w-[40rem] text-sm">
             <thead className="text-left text-muted-foreground">
               <tr className="border-b">
                 <th className="py-2 pr-4 font-normal">#</th>
@@ -215,8 +215,8 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">{t('movements')}</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+        <div className="relative overflow-x-auto">
+          <table className="w-full min-w-[40rem] text-sm">
             <tbody className="tabular-nums">
               {receipt.movements.map((m) => (
                 <tr key={m.id} className="border-b last:border-0">

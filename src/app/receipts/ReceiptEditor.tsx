@@ -295,7 +295,7 @@ export function ReceiptEditor({
         {value.lines.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('noLines')}</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-[52rem] text-sm">
               <thead className="text-left text-muted-foreground">
                 <tr className="border-b">

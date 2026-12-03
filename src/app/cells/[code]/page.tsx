@@ -127,46 +127,48 @@ export default async function CellPage({ params }: { params: Promise<{ code: str
         {cell.units.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('emptyCell')}</p>
         ) : (
-          <table className="w-full text-sm">
-            <thead className="text-left text-muted-foreground">
-              <tr className="border-b">
-                <th className="py-2 pr-4 font-normal">{t('colProduct')}</th>
-                <th className="py-2 pr-4 font-normal">{t('colVariant')}</th>
-                <th className="py-2 pr-4 text-right font-normal">{t('colQty')}</th>
-                <th className="py-2 font-normal">
-                  <span className="sr-only">{tm('colDetails')}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {cell.units.map((u) => (
-                <tr key={u.id} className="border-b last:border-0">
-                  <td className="py-2 pr-4">
-                    <Link href={`/products/${u.variant.product.id}`} className="hover:underline">
-                      <span className="font-mono">{u.variant.product.sku}</span>
-                      <span className="text-muted-foreground"> — {u.variant.product.name}</span>
-                    </Link>
-                  </td>
-                  <td className="py-2 pr-4">{formatAttributes(u.variant.attributes)}</td>
-                  <td className="py-2 pr-4 text-right whitespace-nowrap tabular-nums">
-                    {format.number(u.qty)} {tu(u.variant.product.uom)}
-                  </td>
-                  <td className="py-2">
-                    <StockActions
-                      variantId={u.variantId}
-                      cellId={cell.id}
-                      cellCode={cell.code}
-                      sku={u.variant.product.sku}
-                      label={formatAttributes(u.variant.attributes)}
-                      available={u.qty}
-                      unit={tu(u.variant.product.uom)}
-                      cells={moveTargets}
-                    />
-                  </td>
+          <div className="relative overflow-x-auto">
+            <table className="w-full min-w-[36rem] text-sm">
+              <thead className="text-left text-muted-foreground">
+                <tr className="border-b">
+                  <th className="py-2 pr-4 font-normal">{t('colProduct')}</th>
+                  <th className="py-2 pr-4 font-normal">{t('colVariant')}</th>
+                  <th className="py-2 pr-4 text-right font-normal">{t('colQty')}</th>
+                  <th className="py-2 font-normal">
+                    <span className="sr-only">{tm('colDetails')}</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {cell.units.map((u) => (
+                  <tr key={u.id} className="border-b last:border-0">
+                    <td className="py-2 pr-4">
+                      <Link href={`/products/${u.variant.product.id}`} className="hover:underline">
+                        <span className="font-mono">{u.variant.product.sku}</span>
+                        <span className="text-muted-foreground"> — {u.variant.product.name}</span>
+                      </Link>
+                    </td>
+                    <td className="py-2 pr-4">{formatAttributes(u.variant.attributes)}</td>
+                    <td className="py-2 pr-4 text-right whitespace-nowrap tabular-nums">
+                      {format.number(u.qty)} {tu(u.variant.product.uom)}
+                    </td>
+                    <td className="py-2">
+                      <StockActions
+                        variantId={u.variantId}
+                        cellId={cell.id}
+                        cellCode={cell.code}
+                        sku={u.variant.product.sku}
+                        label={formatAttributes(u.variant.attributes)}
+                        available={u.qty}
+                        unit={tu(u.variant.product.uom)}
+                        cells={moveTargets}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
 
@@ -175,46 +177,48 @@ export default async function CellPage({ params }: { params: Promise<{ code: str
         {movements.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('noMovements')}</p>
         ) : (
-          <table className="w-full text-sm">
-            <thead className="text-left text-muted-foreground">
-              <tr className="border-b">
-                <th className="py-2 pr-4 font-normal">{t('colDate')}</th>
-                <th className="py-2 pr-4 font-normal">{t('colProduct')}</th>
-                <th className="py-2 pr-4 font-normal">{t('colReason')}</th>
-                <th className="py-2 pr-4 text-right font-normal">{t('colChange')}</th>
-                <th className="py-2 font-normal">{tm('colDetails')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {movements.map((m) => (
-                <tr key={m.id} className="border-b last:border-0">
-                  <td className="py-2 pr-4 whitespace-nowrap tabular-nums">
-                    {format.dateTime(m.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}
-                  </td>
-                  <td className="py-2 pr-4 font-mono">{m.unit.variant.product.sku}</td>
-                  <td className="py-2 pr-4">{tr(m.reason)}</td>
-                  <td
-                    className={cn(
-                      'py-2 pr-4 text-right font-medium whitespace-nowrap tabular-nums',
-                      m.delta > 0 ? 'text-emerald-700' : 'text-foreground',
-                    )}
-                  >
-                    {m.delta > 0 ? '+' : '−'}
-                    {format.number(Math.abs(m.delta))} {tu(m.unit.variant.product.uom)}
-                  </td>
-                  <td className="py-2 text-muted-foreground">
-                    {m.receipt ? (
-                      <Link href={`/receipts/${m.receipt.id}`} className="hover:underline">
-                        {tm('receipt', { number: m.receipt.number })}
-                      </Link>
-                    ) : (
-                      m.note
-                    )}
-                  </td>
+          <div className="relative overflow-x-auto">
+            <table className="w-full min-w-[36rem] text-sm">
+              <thead className="text-left text-muted-foreground">
+                <tr className="border-b">
+                  <th className="py-2 pr-4 font-normal">{t('colDate')}</th>
+                  <th className="py-2 pr-4 font-normal">{t('colProduct')}</th>
+                  <th className="py-2 pr-4 font-normal">{t('colReason')}</th>
+                  <th className="py-2 pr-4 text-right font-normal">{t('colChange')}</th>
+                  <th className="py-2 font-normal">{tm('colDetails')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {movements.map((m) => (
+                  <tr key={m.id} className="border-b last:border-0">
+                    <td className="py-2 pr-4 whitespace-nowrap tabular-nums">
+                      {format.dateTime(m.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}
+                    </td>
+                    <td className="py-2 pr-4 font-mono">{m.unit.variant.product.sku}</td>
+                    <td className="py-2 pr-4">{tr(m.reason)}</td>
+                    <td
+                      className={cn(
+                        'py-2 pr-4 text-right font-medium whitespace-nowrap tabular-nums',
+                        m.delta > 0 ? 'text-emerald-700' : 'text-foreground',
+                      )}
+                    >
+                      {m.delta > 0 ? '+' : '−'}
+                      {format.number(Math.abs(m.delta))} {tu(m.unit.variant.product.uom)}
+                    </td>
+                    <td className="py-2 text-muted-foreground">
+                      {m.receipt ? (
+                        <Link href={`/receipts/${m.receipt.id}`} className="hover:underline">
+                          {tm('receipt', { number: m.receipt.number })}
+                        </Link>
+                      ) : (
+                        m.note
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </div>

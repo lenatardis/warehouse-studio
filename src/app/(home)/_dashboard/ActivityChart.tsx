@@ -153,7 +153,7 @@ export async function ActivityChart({ weeks }: { weeks: WeekActivity[] }) {
         <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
           {t('showTable')}
         </summary>
-        <div className="mt-2 overflow-x-auto">
+        <div className="relative mt-2 overflow-x-auto">
           <table className="w-full min-w-[32rem] tabular-nums">
             <thead className="text-left text-muted-foreground">
               <tr className="border-b">

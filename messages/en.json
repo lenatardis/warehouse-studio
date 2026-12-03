@@ -1,7 +1,9 @@
 {
   "App": {
     "name": "Warehouse Studio",
-    "language": "Language"
+    "language": "Language",
+    "tagline": "Electronic components",
+    "skip": "Skip to content"
   },
   "Common": {
     "sku": "SKU",
@@ -12,15 +14,19 @@
     "edit": "Edit",
     "delete": "Delete",
     "back": "← Back",
-    "error": "Something went wrong"
+    "error": "Something went wrong",
+    "loading": "Loading…"
   },
   "Products": {
     "title": "Products",
-    "empty": "Nothing found",
     "pageInfo": "Page {page} / {totalPages} · {total, plural, one {# item} other {# items}}",
     "prev": "Prev",
     "next": "Next",
-    "confirmDelete": "Delete this product?"
+    "confirmDelete": "Delete this product?",
+    "emptySearch": "No products match “{q}”",
+    "clearSearch": "Clear the search",
+    "emptyNone": "No products yet",
+    "emptyNoneText": "Add the first one with the form above, then give it variants on its page."
   },
   "Search": {
     "label": "Search",
@@ -61,8 +67,10 @@
   },
   "ErrorPage": {
     "title": "Something went wrong",
-    "unknown": "Unknown error",
-    "retry": "Try again"
+    "retry": "Try again",
+    "text": "This page couldn't be shown. Try again; if it keeps happening, the problem is on our side.",
+    "reference": "Reference:",
+    "home": "Go to the dashboard"
   },
   "Actions": {
     "skuRequired": "Enter a SKU",
@@ -97,7 +105,10 @@
     "cells": "Cell map",
     "receipts": "Receipts",
     "suppliers": "Suppliers",
-    "movements": "Movements"
+    "movements": "Movements",
+    "label": "Main",
+    "open": "Open the menu",
+    "close": "Close the menu"
   },
   "Units": {
     "PCS": "pcs",
@@ -177,7 +188,8 @@
     "failed": "Couldn't save the supplier",
     "itsReceipts": "Receipts from this supplier",
     "noReceipts": "No receipts from this supplier yet.",
-    "notFound": "Supplier not found"
+    "notFound": "Supplier not found",
+    "emptyText": "Add the companies you buy from; receipts are recorded against them."
   },
   "Receipts": {
     "title": "Receipts",
@@ -199,7 +211,10 @@
     "summary": "{count, plural, one {# receipt} other {# receipts}} · posted total {total} UAH",
     "pageInfo": "Page {page} / {totalPages}",
     "prev": "Prev",
-    "next": "Next"
+    "next": "Next",
+    "clearFilters": "Clear the filters",
+    "emptyNone": "No receipts yet",
+    "emptyNoneText": "A receipt records goods arriving from a supplier. Posting it puts the stock into cells."
   },
   "Receipt": {
     "titleNew": "New receipt",
@@ -351,7 +366,9 @@
     "receipt": "Receipt {number}",
     "pageInfo": "Page {page} / {totalPages}",
     "prev": "Prev",
-    "next": "Next"
+    "next": "Next",
+    "emptyNone": "No movements yet",
+    "emptyNoneText": "Every change of stock appears here: posted receipts, picks, moves and adjustments."
   },
   "Variants": {
     "add": "Add variant",
@@ -418,5 +435,10 @@
     "colProduct": "Product",
     "colCell": "Cell",
     "colChange": "Change"
+  },
+  "PageNotFound": {
+    "title": "Page not found",
+    "text": "There's nothing at this address. The link may be old, or the record may have been deleted.",
+    "home": "Go to the dashboard"
   }
 }

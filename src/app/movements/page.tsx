@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { ArrowLeftRight, SearchX } from 'lucide-react';
+import { EmptyState } from '@/components/EmptyState';
 import { z } from 'zod';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
@@ -110,10 +112,18 @@ export default async function MovementsPage({
       <MovementFilters cells={cells.map((c) => c.code)} />
 
       {movements.length === 0 ? (
-        <p className="py-4 text-sm text-muted-foreground">{t('empty')}</p>
+        f.q || f.cell || f.reason || f.from || f.to ? (
+          <EmptyState
+            icon={SearchX}
+            title={t('empty')}
+            action={{ href: '/movements', label: t('reset') }}
+          />
+        ) : (
+          <EmptyState icon={ArrowLeftRight} title={t('emptyNone')} text={t('emptyNoneText')} />
+        )
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+        <div className="relative overflow-x-auto">
+          <table className="w-full min-w-[48rem] text-sm">
             <thead className="text-left text-muted-foreground">
               <tr className="border-b">
                 <th className="py-2 pr-4 font-normal">{t('colDate')}</th>

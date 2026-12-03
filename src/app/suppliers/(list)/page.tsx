@@ -1,7 +1,9 @@
+import { Truck } from 'lucide-react';
+import { EmptyState } from '@/components/EmptyState';
 import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
-import { SupplierForm } from './SupplierForm';
+import { SupplierForm } from '../SupplierForm';
 
 export default async function SuppliersPage() {
   const [t, format, suppliers] = await Promise.all([
@@ -26,10 +28,10 @@ export default async function SuppliersPage() {
       <SupplierForm />
 
       {suppliers.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t('empty')}</p>
+        <EmptyState icon={Truck} title={t('empty')} text={t('emptyText')} />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+        <div className="relative overflow-x-auto">
+          <table className="w-full min-w-[32rem] text-sm">
             <thead className="text-left text-muted-foreground">
               <tr className="border-b">
                 <th className="py-2 pr-4 font-normal">{t('name')}</th>

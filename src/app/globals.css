@@ -32,6 +32,8 @@
   --color-fill-5: #00615d;
   --color-fill-ink: #191919;
   --color-warning: #fbb315;
+  /* Sidebar / top bar: dark slate behind the teal accent */
+  --color-sidebar: oklch(0.24 0.03 256);
 }
 
 /* === Variable values (OKLCH) === */

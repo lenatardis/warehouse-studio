@@ -1,7 +1,7 @@
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { averageFill } from '@/lib/cells';
-import { CellTile, FillLegend, StatusBadge } from './CellParts';
-import { loadCells, type CellView } from './data';
+import { CellTile, FillLegend, StatusBadge } from '../CellParts';
+import { loadCells, type CellView } from '../data';
 
 const uniqueSorted = (values: number[], dir: 1 | -1) =>
   [...new Set(values)].sort((a, b) => (a - b) * dir);
@@ -27,7 +27,7 @@ async function Aisle({ aisle, cells }: { aisle: string; cells: CellView[] }) {
         <span className="text-lg font-semibold">{t('aisle', { aisle })}</span>
         <span className="text-sm text-muted-foreground">{t('aisleStats', { avg })}</span>
       </h2>
-      <div className="overflow-x-auto pb-1">
+      <div className="relative overflow-x-auto pb-1">
         <div
           className="grid min-w-[36rem] gap-2"
           style={{ gridTemplateColumns: `auto repeat(${racks.length}, minmax(0, 1fr))` }}
@@ -67,8 +67,8 @@ async function CellTable({ cells }: { cells: CellView[] }) {
   return (
     <details className="rounded-md border p-4">
       <summary className="cursor-pointer text-sm font-medium">{t('showTable')}</summary>
-      <div className="mt-4 overflow-x-auto">
-        <table className="w-full text-sm">
+      <div className="relative mt-4 overflow-x-auto">
+        <table className="w-full min-w-[32rem] text-sm">
           <thead className="text-left text-muted-foreground">
             <tr className="border-b">
               <th className="py-2 pr-4 font-normal">{t('colCell')}</th>

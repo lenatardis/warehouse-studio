@@ -1,12 +1,14 @@
 import Link from 'next/link';
+import { PackagePlus, SearchX } from 'lucide-react';
+import { EmptyState } from '@/components/EmptyState';
 import { z } from 'zod';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
 import { ReceiptStatus } from '@/generated/prisma/enums';
 import type { Prisma } from '@/generated/prisma/client';
 import { centsToNumber, toBaseCents, toCents } from '@/lib/money';
-import { ReceiptFilters } from './ReceiptFilters';
-import { ReceiptsTable, receiptRowSelect } from './ReceiptsTable';
+import { ReceiptFilters } from '../ReceiptFilters';
+import { ReceiptsTable, receiptRowSelect } from '../ReceiptsTable';
 
 const PAGE_SIZE = 20;
 const isoDate = z.iso.date().optional().catch(undefined);
@@ -93,7 +95,20 @@ export default async function ReceiptsPage({
       <ReceiptFilters suppliers={suppliers} />
 
       {receipts.length === 0 ? (
-        <p className="py-4 text-sm text-muted-foreground">{t('empty')}</p>
+        f.supplier || f.status || f.from || f.to ? (
+          <EmptyState
+            icon={SearchX}
+            title={t('empty')}
+            action={{ href: '/receipts', label: t('clearFilters') }}
+          />
+        ) : (
+          <EmptyState
+            icon={PackagePlus}
+            title={t('emptyNone')}
+            text={t('emptyNoneText')}
+            action={{ href: '/receipts/new', label: t('new') }}
+          />
+        )
       ) : (
         <ReceiptsTable receipts={receipts} />
       )}
