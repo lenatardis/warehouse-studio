@@ -3,6 +3,7 @@ import { getFormatter, getTranslations } from 'next-intl/server';
 import { TriangleAlert } from 'lucide-react';
 import { FILL_STEP_CLASS, fillStep } from '@/lib/cells';
 import { cn } from '@/lib/utils';
+import { centsToNumber } from '@/lib/money';
 import { formatAttributes } from '@/lib/variants';
 import { ActivityChart } from './_dashboard/ActivityChart';
 import { LOW_STOCK, loadDashboard } from './_dashboard/data';
@@ -113,9 +114,18 @@ export default async function Dashboard() {
 
         <div className="grid grid-cols-2 gap-4">
           <Tile label={t('products')} href="/products">
-            {n(d.products)}
+            {n(d.products)}{' '}
+            <span className="text-base font-normal text-muted-foreground">
+              {t('variantsCount', { count: d.variants })}
+            </span>
           </Tile>
-          <Tile label={t('variants')}>{n(d.variants)}</Tile>
+          <Tile label={t('owed')} href="/suppliers">
+            {format.number(centsToNumber(d.owedBaseCents), {
+              minimumFractionDigits: 0,
+              maximumFractionDigits: 0,
+            })}{' '}
+            <span className="text-base font-normal text-muted-foreground">UAH</span>
+          </Tile>
           <Tile label={t('inStock')}>
             <span className="flex flex-wrap gap-x-4">
               {d.stock.length === 0

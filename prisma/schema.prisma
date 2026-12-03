@@ -138,6 +138,7 @@ model Receipt {
   updatedAt    DateTime      @updatedAt
   lines        ReceiptLine[]
   movements    Movement[]
+  payments     Payment[]
 
   @@unique([supplierId, number])
   @@index([status])
@@ -163,6 +164,23 @@ model ReceiptLine {
   @@index([cellId])
 }
 
+/// Money paid to the supplier for a posted receipt, in the receipt's currency.
+/// What's still owed = docTotal − the sum of its payments.
+model Payment {
+  id          Int      @id @default(autoincrement())
+  receipt     Receipt  @relation(fields: [receiptId], references: [id], onDelete: Restrict)
+  receiptId   Int
+  date        DateTime @db.Date
+  amount      Decimal  @db.Decimal(14, 2)
+  /// e.g. the bank transfer reference.
+  note        String?
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@index([receiptId])
+}
+
 // ---------------------------------------------------------------------------
 // Sign-in (Better Auth). Field names follow Better Auth's core schema.
 // ---------------------------------------------------------------------------
@@ -179,6 +197,7 @@ model User {
   accounts      Account[]
   movements     Movement[]
   receipts      Receipt[]
+  payments      Payment[]
 }
 
 model Session {

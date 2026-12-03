@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getTranslations } from 'next-intl/server';
+import { getFormatter, getTranslations } from 'next-intl/server';
+import { outstanding } from '@/lib/payables';
+import { centsToNumber } from '@/lib/money';
 import { prisma } from '@/lib/prisma';
 import { ReceiptsTable, receiptRowSelect } from '@/app/(app)/receipts/ReceiptsTable';
 import { SupplierForm } from '../SupplierForm';
@@ -9,8 +11,9 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
 
-  const [t, supplier] = await Promise.all([
+  const [t, format, supplier] = await Promise.all([
     getTranslations('Suppliers'),
+    getFormatter(),
     prisma.supplier.findUnique({
       where: { id },
       select: {
@@ -23,11 +26,22 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
     }),
   ]);
   if (!supplier) notFound();
+  const owed = outstanding(supplier.receipts.filter((r) => r.status === 'POSTED'));
+  const owedText = [...owed.byCurrency]
+    .map(([currency, cents]) =>
+      format.number(centsToNumber(cents), { style: 'currency', currency }),
+    )
+    .join(' + ');
 
   return (
     <div className="container space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">{supplier.name}</h1>
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold">{supplier.name}</h1>
+          <p className="text-sm text-muted-foreground tabular-nums">
+            {owedText ? t('owedLine', { amount: owedText }) : t('nothingOwed')}
+          </p>
+        </div>
         <Link
           href="/suppliers"
           className="inline-flex h-9 items-center rounded-md border bg-background px-3 text-sm"

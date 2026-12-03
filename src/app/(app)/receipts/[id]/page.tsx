@@ -3,11 +3,22 @@ import { notFound } from 'next/navigation';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
 import { ReceiptStatusBadge } from '@/components/ReceiptStatusBadge';
-import { centsToNumber, lineTotalCents, sumLinesCents, toBaseCents, toCents } from '@/lib/money';
+import {
+  centsToNumber,
+  centsToString,
+  lineTotalCents,
+  sumLinesCents,
+  toBaseCents,
+  toCents,
+} from '@/lib/money';
 import { formatAttributes } from '@/lib/variants';
 import { cn } from '@/lib/utils';
 import { CancelReceiptButton } from '../CancelReceiptButton';
 import { PrintButton } from '@/components/PrintButton';
+import { PaymentStatusBadge } from '@/components/PaymentStatusBadge';
+import { paymentStatus, sumPaidCents } from '@/lib/payables';
+import { DeletePaymentButton, PaymentForm } from '../Payments';
+import { todayInKyiv } from '../data';
 import { loadEditorOptions } from '../data';
 import { ReceiptEditor } from '../ReceiptEditor';
 
@@ -20,6 +31,16 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
     include: {
       supplier: { select: { id: true, name: true } },
       createdBy: { select: { name: true } },
+      payments: {
+        orderBy: [{ date: 'asc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          date: true,
+          amount: true,
+          note: true,
+          createdBy: { select: { name: true } },
+        },
+      },
       lines: {
         orderBy: { position: 'asc' },
         include: {
@@ -57,12 +78,13 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   const postedBy = byWhom('RECEIPT');
   const cancelledBy = byWhom('RECEIPT_REVERSAL');
 
-  const [t, tl, tu, tr, ta, format] = await Promise.all([
+  const [t, tl, tu, tr, ta, tp, format] = await Promise.all([
     getTranslations('Receipt'),
     getTranslations('Receipts'),
     getTranslations('Units'),
     getTranslations('Reason'),
     getTranslations('App'),
+    getTranslations('Payments'),
     getFormatter(),
   ]);
 
@@ -129,6 +151,8 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   const money = (cents: bigint, currency: string = cur) =>
     format.number(centsToNumber(cents), { style: 'currency', currency });
   const docCents = toCents(receipt.docTotal);
+  const paidCents = sumPaidCents(receipt.payments);
+  const owedCents = docCents - paidCents > 0n ? docCents - paidCents : 0n;
   const price = (p: { toString(): string }) =>
     format.number(Number(p.toString()), {
       style: 'currency',
@@ -246,6 +270,60 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           </table>
         </div>
       </section>
+
+      {receipt.status === 'POSTED' && (
+        <section className="space-y-3 print:hidden" aria-labelledby="payments-title">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 id="payments-title" className="text-lg font-semibold">
+              {tp('title')}
+            </h2>
+            <PaymentStatusBadge status={paymentStatus(receipt.docTotal, paidCents)} />
+            <p className="text-sm text-muted-foreground tabular-nums">
+              {tp('summary', { paid: money(paidCents), owed: money(owedCents) })}
+            </p>
+          </div>
+          {receipt.payments.length > 0 && (
+            <div className="relative overflow-x-auto">
+              <table className="w-full min-w-[36rem] text-sm">
+                <tbody className="tabular-nums">
+                  {receipt.payments.map((p) => {
+                    const label = `${format.dateTime(p.date, { dateStyle: 'medium', timeZone: 'UTC' })} · ${money(toCents(p.amount))}`;
+                    return (
+                      <tr key={p.id} className="border-b last:border-0">
+                        <td className="py-2 pr-4 whitespace-nowrap">
+                          {format.dateTime(p.date, { dateStyle: 'medium', timeZone: 'UTC' })}
+                        </td>
+                        <td className="py-2 pr-4 text-right font-medium whitespace-nowrap">
+                          {money(toCents(p.amount))}
+                        </td>
+                        <td className="py-2 pr-4 text-muted-foreground">{p.note}</td>
+                        <td className="py-2 pr-4 whitespace-nowrap text-muted-foreground">
+                          {p.createdBy?.name}
+                        </td>
+                        <td className="w-8 py-1 text-right">
+                          <DeletePaymentButton
+                            receiptId={receipt.id}
+                            paymentId={p.id}
+                            label={label}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {owedCents > 0n && (
+            <PaymentForm
+              receiptId={receipt.id}
+              owed={centsToString(owedCents)}
+              today={todayInKyiv()}
+              currency={cur}
+            />
+          )}
+        </section>
+      )}
 
       <section className="space-y-3 print:hidden">
         <h2 className="text-lg font-semibold">{t('movements')}</h2>

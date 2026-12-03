@@ -11,6 +11,7 @@ import { Currency } from '@/generated/prisma/enums';
 import { isDecimal } from '@/lib/money';
 import { cancelReceipt, postReceipt, updateDraft } from '@/lib/receipts';
 import { fetchNbuRate } from '@/lib/nbu';
+import { addPayment, deletePayment } from '@/lib/payables';
 
 /** `version`: the draft's new version after a save (see `updateDraft`). */
 export type ReceiptActionState = { ok: boolean; message: string; id?: number; version?: string };
@@ -236,6 +237,8 @@ export async function cancelReceiptAction(id: number): Promise<ReceiptActionStat
         return { ok: false, message: t('notFound') };
       case 'NOT_POSTED':
         return { ok: false, message: t('notPosted') };
+      case 'HAS_PAYMENTS':
+        return { ok: false, message: t('hasPayments') };
       case 'ALREADY_PICKED':
         return {
           ok: false,
@@ -282,4 +285,77 @@ export async function nbuRateAction(
   const result = await fetchNbuRate(currency, date);
   if (result.ok) return { ok: true, rate: result.rate };
   return { ok: false, message: t(result.error === 'NO_RATE' ? 'nbuNoRate' : 'nbuUnavailable') };
+}
+
+/** Record a payment to the supplier against a posted receipt. */
+export async function addPaymentAction(
+  receiptId: number,
+  input: { date: string; amount: string; note: string },
+): Promise<ReceiptActionState> {
+  const user = await requireUser();
+  const [t, format] = await Promise.all([getTranslations('Payments'), getFormatter()]);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date) || Number.isNaN(Date.parse(input.date)))
+    return { ok: false, message: t('errors.date') };
+  const amount = input.amount.trim().replace(',', '.');
+  let result;
+  try {
+    result = await addPayment(prisma, {
+      receiptId,
+      date: new Date(`${input.date}T00:00:00Z`),
+      amount,
+      note: input.note.slice(0, 200),
+      userId: user.id,
+    });
+  } catch (e) {
+    console.error('addPayment failed', e);
+    return { ok: false, message: t('errors.failed') };
+  }
+  if (!result.ok) {
+    const e = result.error;
+    if (e.code === 'OVERPAID') {
+      const receipt = await prisma.receipt.findUnique({
+        where: { id: receiptId },
+        select: { currency: true },
+      });
+      return {
+        ok: false,
+        message: t('errors.overpaid', {
+          owed: format.number(Number(e.owed), {
+            style: 'currency',
+            currency: receipt?.currency ?? 'UAH',
+          }),
+        }),
+      };
+    }
+    return {
+      ok: false,
+      message: t(
+        e.code === 'INVALID_AMOUNT'
+          ? 'errors.amount'
+          : e.code === 'NOT_POSTED'
+            ? 'errors.notPosted'
+            : 'errors.notFound',
+      ),
+    };
+  }
+  revalidatePath('/receipts');
+  revalidatePath(`/receipts/${receiptId}`);
+  revalidatePath('/suppliers', 'layout');
+  revalidatePath('/');
+  return { ok: true, message: t('added') };
+}
+
+export async function deletePaymentAction(
+  receiptId: number,
+  paymentId: number,
+): Promise<ReceiptActionState> {
+  await requireUser();
+  const t = await getTranslations('Payments');
+  const result = await deletePayment(prisma, paymentId);
+  if (!result.ok) return { ok: false, message: t('errors.notFound') };
+  revalidatePath('/receipts');
+  revalidatePath(`/receipts/${receiptId}`);
+  revalidatePath('/suppliers', 'layout');
+  revalidatePath('/');
+  return { ok: true, message: t('deleted') };
 }

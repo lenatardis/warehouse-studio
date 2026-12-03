@@ -818,7 +818,7 @@ async function main() {
   const ownerId = await seedUsers();
 
   await prisma.$executeRawUnsafe(
-    'TRUNCATE "Movement", "ReceiptLine", "Receipt", "Supplier", "Unit", "Cell", "Variant", "Product" RESTART IDENTITY CASCADE',
+    'TRUNCATE "Payment", "Movement", "ReceiptLine", "Receipt", "Supplier", "Unit", "Cell", "Variant", "Product" RESTART IDENTITY CASCADE',
   );
 
   const products = await prisma.product.createManyAndReturn({
@@ -894,6 +894,41 @@ async function main() {
     ),
   });
 
+  // Payments to suppliers: older deliveries are paid, recent ones partly or
+  // not yet (a separate random stream, so the stock history stays the same).
+  const payRand = mulberry32(7);
+  const payments = docs.flatMap((d, docIdx) => {
+    if (d.status !== 'POSTED') return [];
+    const roll = payRand();
+    const share =
+      d.daysAgo > 35
+        ? 1
+        : d.daysAgo > 14
+          ? roll < 0.5
+            ? 1
+            : roll < 0.8
+              ? 0.5
+              : 0
+          : roll < 0.3
+            ? 0.4
+            : 0;
+    if (share === 0) return [];
+    const cents = (toCents(d.docTotal) * BigInt(Math.round(share * 100))) / 100n;
+    if (cents <= 0n) return [];
+    const daysAfter = 7 + Math.floor(payRand() * 18);
+    const paidAt = at(Math.max(1, d.daysAgo - daysAfter));
+    return [
+      {
+        receiptId: receiptId.get(docIdx)!,
+        date: new Date(Date.UTC(paidAt.getFullYear(), paidAt.getMonth(), paidAt.getDate())),
+        amount: centsToString(cents),
+        note: `PP-${String(10000 + docIdx * 37).slice(-5)}`,
+        createdById: ownerId,
+      },
+    ];
+  });
+  await prisma.payment.createMany({ data: payments });
+
   // Both halves of a move happen at the same moment.
   const batchTime = new Map<number, Date>();
   const timeOf = (m: SimMovement) => {
@@ -928,7 +963,7 @@ async function main() {
   console.log(
     `✓ ${products.length} products, ${variants.length} variants, ${cells.length} cells ` +
       `(${full} ≥85% full, ${empty} empty), ${unitRows.length} stock units, ${movements.length} movements, ` +
-      `${suppliers.length} suppliers, ${receipts.length} receipts`,
+      `${suppliers.length} suppliers, ${receipts.length} receipts, ${payments.length} payments`,
   );
   const mismatched = docs.filter((d) => !checkTotals(d.docTotal, d.lines).ok).length;
   console.log(

@@ -190,7 +190,10 @@
     "itsReceipts": "Receipts from this supplier",
     "noReceipts": "No receipts from this supplier yet.",
     "notFound": "Supplier not found",
-    "emptyText": "Add the companies you buy from; receipts are recorded against them."
+    "emptyText": "Add the companies you buy from; receipts are recorded against them.",
+    "owed": "Owed",
+    "owedLine": "Owed: {amount}",
+    "nothingOwed": "Nothing owed"
   },
   "Receipts": {
     "title": "Receipts",
@@ -216,7 +219,8 @@
     "clearFilters": "Clear the filters",
     "emptyNone": "No receipts yet",
     "emptyNoneText": "A receipt records goods arriving from a supplier. Posting it puts the stock into cells.",
-    "summaryCount": "{count, plural, one {# receipt} other {# receipts}}"
+    "summaryCount": "{count, plural, one {# receipt} other {# receipts}}",
+    "colPayment": "Payment"
   },
   "Receipt": {
     "titleNew": "New receipt",
@@ -298,7 +302,8 @@
       "failed": "Something went wrong, nothing was changed",
       "stale": "Someone else changed this draft after you opened it. Reload the page to see their version (your unsaved changes here will be lost).",
       "nbuNoRate": "The NBU has no rate for this date yet",
-      "nbuUnavailable": "The NBU website didn’t answer. Try again, or enter the rate yourself"
+      "nbuUnavailable": "The NBU website didn’t answer. Try again, or enter the rate yourself",
+      "hasPayments": "This receipt has payments. Remove them first if the delivery really has to be cancelled."
     },
     "enteredBy": "Entered by",
     "nbuUse": "use the NBU rate for this date",
@@ -467,7 +472,9 @@
     "colReason": "Reason",
     "colProduct": "Product",
     "colCell": "Cell",
-    "colChange": "Change"
+    "colChange": "Change",
+    "variantsCount": "{count, plural, one {# variant} other {# variants}}",
+    "owed": "Owed to suppliers"
   },
   "PageNotFound": {
     "title": "Page not found",
@@ -496,5 +503,34 @@
       "failed": "Couldn’t sign in. Try again.",
       "demoUnavailable": "The demo account isn’t available right now. Try again later."
     }
+  },
+  "Payments": {
+    "title": "Payments to the supplier",
+    "summary": "Paid {paid} · owed {owed}",
+    "date": "Date",
+    "amount": "Amount, {currency}",
+    "note": "Reference",
+    "notePlaceholder": "e.g. bank transfer no.",
+    "add": "Record payment",
+    "saving": "Saving…",
+    "added": "Payment recorded",
+    "deleted": "Payment removed",
+    "delete": "Remove payment",
+    "confirmDelete": "Remove the payment {payment}? Use this only for a payment entered by mistake.",
+    "status": {
+      "UNPAID": "Unpaid",
+      "PARTLY_PAID": "Partly paid",
+      "PAID": "Paid"
+    },
+    "errors": {
+      "date": "Enter a valid date",
+      "amount": "Enter an amount above 0 with up to 2 decimals",
+      "overpaid": "That’s more than is owed: only {owed} is left to pay",
+      "notPosted": "Only posted receipts can be paid",
+      "notFound": "This payment or receipt no longer exists. Reload the page",
+      "failed": "Something went wrong, nothing was changed"
+    },
+    "owed": "Owed",
+    "owedTotal": "Owed to suppliers"
   }
 }

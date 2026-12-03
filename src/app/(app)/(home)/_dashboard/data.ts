@@ -1,4 +1,5 @@
 import 'server-only';
+import { outstanding } from '@/lib/payables';
 import { prisma } from '@/lib/prisma';
 import { averageFill, parseCellCode } from '@/lib/cells';
 import { TIME_ZONE } from '@/lib/dates';
@@ -87,12 +88,21 @@ function toOperations(rows: MovementRow[]): Operation[] {
 }
 
 export async function loadDashboard() {
-  const [cells, products, variants, drafts, stockByUom, lowStock, activity, latest] =
+  const [cells, products, variants, drafts, unpaid, stockByUom, lowStock, activity, latest] =
     await Promise.all([
       loadCells(),
       prisma.product.count(),
       prisma.variant.count(),
       prisma.receipt.count({ where: { status: 'DRAFT' } }),
+      prisma.receipt.findMany({
+        where: { status: 'POSTED' },
+        select: {
+          currency: true,
+          docTotal: true,
+          exchangeRate: true,
+          payments: { select: { amount: true } },
+        },
+      }),
       prisma.$queryRaw<{ uom: UnitOfMeasure; qty: number }[]>`
         SELECT p.uom, COALESCE(SUM(u.qty), 0)::int AS qty
         FROM "Unit" u
@@ -177,6 +187,7 @@ export async function loadDashboard() {
     products,
     variants,
     drafts,
+    owedBaseCents: outstanding(unpaid).baseCents,
     stock: stockByUom,
     lowStock: lowStock.map((v): LowStockItem => ({
       variantId: v.variantId,

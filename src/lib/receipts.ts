@@ -34,6 +34,7 @@ export type PostError =
 export type CancelError =
   | { code: 'NOT_FOUND' }
   | { code: 'NOT_POSTED'; status: string }
+  | { code: 'HAS_PAYMENTS' }
   | {
       code: 'ALREADY_PICKED';
       units: { variantId: number; cellCode: string; needed: number; available: number }[];
@@ -221,6 +222,10 @@ export async function cancelReceipt(
     const status = await lockReceipt(tx, receiptId);
     if (status === null) return { ok: false, error: { code: 'NOT_FOUND' } };
     if (status !== 'POSTED') return { ok: false, error: { code: 'NOT_POSTED', status } };
+    // A paid (or partly paid) receipt is settled with the supplier: remove the
+    // payments first if the delivery really has to be cancelled.
+    if ((await tx.payment.count({ where: { receiptId } })) > 0)
+      return { ok: false, error: { code: 'HAS_PAYMENTS' } };
 
     const lines = await tx.receiptLine.findMany({
       where: { receiptId },

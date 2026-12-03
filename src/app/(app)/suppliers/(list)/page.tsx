@@ -3,10 +3,12 @@ import { EmptyState } from '@/components/EmptyState';
 import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
+import { outstanding } from '@/lib/payables';
+import { centsToNumber } from '@/lib/money';
 import { SupplierForm } from '../SupplierForm';
 
 export default async function SuppliersPage() {
-  const [t, format, suppliers] = await Promise.all([
+  const [t, format, suppliers, posted] = await Promise.all([
     getTranslations('Suppliers'),
     getFormatter(),
     prisma.supplier.findMany({
@@ -19,7 +21,20 @@ export default async function SuppliersPage() {
         receipts: { orderBy: { date: 'desc' }, take: 1, select: { date: true } },
       },
     }),
+    // Posted receipts with their payments, for what's still owed per supplier.
+    prisma.receipt.findMany({
+      where: { status: 'POSTED' },
+      select: {
+        supplierId: true,
+        currency: true,
+        docTotal: true,
+        exchangeRate: true,
+        payments: { select: { amount: true } },
+      },
+    }),
   ]);
+  const owedBySupplier = (id: number) =>
+    outstanding(posted.filter((r) => r.supplierId === id)).byCurrency;
 
   return (
     <div className="container space-y-8">
@@ -37,6 +52,7 @@ export default async function SuppliersPage() {
                 <th className="py-2 pr-4 font-normal">{t('name')}</th>
                 <th className="py-2 pr-4 font-normal">{t('contact')}</th>
                 <th className="py-2 pr-4 text-right font-normal">{t('receipts')}</th>
+                <th className="py-2 pr-4 text-right font-normal">{t('owed')}</th>
                 <th className="py-2 text-right font-normal">{t('lastReceipt')}</th>
               </tr>
             </thead>
@@ -50,6 +66,13 @@ export default async function SuppliersPage() {
                   </td>
                   <td className="py-2 pr-4 text-muted-foreground">{s.contact ?? '—'}</td>
                   <td className="py-2 pr-4 text-right tabular-nums">{s._count.receipts}</td>
+                  <td className="py-2 pr-4 text-right whitespace-nowrap tabular-nums">
+                    {[...owedBySupplier(s.id)]
+                      .map(([currency, cents]) =>
+                        format.number(centsToNumber(cents), { style: 'currency', currency }),
+                      )
+                      .join(' + ') || '—'}
+                  </td>
                   <td className="py-2 text-right whitespace-nowrap tabular-nums">
                     {s.receipts[0]
                       ? format.dateTime(s.receipts[0].date, {
