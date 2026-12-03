@@ -59,5 +59,61 @@
     "updateFailed": "Couldn't save the changes",
     "created": "Product added",
     "saved": "Saved"
+  },
+  "Nav": {
+    "products": "Products",
+    "cells": "Cell map"
+  },
+  "Units": {
+    "PCS": "pcs",
+    "M": "m"
+  },
+  "Cells": {
+    "title": "Cell map",
+    "subtitle": "{cells} cells · {full, plural, =0 {none nearly full} one {# nearly full} other {# nearly full}} · {empty, plural, =0 {none empty} one {# empty} other {# empty}}",
+    "aisle": "Aisle {aisle}",
+    "aisleStats": "average fill {avg}%",
+    "rack": "Rack {rack}",
+    "shelf": "Shelf {shelf}",
+    "legendTitle": "Fill level",
+    "legendEmpty": "Empty",
+    "nearlyFull": "Nearly full",
+    "full": "Full",
+    "items": "{count, plural, =0 {no items} one {# item} other {# items}}",
+    "tileLabel": "Cell {code}: {pct}% full, {qty} of {capacity}, {items}",
+    "showTable": "Show as a table",
+    "colCell": "Cell",
+    "colFill": "Fill",
+    "colQty": "Quantity",
+    "colCapacity": "Capacity",
+    "colItems": "Items",
+    "colStatus": "Status",
+    "statusOk": "OK"
+  },
+  "CellPage": {
+    "title": "Cell <mono>{code}</mono>",
+    "back": "← Cell map",
+    "location": "Aisle {aisle} · rack {rack} · shelf {shelf}",
+    "fill": "{pct}% full · {qty} of {capacity}",
+    "contents": "Contents",
+    "emptyCell": "This cell is empty.",
+    "colProduct": "Product",
+    "colVariant": "Variant",
+    "colQty": "Quantity",
+    "recent": "Latest movements",
+    "noMovements": "No movements yet.",
+    "colDate": "Date",
+    "colReason": "Reason",
+    "colChange": "Change",
+    "notFoundTitle": "Cell not found",
+    "notFoundText": "There is no cell with this code."
+  },
+  "Reason": {
+    "RECEIPT": "Receipt",
+    "RECEIPT_REVERSAL": "Receipt reversal",
+    "PICK": "Pick",
+    "MOVE": "Move",
+    "ADJUST": "Adjustment",
+    "other": "Other"
   }
 }

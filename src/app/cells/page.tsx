@@ -1,0 +1,140 @@
+import { getFormatter, getTranslations } from 'next-intl/server';
+import { CellTile, FillLegend, StatusBadge } from './CellParts';
+import { loadCells, type CellView } from './data';
+
+const uniqueSorted = (values: number[], dir: 1 | -1) =>
+  [...new Set(values)].sort((a, b) => (a - b) * dir);
+
+async function Aisle({ aisle, cells }: { aisle: string; cells: CellView[] }) {
+  const t = await getTranslations('Cells');
+  const racks = uniqueSorted(
+    cells.map((c) => c.rack),
+    1,
+  );
+  // Top shelf first, as you'd see the rack standing in front of it.
+  const shelves = uniqueSorted(
+    cells.map((c) => c.shelf),
+    -1,
+  );
+  const byPosition = new Map(cells.map((c) => [`${c.rack}/${c.shelf}`, c]));
+  const avg = Math.round(
+    (cells.reduce((s, c) => s + Math.min(c.qty / c.capacity, 1), 0) / cells.length) * 100,
+  );
+  const pad = (n: number) => String(n).padStart(2, '0');
+
+  return (
+    <section aria-labelledby={`aisle-${aisle}`} className="space-y-3">
+      <h2 id={`aisle-${aisle}`} className="flex items-baseline gap-3">
+        <span className="text-lg font-semibold">{t('aisle', { aisle })}</span>
+        <span className="text-sm text-muted-foreground">{t('aisleStats', { avg })}</span>
+      </h2>
+      <div className="overflow-x-auto pb-1">
+        <div
+          className="grid min-w-[36rem] gap-2"
+          style={{ gridTemplateColumns: `auto repeat(${racks.length}, minmax(0, 1fr))` }}
+        >
+          <span />
+          {racks.map((rack) => (
+            <span key={rack} className="text-center text-xs text-muted-foreground">
+              {t('rack', { rack: pad(rack) })}
+            </span>
+          ))}
+          {shelves.map((shelf) => (
+            <Row key={shelf}>
+              <span className="self-center pr-1 text-xs whitespace-nowrap text-muted-foreground">
+                {t('shelf', { shelf: pad(shelf) })}
+              </span>
+              {racks.map((rack) => {
+                const cell = byPosition.get(`${rack}/${shelf}`);
+                return cell ? <CellTile key={rack} cell={cell} /> : <span key={rack} />;
+              })}
+            </Row>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Rows are only a grouping for React; the grid lays out their children directly. */
+const Row = ({ children }: { children: React.ReactNode }) => <>{children}</>;
+
+async function CellTable({ cells }: { cells: CellView[] }) {
+  const [t, tu, format] = await Promise.all([
+    getTranslations('Cells'),
+    getTranslations('Units'),
+    getFormatter(),
+  ]);
+  return (
+    <details className="rounded-md border p-4">
+      <summary className="cursor-pointer text-sm font-medium">{t('showTable')}</summary>
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-left text-muted-foreground">
+            <tr className="border-b">
+              <th className="py-2 pr-4 font-normal">{t('colCell')}</th>
+              <th className="py-2 pr-4 text-right font-normal">{t('colFill')}</th>
+              <th className="py-2 pr-4 text-right font-normal">{t('colQty')}</th>
+              <th className="py-2 pr-4 text-right font-normal">{t('colCapacity')}</th>
+              <th className="py-2 pr-4 text-right font-normal">{t('colItems')}</th>
+              <th className="py-2 font-normal">{t('colStatus')}</th>
+            </tr>
+          </thead>
+          <tbody className="tabular-nums">
+            {cells.map((c) => (
+              <tr key={c.code} className="border-b last:border-0">
+                <td className="py-1.5 pr-4 font-mono">{c.code}</td>
+                <td className="py-1.5 pr-4 text-right">{c.pct}%</td>
+                <td className="py-1.5 pr-4 text-right">{format.number(c.qty)}</td>
+                <td className="py-1.5 pr-4 text-right">
+                  {format.number(c.capacity)}
+                  {c.uom ? ` ${tu(c.uom)}` : ''}
+                </td>
+                <td className="py-1.5 pr-4 text-right">{c.items}</td>
+                <td className="py-1.5">
+                  {c.status === 'empty' ? (
+                    t('legendEmpty')
+                  ) : c.status === 'ok' ? (
+                    t('statusOk')
+                  ) : (
+                    <StatusBadge status={c.status} />
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
+}
+
+export default async function CellsPage() {
+  const [t, cells] = await Promise.all([getTranslations('Cells'), loadCells()]);
+
+  const aisles = new Map<string, CellView[]>();
+  for (const cell of cells) aisles.set(cell.aisle, [...(aisles.get(cell.aisle) ?? []), cell]);
+
+  const nearlyFull = cells.filter((c) => c.status === 'nearlyFull' || c.status === 'full').length;
+  const empty = cells.filter((c) => c.status === 'empty').length;
+
+  return (
+    <div className="container space-y-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold">{t('title')}</h1>
+          <p className="text-sm text-muted-foreground">
+            {t('subtitle', { cells: cells.length, full: nearlyFull, empty })}
+          </p>
+        </div>
+        <FillLegend />
+      </div>
+
+      {[...aisles].map(([aisle, list]) => (
+        <Aisle key={aisle} aisle={aisle} cells={list} />
+      ))}
+
+      <CellTable cells={cells} />
+    </div>
+  );
+}

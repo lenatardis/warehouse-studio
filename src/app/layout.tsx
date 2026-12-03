@@ -4,6 +4,7 @@ import { Toaster } from 'sonner';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
+import { MainNav } from '@/components/MainNav';
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
@@ -14,14 +15,17 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="min-h-dvh antialiased">
         <NextIntlClientProvider>
           <header className="border-b">
-            <div className="container flex h-14 items-center justify-between">
-              <Link href="/" className="font-semibold">
-                {t('name')}
-              </Link>
+            <div className="container flex h-14 items-center justify-between py-0">
+              <div className="flex items-center gap-2 sm:gap-6">
+                <Link href="/" className="hidden font-semibold whitespace-nowrap sm:block">
+                  {t('name')}
+                </Link>
+                <MainNav />
+              </div>
               <LanguageSwitcher />
             </div>
           </header>
-          <main className="py-6">{children}</main>
+          <main>{children}</main>
           <Toaster richColors position="top-right" />
         </NextIntlClientProvider>
       </body>

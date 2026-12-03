@@ -2,9 +2,9 @@
 @plugin 'tailwindcss-animate';
 @custom-variant dark (&:is(.dark *));
 
-/* === ТЕМА TAILWIND v4 (класи bg-*, text-*, border-*) === */
+/* === Tailwind v4 theme (bg-*, text-*, border-* classes) === */
 @theme inline {
-  /* мапимо tailwind-колірні токени на твої CSS-змінні */
+  /* map Tailwind colour tokens to the CSS variables below */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -23,20 +23,28 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+
+  /* Cell map fill scale: one teal hue, light -> dark (see src/lib/cells.ts) */
+  --color-fill-1: #caf5f2;
+  --color-fill-2: #8edfd9;
+  --color-fill-3: #41c1ba;
+  --color-fill-4: #00817b;
+  --color-fill-5: #00615d;
+  --color-fill-ink: #191919;
+  --color-warning: #fbb315;
 }
 
-/* === Значення змінних (OKLCH) === */
+/* === Variable values (OKLCH) === */
 :root {
   --radius: 0.625rem;
 
-  /* зробимо адекватний primary, щоб shadcn Button не був чорним */
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.63 0.17 264); /* ≈ indigo-600 */
+  --primary: oklch(0.54 0.1 190); /* teal accent, white text 4.7:1 */
   --primary-foreground: oklch(0.98 0 0);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
@@ -50,7 +58,7 @@
   --ring: oklch(0.708 0 0);
 }
 
-/* (за бажанням) темна тема, можна лишити твою */
+/* Dark theme (not switched on yet) */
 .dark {
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
@@ -58,7 +66,7 @@
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.205 0 0);
   --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.83 0.09 264);
+  --primary: oklch(0.8 0.1 190);
   --primary-foreground: oklch(0.145 0 0);
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
@@ -72,7 +80,7 @@
   --ring: oklch(0.556 0 0);
 }
 
-/* === Глобальні стилі — у base, щоб НЕ перебивали утиліти === */
+/* === Global styles, in the base layer so utilities still win === */
 @layer base {
   html,
   body {
@@ -87,6 +95,7 @@
   *,
   *::before,
   *::after {
+    border-color: var(--color-border);
     box-sizing: border-box;
     margin: 0;
     padding: 0;
@@ -97,9 +106,9 @@
   }
 }
 
-/* утиліта-контейнер для сторінок */
+/* page container */
 @layer components {
   .container {
-    @apply mx-auto max-w-3xl p-6;
+    @apply mx-auto max-w-5xl p-6;
   }
 }
