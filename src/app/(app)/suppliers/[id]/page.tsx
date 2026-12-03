@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
-import { ReceiptsTable, receiptRowSelect } from '@/app/receipts/ReceiptsTable';
+import { ReceiptsTable, receiptRowSelect } from '@/app/(app)/receipts/ReceiptsTable';
 import { SupplierForm } from '../SupplierForm';
 
 export default async function SupplierPage({ params }: { params: Promise<{ id: string }> }) {

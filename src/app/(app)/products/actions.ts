@@ -1,6 +1,7 @@
 'use server';
 
 import { prisma } from '@/lib/prisma';
+import { requireUser } from '@/lib/auth';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { getFormatter, getTranslations } from 'next-intl/server';
@@ -30,6 +31,7 @@ const productFields = (t: T) => ({
 });
 
 export async function createProduct(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
   const t = await getTranslations('Actions');
   const parsed = z.object(productFields(t)).safeParse({
     sku: formData.get('sku'),
@@ -52,6 +54,7 @@ export async function createProduct(_prev: ActionState, formData: FormData): Pro
 }
 
 export async function updateProduct(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
   const t = await getTranslations('Actions');
   const parsed = z
     .object({ id: z.coerce.number().int().positive(), ...productFields(t) })
@@ -97,6 +100,7 @@ function deleteMessage(t: T, e: DeleteError, n: (x: number) => string): string {
 }
 
 export async function deleteProduct(id: number): Promise<ActionState> {
+  await requireUser();
   const [t, format] = await Promise.all([getTranslations('Actions'), getFormatter()]);
   if (!Number.isInteger(id) || id <= 0) return { ok: false, message: t('notFound') };
   try {
@@ -119,6 +123,7 @@ const VariantInput = z.object({
 export type VariantInput = z.input<typeof VariantInput>;
 
 export async function saveVariantAction(input: VariantInput): Promise<ActionState> {
+  await requireUser();
   const t = await getTranslations('Actions');
   const parsed = VariantInput.safeParse(input);
   if (!parsed.success) return { ok: false, message: t('variantFailed') };
@@ -170,6 +175,7 @@ export async function deleteVariantAction(
   productId: number,
   variantId: number,
 ): Promise<ActionState> {
+  await requireUser();
   const [t, format] = await Promise.all([getTranslations('Actions'), getFormatter()]);
   if (!Number.isInteger(variantId) || variantId <= 0) return { ok: false, message: t('notFound') };
   try {

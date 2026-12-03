@@ -6,7 +6,7 @@ import { Menu, X } from 'lucide-react';
 import { AppNav } from './AppNav';
 
 /** Below the lg breakpoint: a menu button that opens the navigation as a drawer. */
-export function MobileMenu({ brand }: { brand: React.ReactNode }) {
+export function MobileMenu({ brand, footer }: { brand: React.ReactNode; footer: React.ReactNode }) {
   const t = useTranslations('Nav');
   const dialog = useRef<HTMLDialogElement>(null);
   const close = () => dialog.current?.close();
@@ -42,7 +42,10 @@ export function MobileMenu({ brand }: { brand: React.ReactNode }) {
               <X aria-hidden className="size-5" />
             </button>
           </div>
-          <AppNav onNavigate={close} />
+          <div className="flex-1">
+            <AppNav onNavigate={close} />
+          </div>
+          {footer}
         </div>
       </dialog>
     </>

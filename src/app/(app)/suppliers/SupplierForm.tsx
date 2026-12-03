@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import type { ActionState } from '@/app/products/actions';
+import type { ActionState } from '@/app/(app)/products/actions';
 import { createSupplier, updateSupplier } from './actions';
 
 type Supplier = { id: number; name: string; contact: string | null; notes: string | null };

@@ -294,7 +294,8 @@
       "alreadyPickedUnit": "{cell}: needs {needed}, has {available}",
       "notFound": "Receipt not found",
       "failed": "Something went wrong, nothing was changed"
-    }
+    },
+    "enteredBy": "Entered by"
   },
   "Stock": {
     "pick": "Pick",
@@ -368,7 +369,8 @@
     "prev": "Prev",
     "next": "Next",
     "emptyNone": "No movements yet",
-    "emptyNoneText": "Every change of stock appears here: posted receipts, picks, moves and adjustments."
+    "emptyNoneText": "Every change of stock appears here: posted receipts, picks, moves and adjustments.",
+    "colBy": "By"
   },
   "Variants": {
     "add": "Add variant",
@@ -440,5 +442,28 @@
     "title": "Page not found",
     "text": "There's nothing at this address. The link may be old, or the record may have been deleted.",
     "home": "Go to the dashboard"
+  },
+  "Login": {
+    "title": "Sign in",
+    "subtitle": "Look around with the demo account, or sign in with your own.",
+    "headline": "Stock, receipts and movements for an electronic components warehouse.",
+    "point1": "Post supplier receipts: every line becomes stock in its cell, in one transaction.",
+    "point2": "Pick, move and adjust stock; every change is kept in the movement log.",
+    "point3": "Cell capacity and stock levels are checked, even when two people act at once.",
+    "tryDemo": "Try the demo",
+    "demoHint": "No sign-up needed. You can change anything; the demo data is reset regularly.",
+    "or": "or",
+    "email": "Email",
+    "password": "Password",
+    "signIn": "Sign in",
+    "signingIn": "Signing in…",
+    "signOut": "Sign out",
+    "errors": {
+      "required": "Enter your email and password.",
+      "invalid": "Wrong email or password.",
+      "tooMany": "Too many attempts. Wait a minute and try again.",
+      "failed": "Couldn’t sign in. Try again.",
+      "demoUnavailable": "The demo account isn’t available right now. Try again later."
+    }
   }
 }

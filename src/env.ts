@@ -13,6 +13,8 @@ const EnvSchema = z.object({
   DATABASE_URL: postgresUrl(),
   /** Direct connection, used by the Prisma CLI for migrations. */
   DIRECT_URL: postgresUrl(),
+  /** Signs session cookies. Generate with `openssl rand -base64 32`. */
+  BETTER_AUTH_SECRET: z.string().min(32, 'must be at least 32 characters'),
 });
 
 const parsed = EnvSchema.safeParse(process.env);

@@ -4,8 +4,9 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
+import { requireUser } from '@/lib/auth';
 import { adjustStock, moveStock, pickStock, type StockResult } from '@/lib/stock';
-import type { ActionState } from '@/app/products/actions';
+import type { ActionState } from '@/app/(app)/products/actions';
 
 const id = z.coerce.number().int().positive();
 const qty = z.coerce.number().int().min(1).max(1_000_000);
@@ -26,6 +27,7 @@ const StockInput = z.discriminatedUnion('op', [
 export type StockInput = z.input<typeof StockInput>;
 
 export async function stockAction(input: StockInput): Promise<ActionState> {
+  const user = await requireUser();
   const [t, ts, format] = await Promise.all([
     getTranslations('Stock.errors'),
     getTranslations('Stock'),
@@ -42,10 +44,10 @@ export async function stockAction(input: StockInput): Promise<ActionState> {
   let success: string;
   try {
     if (op.op === 'pick') {
-      result = await pickStock(prisma, op);
+      result = await pickStock(prisma, { ...op, userId: user.id });
       success = ts('picked', { qty: format.number(op.qty) });
     } else if (op.op === 'move') {
-      result = await moveStock(prisma, { ...op, fromCellId: op.cellId });
+      result = await moveStock(prisma, { ...op, fromCellId: op.cellId, userId: user.id });
       const to = await prisma.cell.findUnique({
         where: { id: op.toCellId },
         select: { code: true },
@@ -53,7 +55,7 @@ export async function stockAction(input: StockInput): Promise<ActionState> {
       success = ts('moved', { qty: format.number(op.qty), cell: to?.code ?? '' });
     } else {
       const delta = op.direction === 'add' ? op.qty : -op.qty;
-      result = await adjustStock(prisma, { ...op, delta });
+      result = await adjustStock(prisma, { ...op, delta, userId: user.id });
       success = ts('adjusted', { delta: `${delta > 0 ? '+' : '−'}${format.number(op.qty)}` });
     }
   } catch (e) {

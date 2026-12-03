@@ -2,7 +2,7 @@ import 'server-only';
 import { prisma } from '@/lib/prisma';
 import { averageFill, parseCellCode } from '@/lib/cells';
 import { TIME_ZONE } from '@/lib/dates';
-import { loadCells } from '@/app/cells/data';
+import { loadCells } from '@/app/(app)/cells/data';
 import type { MovementReason, UnitOfMeasure } from '@/generated/prisma/client';
 
 /** A variant with less than this in stock (in its own unit) counts as low. */

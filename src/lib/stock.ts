@@ -49,7 +49,13 @@ async function lockUnit(tx: Tx, variantId: number, cellId: number) {
 /** Take stock out of a cell (an order shipped). Refused below zero. */
 export async function pickStock(
   db: PrismaClient,
-  input: { variantId: number; cellId: number; qty: number; note?: string | null },
+  input: {
+    variantId: number;
+    cellId: number;
+    qty: number;
+    note?: string | null;
+    userId?: string | null;
+  },
 ): Promise<StockResult> {
   if (!isQty(input.qty)) return fail({ code: 'INVALID_QTY' });
   return db.$transaction(async (tx) => {
@@ -59,7 +65,13 @@ export async function pickStock(
 
     await tx.unit.update({ where: { id: unit.id }, data: { qty: { decrement: input.qty } } });
     await tx.movement.create({
-      data: { unitId: unit.id, delta: -input.qty, reason: 'PICK', note: input.note || null },
+      data: {
+        unitId: unit.id,
+        delta: -input.qty,
+        reason: 'PICK',
+        note: input.note || null,
+        createdById: input.userId ?? null,
+      },
     });
     return { ok: true };
   });
@@ -74,6 +86,7 @@ export async function moveStock(
     toCellId: number;
     qty: number;
     note?: string | null;
+    userId?: string | null;
   },
 ): Promise<StockResult> {
   if (!isQty(input.qty)) return fail({ code: 'INVALID_QTY' });
@@ -99,10 +112,11 @@ export async function moveStock(
 
     const batchId = randomUUID();
     const note = input.note || null;
+    const createdById = input.userId ?? null;
     await tx.movement.createMany({
       data: [
-        { unitId: source.id, delta: -input.qty, reason: 'MOVE', batchId, note },
-        { unitId: dest.id, delta: input.qty, reason: 'MOVE', batchId, note },
+        { unitId: source.id, delta: -input.qty, reason: 'MOVE', batchId, note, createdById },
+        { unitId: dest.id, delta: input.qty, reason: 'MOVE', batchId, note, createdById },
       ],
     });
     return { ok: true };
@@ -115,7 +129,13 @@ export async function moveStock(
  */
 export async function adjustStock(
   db: PrismaClient,
-  input: { variantId: number; cellId: number; delta: number; note: string },
+  input: {
+    variantId: number;
+    cellId: number;
+    delta: number;
+    note: string;
+    userId?: string | null;
+  },
 ): Promise<StockResult> {
   if (!Number.isInteger(input.delta) || input.delta === 0 || !isQty(Math.abs(input.delta)))
     return fail({ code: 'INVALID_QTY' });
@@ -137,7 +157,13 @@ export async function adjustStock(
         select: { id: true },
       });
       await tx.movement.create({
-        data: { unitId: unit.id, delta: input.delta, reason: 'ADJUST', note },
+        data: {
+          unitId: unit.id,
+          delta: input.delta,
+          reason: 'ADJUST',
+          note,
+          createdById: input.userId ?? null,
+        },
       });
       return { ok: true };
     }
@@ -147,7 +173,13 @@ export async function adjustStock(
     if (unit.qty < -input.delta) return fail({ code: 'INSUFFICIENT', available: unit.qty });
     await tx.unit.update({ where: { id: unit.id }, data: { qty: { increment: input.delta } } });
     await tx.movement.create({
-      data: { unitId: unit.id, delta: input.delta, reason: 'ADJUST', note },
+      data: {
+        unitId: unit.id,
+        delta: input.delta,
+        reason: 'ADJUST',
+        note,
+        createdById: input.userId ?? null,
+      },
     });
     return { ok: true };
   });

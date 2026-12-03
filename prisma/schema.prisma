@@ -67,19 +67,22 @@ enum MovementReason {
 
 /// Append-only stock ledger: every change of Unit.qty is one row here.
 model Movement {
-  id        Int            @id @default(autoincrement())
-  unit      Unit           @relation(fields: [unitId], references: [id], onDelete: Cascade)
-  unitId    Int
-  delta     Int
-  reason    MovementReason
+  id          Int            @id @default(autoincrement())
+  unit        Unit           @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  unitId      Int
+  delta       Int
+  reason      MovementReason
   /// The receipt that caused this movement (RECEIPT / RECEIPT_REVERSAL).
-  receipt   Receipt?       @relation(fields: [receiptId], references: [id], onDelete: Restrict)
-  receiptId Int?
+  receipt     Receipt?       @relation(fields: [receiptId], references: [id], onDelete: Restrict)
+  receiptId   Int?
   /// Why: required for ADJUST (e.g. "Cycle count"), optional for PICK (e.g. an order number).
-  note      String?
+  note        String?
   /// Movements written by one operation share it: the two halves of a MOVE.
-  batchId   String?        @db.Uuid
-  createdAt DateTime       @default(now())
+  batchId     String?        @db.Uuid
+  /// Who made the change (null for history imported before sign-in existed).
+  createdBy   User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdById String?
+  createdAt   DateTime       @default(now())
 
   @@index([unitId])
   @@index([receiptId])
@@ -128,6 +131,9 @@ model Receipt {
   status       ReceiptStatus @default(DRAFT)
   postedAt     DateTime?
   cancelledAt  DateTime?
+  /// Who entered the document.
+  createdBy    User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdById  String?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   lines        ReceiptLine[]
@@ -155,4 +161,67 @@ model ReceiptLine {
   @@unique([receiptId, position])
   @@index([variantId])
   @@index([cellId])
+}
+
+// ---------------------------------------------------------------------------
+// Sign-in (Better Auth). Field names follow Better Auth's core schema.
+// ---------------------------------------------------------------------------
+
+model User {
+  id            String     @id
+  name          String
+  email         String     @unique
+  emailVerified Boolean    @default(false)
+  image         String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @default(now()) @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  movements     Movement[]
+  receipts      Receipt[]
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// A way to sign in; for email + password, `password` holds the hash.
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now()) @updatedAt
+
+  @@index([identifier])
 }

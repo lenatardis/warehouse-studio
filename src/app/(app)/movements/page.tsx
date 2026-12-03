@@ -65,6 +65,7 @@ export default async function MovementsPage({
         delta: true,
         reason: true,
         note: true,
+        createdBy: { select: { name: true } },
         batchId: true,
         createdAt: true,
         receipt: { select: { id: true, number: true } },
@@ -123,7 +124,7 @@ export default async function MovementsPage({
         )
       ) : (
         <div className="relative overflow-x-auto">
-          <table className="w-full min-w-[48rem] text-sm">
+          <table className="w-full min-w-[54rem] text-sm">
             <thead className="text-left text-muted-foreground">
               <tr className="border-b">
                 <th className="py-2 pr-4 font-normal">{t('colDate')}</th>
@@ -131,7 +132,8 @@ export default async function MovementsPage({
                 <th className="py-2 pr-4 font-normal">{t('colProduct')}</th>
                 <th className="py-2 pr-4 font-normal">{t('colCell')}</th>
                 <th className="py-2 pr-4 text-right font-normal">{t('colChange')}</th>
-                <th className="py-2 font-normal">{t('colDetails')}</th>
+                <th className="py-2 pr-4 font-normal">{t('colDetails')}</th>
+                <th className="py-2 font-normal">{t('colBy')}</th>
               </tr>
             </thead>
             <tbody>
@@ -153,7 +155,7 @@ export default async function MovementsPage({
                         · {formatAttributes(m.unit.variant.attributes)}
                       </span>
                     </td>
-                    <td className="py-2 pr-4">
+                    <td className="py-2 pr-4 whitespace-nowrap">
                       {m.unit.cell && (
                         <Link
                           href={`/cells/${m.unit.cell.code}`}
@@ -172,7 +174,7 @@ export default async function MovementsPage({
                       {m.delta > 0 ? '+' : '−'}
                       {format.number(Math.abs(m.delta))} {tu(product.uom)}
                     </td>
-                    <td className="py-2 text-muted-foreground">
+                    <td className="py-2 pr-4 text-muted-foreground">
                       {m.receipt ? (
                         <Link href={`/receipts/${m.receipt.id}`} className="hover:underline">
                           {t('receipt', { number: m.receipt.number })}
@@ -188,6 +190,9 @@ export default async function MovementsPage({
                           {m.note}
                         </>
                       )}
+                    </td>
+                    <td className="py-2 whitespace-nowrap text-muted-foreground">
+                      {m.createdBy?.name ?? '—'}
                     </td>
                   </tr>
                 );

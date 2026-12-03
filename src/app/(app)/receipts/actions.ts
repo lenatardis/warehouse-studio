@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
+import { requireUser } from '@/lib/auth';
 import { Prisma } from '@/generated/prisma/client';
 import { Currency } from '@/generated/prisma/enums';
 import { isDecimal } from '@/lib/money';
@@ -78,6 +79,7 @@ const isPrismaError = (e: unknown, code: string) =>
 
 /** Create a draft, or replace the header and lines of an existing draft. */
 export async function saveReceipt(input: ReceiptInput): Promise<ReceiptActionState> {
+  const user = await requireUser();
   const [t, tr] = await Promise.all([
     getTranslations('Receipt.errors'),
     getTranslations('Receipt'),
@@ -103,7 +105,7 @@ export async function saveReceipt(input: ReceiptInput): Promise<ReceiptActionSta
   try {
     if (id === undefined) {
       const created = await prisma.receipt.create({
-        data: { ...data, lines: { create: lineRows } },
+        data: { ...data, createdById: user.id, lines: { create: lineRows } },
         select: { id: true },
       });
       revalidatePath('/receipts');
@@ -118,7 +120,7 @@ export async function saveReceipt(input: ReceiptInput): Promise<ReceiptActionSta
       await tx.receiptLine.deleteMany({ where: { receiptId: id } });
       await tx.receipt.update({
         where: { id },
-        data: { ...data, lines: { create: lineRows } },
+        data: { ...data, createdById: user.id, lines: { create: lineRows } },
       });
       return true;
     });
@@ -135,6 +137,7 @@ export async function saveReceipt(input: ReceiptInput): Promise<ReceiptActionSta
 }
 
 export async function postReceiptAction(id: number): Promise<ReceiptActionState> {
+  const user = await requireUser();
   const [t, tr, format] = await Promise.all([
     getTranslations('Receipt.errors'),
     getTranslations('Receipt'),
@@ -147,7 +150,7 @@ export async function postReceiptAction(id: number): Promise<ReceiptActionState>
 
   let result;
   try {
-    result = await postReceipt(prisma, id);
+    result = await postReceipt(prisma, id, user.id);
   } catch (e) {
     console.error('postReceipt failed', e);
     return { ok: false, message: t('failed') };
@@ -195,6 +198,7 @@ export async function postReceiptAction(id: number): Promise<ReceiptActionState>
 }
 
 export async function cancelReceiptAction(id: number): Promise<ReceiptActionState> {
+  const user = await requireUser();
   const [t, tr, format] = await Promise.all([
     getTranslations('Receipt.errors'),
     getTranslations('Receipt'),
@@ -202,7 +206,7 @@ export async function cancelReceiptAction(id: number): Promise<ReceiptActionStat
   ]);
   let result;
   try {
-    result = await cancelReceipt(prisma, id);
+    result = await cancelReceipt(prisma, id, user.id);
   } catch (e) {
     console.error('cancelReceipt failed', e);
     return { ok: false, message: t('failed') };
@@ -240,6 +244,7 @@ export async function cancelReceiptAction(id: number): Promise<ReceiptActionStat
 
 /** Delete a draft (it never touched stock). Posted documents are kept forever. */
 export async function deleteDraftAction(id: number): Promise<ReceiptActionState> {
+  await requireUser();
   const t = await getTranslations('Receipt.errors');
   const { count } = await prisma.receipt.deleteMany({ where: { id, status: 'DRAFT' } });
   if (count === 0) return { ok: false, message: t('notDraft') };

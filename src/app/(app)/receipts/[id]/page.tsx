@@ -18,6 +18,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
     where: { id },
     include: {
       supplier: { select: { id: true, name: true } },
+      createdBy: { select: { name: true } },
       lines: {
         orderBy: { position: 'asc' },
         include: {
@@ -37,6 +38,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           delta: true,
           reason: true,
           createdAt: true,
+          createdBy: { select: { name: true } },
           unit: {
             select: {
               cell: { select: { code: true } },
@@ -48,6 +50,11 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
     },
   });
   if (!receipt) notFound();
+  // Posting and cancelling write movements, which record who did it.
+  const byWhom = (reason: string) =>
+    receipt.movements.find((m) => m.reason === reason)?.createdBy?.name;
+  const postedBy = byWhom('RECEIPT');
+  const cancelledBy = byWhom('RECEIPT_REVERSAL');
 
   const [t, tl, tu, tr, format] = await Promise.all([
     getTranslations('Receipt'),
@@ -151,14 +158,22 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           <dt className="text-muted-foreground">{tl('colStatus')}</dt>
           <dd>
             {receipt.postedAt && t('postedOn', { date: when(receipt.postedAt) })}
+            {postedBy && ` · ${postedBy}`}
             {receipt.cancelledAt && (
               <>
                 <br />
                 {t('cancelledOn', { date: when(receipt.cancelledAt) })}
+                {cancelledBy && ` · ${cancelledBy}`}
               </>
             )}
           </dd>
         </div>
+        {receipt.createdBy && (
+          <div>
+            <dt className="text-muted-foreground">{t('enteredBy')}</dt>
+            <dd>{receipt.createdBy.name}</dd>
+          </div>
+        )}
         {receipt.comment && (
           <div className="sm:col-span-2 lg:col-span-4">
             <dt className="text-muted-foreground">{t('comment')}</dt>

@@ -1,0 +1,63 @@
+import Link from 'next/link';
+import { Warehouse } from 'lucide-react';
+import { getTranslations } from 'next-intl/server';
+import { requireUser } from '@/lib/auth';
+import { UserMenu } from '@/components/UserMenu';
+import { AppNav } from '@/components/AppNav';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
+import { MobileMenu } from '@/components/MobileMenu';
+
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const [user, t] = await Promise.all([requireUser(), getTranslations('App')]);
+
+  const brand = (
+    <Link href="/" className="flex items-center gap-2.5 font-semibold">
+      <span className="inline-flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
+        <Warehouse aria-hidden className="size-4" />
+      </span>
+      <span className="leading-tight">
+        {t('name')}
+        <span className="block text-xs font-normal text-muted-foreground">{t('tagline')}</span>
+      </span>
+    </Link>
+  );
+
+  return (
+    <>
+      <a
+        href="#main"
+        className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm shadow focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
+        {t('skip')}
+      </a>
+      <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
+        {/* Sidebar (lg and up): dark slate, using the .dark theme tokens */}
+        <aside className="dark sticky top-0 hidden h-dvh flex-col gap-8 overflow-y-auto bg-sidebar p-4 text-foreground lg:flex">
+          {brand}
+          <div className="flex-1">
+            <AppNav />
+          </div>
+          <div className="space-y-3">
+            <LanguageSwitcher />
+            <UserMenu name={user.name} email={user.email} />
+          </div>
+        </aside>
+
+        {/* Top bar (below lg) */}
+        <header className="dark sticky top-0 z-40 flex h-14 items-center justify-between gap-3 bg-sidebar px-4 text-foreground lg:hidden">
+          <div className="flex min-w-0 items-center gap-2">
+            <MobileMenu brand={brand} footer={<UserMenu name={user.name} email={user.email} />} />
+            <Link href="/" className="truncate font-semibold">
+              {t('name')}
+            </Link>
+          </div>
+          <LanguageSwitcher />
+        </header>
+
+        <main id="main" tabIndex={-1} className="min-w-0 py-2 outline-none lg:py-4">
+          {children}
+        </main>
+      </div>
+    </>
+  );
+}

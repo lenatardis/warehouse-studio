@@ -4,12 +4,18 @@
  * Run with `pnpm db:seed`. It WIPES all stock tables and rebuilds them.
  * A seeded random generator makes the content identical on every run;
  * only the dates move, so the history always ends "recently".
+ *
+ * Accounts are kept (upserted, not wiped), so a reseed doesn't sign anyone out:
+ * the demo account, and the owner's account from ADMIN_NAME / ADMIN_EMAIL /
+ * ADMIN_PASSWORD when those are set. The demo history is attributed to the owner.
  */
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, type Currency, type UnitOfMeasure } from '../src/generated/prisma/client';
 import { checkTotals } from '../src/lib/receipts';
 import { centsToString, sumLinesCents, toCents } from '../src/lib/money';
+import { hashPassword } from 'better-auth/crypto';
+import { DEMO_USER } from '../src/lib/demo';
 
 const url = process.env.DIRECT_URL;
 if (!url) throw new Error('DIRECT_URL is not set (see .env.example)');
@@ -755,9 +761,51 @@ const draftLines = (zone: Zone, count: number, currency: Currency): SimLine[] =>
 // Write to the database
 // ---------------------------------------------------------------------------
 
+/** Create the account, or reset its name and password; returns its id. */
+async function upsertUser(name: string, email: string, password: string) {
+  const user = await prisma.user.upsert({
+    where: { email },
+    create: { id: crypto.randomUUID(), name, email, emailVerified: true },
+    update: { name },
+    select: { id: true },
+  });
+  const hash = await hashPassword(password);
+  const credential = await prisma.account.findFirst({
+    where: { userId: user.id, providerId: 'credential' },
+    select: { id: true },
+  });
+  if (credential) {
+    await prisma.account.update({ where: { id: credential.id }, data: { password: hash } });
+  } else {
+    await prisma.account.create({
+      data: {
+        id: crypto.randomUUID(),
+        userId: user.id,
+        accountId: user.id,
+        providerId: 'credential',
+        password: hash,
+      },
+    });
+  }
+  return user.id;
+}
+
+async function seedUsers() {
+  await upsertUser(DEMO_USER.name, DEMO_USER.email, DEMO_USER.password);
+  const { ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
+  if (!ADMIN_EMAIL || !ADMIN_PASSWORD) {
+    console.warn('  ADMIN_EMAIL / ADMIN_PASSWORD not set: only the demo account exists.');
+    return null;
+  }
+  if (ADMIN_PASSWORD.length < 12) throw new Error('ADMIN_PASSWORD must be at least 12 characters');
+  return upsertUser(ADMIN_NAME || 'Admin', ADMIN_EMAIL.trim().toLowerCase(), ADMIN_PASSWORD);
+}
+
 async function main() {
   const host = new URL(url!).hostname;
   console.log(`Seeding ${host} …`);
+
+  const ownerId = await seedUsers();
 
   await prisma.$executeRawUnsafe(
     'TRUNCATE "Movement", "ReceiptLine", "Receipt", "Supplier", "Unit", "Cell", "Variant", "Product" RESTART IDENTITY CASCADE',
@@ -816,6 +864,7 @@ async function main() {
         postedAt: d.status === 'DRAFT' ? null : when,
         cancelledAt: d.status === 'CANCELLED' ? at(d.daysAgo - 1) : null,
         createdAt: when,
+        createdById: ownerId,
       };
     }),
     select: { id: true },
@@ -850,6 +899,7 @@ async function main() {
       note: m.note ?? null,
       batchId: m.batch === undefined ? null : batchUuid(m.batch),
       receiptId: m.doc === undefined ? null : receiptId.get(m.doc)!,
+      createdById: ownerId,
       // Receipt movements happen when their document is posted (or cancelled).
       createdAt:
         m.doc === undefined

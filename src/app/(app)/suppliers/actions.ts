@@ -4,8 +4,9 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
+import { requireUser } from '@/lib/auth';
 import { Prisma } from '@/generated/prisma/client';
-import type { ActionState } from '@/app/products/actions';
+import type { ActionState } from '@/app/(app)/products/actions';
 
 const optionalText = (max: number) =>
   z
@@ -34,6 +35,7 @@ const isUniqueViolation = (e: unknown) =>
   e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
 
 export async function createSupplier(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
   const { t, parsed } = await parseSupplier(formData);
   if (!parsed.success)
     return { ok: false, message: parsed.error.issues[0]?.message ?? t('failed') };
@@ -47,6 +49,7 @@ export async function createSupplier(_prev: ActionState, formData: FormData): Pr
 }
 
 export async function updateSupplier(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireUser();
   const { t, parsed } = await parseSupplier(formData);
   const id = Number(formData.get('id'));
   if (!Number.isInteger(id) || id <= 0) return { ok: false, message: t('failed') };
