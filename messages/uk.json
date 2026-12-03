@@ -542,5 +542,48 @@
     "viewAs": "Переглянути як",
     "viewAsHint": "Демо: спробуйте застосунок у кожній ролі.",
     "yourRole": "Роль: {role}"
+  },
+  "Live": {
+    "onlineNow": "{count, plural, =0 {Зараз онлайн} other {Зараз онлайн: #}}",
+    "live": "Наживо",
+    "paused": "Пауза",
+    "pausedHint": "Призупинено, поки вкладка неактивна або у фоні. Порухайте мишею, щоб продовжити.",
+    "you": "Ви",
+    "alsoHere": "{count, plural, one {{names} теж на цій сторінці} other {{names} теж на цій сторінці}}",
+    "editingToo": "{names} теж {count, plural, one {переглядає} other {переглядають}} цю чернетку. Якщо хтось збереже першим, вас попросять перезавантажити сторінку перед збереженням.",
+    "moreChanges": "…і ще змін: {count}",
+    "demoBy": "Демо · {animal}",
+    "events": {
+      "picked": "{who}: відібрано {qty} × {sku} з {cell}",
+      "moved": "{who}: переміщено {qty} × {sku}: {cell} → {to}",
+      "adjusted": "{who}: скориговано {sku} у {cell} на {delta}",
+      "receiptSaved": "{who}: збережено надходження {number}",
+      "receiptPosted": "{who}: проведено надходження {number}",
+      "receiptCancelled": "{who}: скасовано надходження {number}",
+      "draftDeleted": "{who}: видалено чернетку {number}",
+      "paymentAdded": "{who}: записано оплату {amount} за {number}",
+      "paymentDeleted": "{who}: видалено оплату з {number}",
+      "productChanged": "{who}: змінено каталог товарів",
+      "supplierChanged": "{who}: змінено постачальника {name}",
+      "other": "{who}: щось змінено"
+    }
+  },
+  "Animals": {
+    "otter": "Видра",
+    "falcon": "Сокіл",
+    "lynx": "Рись",
+    "heron": "Чапля",
+    "badger": "Борсук",
+    "fox": "Лис",
+    "owl": "Сова",
+    "beaver": "Бобер",
+    "marten": "Куниця",
+    "stork": "Лелека",
+    "hedgehog": "Їжак",
+    "bison": "Зубр",
+    "crane": "Журавель",
+    "wolf": "Вовк",
+    "hare": "Заєць",
+    "eagle": "Орел"
   }
 }

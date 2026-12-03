@@ -542,5 +542,48 @@
     "viewAs": "View as",
     "viewAsHint": "Demo: try the app as each role.",
     "yourRole": "Role: {role}"
+  },
+  "Live": {
+    "onlineNow": "{count, plural, =0 {Online now} one {Online now: #} other {Online now: #}}",
+    "live": "Live",
+    "paused": "Paused",
+    "pausedHint": "Paused while the tab is idle or in the background. Move the mouse to resume.",
+    "you": "You",
+    "alsoHere": "{count, plural, one {{names} is also on this page} other {{names} are also on this page}}",
+    "editingToo": "{names} {count, plural, one {is} other {are}} also looking at this draft. If they save first, you’ll be asked to reload before saving.",
+    "moreChanges": "…and {count} more changes",
+    "demoBy": "Demo · {animal}",
+    "events": {
+      "picked": "{who} picked {qty} × {sku} from {cell}",
+      "moved": "{who} moved {qty} × {sku}: {cell} → {to}",
+      "adjusted": "{who} adjusted {sku} in {cell} by {delta}",
+      "receiptSaved": "{who} saved receipt {number}",
+      "receiptPosted": "{who} posted receipt {number}",
+      "receiptCancelled": "{who} cancelled receipt {number}",
+      "draftDeleted": "{who} deleted draft {number}",
+      "paymentAdded": "{who} recorded a payment of {amount} for {number}",
+      "paymentDeleted": "{who} removed a payment from {number}",
+      "productChanged": "{who} changed the product catalogue",
+      "supplierChanged": "{who} changed supplier {name}",
+      "other": "{who} changed something"
+    }
+  },
+  "Animals": {
+    "otter": "Otter",
+    "falcon": "Falcon",
+    "lynx": "Lynx",
+    "heron": "Heron",
+    "badger": "Badger",
+    "fox": "Fox",
+    "owl": "Owl",
+    "beaver": "Beaver",
+    "marten": "Marten",
+    "stork": "Stork",
+    "hedgehog": "Hedgehog",
+    "bison": "Bison",
+    "crane": "Crane",
+    "wolf": "Wolf",
+    "hare": "Hare",
+    "eagle": "Eagle"
   }
 }

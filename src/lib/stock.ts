@@ -57,6 +57,7 @@ export async function pickStock(
     qty: number;
     note?: string | null;
     userId?: string | null;
+    actor?: string | null;
   },
 ): Promise<StockResult> {
   if (!isQty(input.qty)) return fail({ code: 'INVALID_QTY' });
@@ -73,6 +74,7 @@ export async function pickStock(
         reason: 'PICK',
         note: input.note || null,
         createdById: input.userId ?? null,
+        actor: input.actor ?? null,
       },
     });
     return { ok: true };
@@ -89,6 +91,7 @@ export async function moveStock(
     qty: number;
     note?: string | null;
     userId?: string | null;
+    actor?: string | null;
   },
 ): Promise<StockResult> {
   if (!isQty(input.qty)) return fail({ code: 'INVALID_QTY' });
@@ -115,10 +118,11 @@ export async function moveStock(
     const batchId = randomUUID();
     const note = input.note || null;
     const createdById = input.userId ?? null;
+    const actor = input.actor ?? null;
     await tx.movement.createMany({
       data: [
-        { unitId: source.id, delta: -input.qty, reason: 'MOVE', batchId, note, createdById },
-        { unitId: dest.id, delta: input.qty, reason: 'MOVE', batchId, note, createdById },
+        { unitId: source.id, delta: -input.qty, reason: 'MOVE', batchId, note, createdById, actor },
+        { unitId: dest.id, delta: input.qty, reason: 'MOVE', batchId, note, createdById, actor },
       ],
     });
     return { ok: true };
@@ -137,6 +141,7 @@ export async function adjustStock(
     delta: number;
     note: string;
     userId?: string | null;
+    actor?: string | null;
   },
 ): Promise<StockResult> {
   if (!Number.isInteger(input.delta) || input.delta === 0 || !isQty(Math.abs(input.delta)))
@@ -165,6 +170,7 @@ export async function adjustStock(
           reason: 'ADJUST',
           note,
           createdById: input.userId ?? null,
+          actor: input.actor ?? null,
         },
       });
       return { ok: true };
@@ -181,6 +187,7 @@ export async function adjustStock(
         reason: 'ADJUST',
         note,
         createdById: input.userId ?? null,
+        actor: input.actor ?? null,
       },
     });
     return { ok: true };

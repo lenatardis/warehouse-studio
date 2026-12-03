@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { centsToNumber, isDecimal, lineTotalCents, toBaseCents, toCents } from '@/lib/money';
 import { suggestCells } from '@/lib/cells';
 import { CSV_TEMPLATE, importReceiptLines, type CsvProblem } from '@/lib/csv-import';
+import { useLive } from '@/components/live/LiveProvider';
 import type { EditorOptions } from './data';
 import {
   deleteDraftAction,
@@ -62,6 +63,10 @@ export function ReceiptEditor({
   options: EditorOptions;
 }) {
   const t = useTranslations('Receipt');
+  const tlive = useTranslations('Live');
+  const live = useLive();
+  // Others with this same draft open right now (from presence).
+  const coEditors = id !== undefined && live ? live.here.map((v) => live.displayName(v)) : [];
   const tu = useTranslations('Units');
   const format = useFormatter();
   const router = useRouter();
@@ -265,6 +270,14 @@ export function ReceiptEditor({
 
   return (
     <div className="space-y-8">
+      {coEditors.length > 0 && (
+        <p
+          role="status"
+          className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+        >
+          {tlive('editingToo', { names: coEditors.join(', '), count: coEditors.length })}
+        </p>
+      )}
       {/* ----- header ----- */}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="grid gap-2">

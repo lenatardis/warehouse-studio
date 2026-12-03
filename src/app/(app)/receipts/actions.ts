@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
 import { forbidden, requireUser } from '@/lib/auth';
+import { recordActivity } from '@/lib/activity';
 import { Prisma } from '@/generated/prisma/client';
 import { Currency } from '@/generated/prisma/enums';
 import { isDecimal } from '@/lib/money';
@@ -123,9 +124,10 @@ export async function saveReceipt(
   try {
     if (id === undefined) {
       const created = await prisma.receipt.create({
-        data: { ...data, createdById: user.id, lines: { create: lineRows } },
+        data: { ...data, createdById: user.id, actor: user.actor, lines: { create: lineRows } },
         select: { id: true, updatedAt: true },
       });
+      await recordActivity(user, 'receiptSaved', { number: data.number });
       revalidatePath('/receipts');
       return {
         ok: true,
@@ -145,6 +147,7 @@ export async function saveReceipt(
         message: t(code === 'STALE' ? 'stale' : code === 'NOT_FOUND' ? 'notFound' : 'notDraft'),
       };
     }
+    await recordActivity(user, 'receiptSaved', { number: data.number });
     revalidatePath('/receipts');
     revalidatePath(`/receipts/${id}`);
     return { ok: true, message: tr('saved'), id, version: result.version.toISOString() };
@@ -164,14 +167,17 @@ export async function postReceiptAction(id: number, version?: string): Promise<R
     getTranslations('Receipt'),
     getFormatter(),
   ]);
-  const receipt = await prisma.receipt.findUnique({ where: { id }, select: { currency: true } });
+  const receipt = await prisma.receipt.findUnique({
+    where: { id },
+    select: { currency: true, number: true },
+  });
   if (!receipt) return { ok: false, message: t('notFound') };
   const money = (amount: string) =>
     format.number(Number(amount), { style: 'currency', currency: receipt.currency });
 
   let result;
   try {
-    result = await postReceipt(prisma, id, user.id, toVersion(version));
+    result = await postReceipt(prisma, id, user.id, toVersion(version), user.actor);
   } catch (e) {
     console.error('postReceipt failed', e);
     return { ok: false, message: t('failed') };
@@ -217,6 +223,7 @@ export async function postReceiptAction(id: number, version?: string): Promise<R
   revalidatePath('/receipts');
   revalidatePath(`/receipts/${id}`);
   revalidatePath('/cells', 'layout');
+  await recordActivity(user, 'receiptPosted', { number: receipt.number });
   return { ok: true, message: tr('posted') };
 }
 
@@ -231,7 +238,7 @@ export async function cancelReceiptAction(id: number): Promise<ReceiptActionStat
   ]);
   let result;
   try {
-    result = await cancelReceipt(prisma, id, user.id);
+    result = await cancelReceipt(prisma, id, user.id, user.actor);
   } catch (e) {
     console.error('cancelReceipt failed', e);
     return { ok: false, message: t('failed') };
@@ -266,6 +273,8 @@ export async function cancelReceiptAction(id: number): Promise<ReceiptActionStat
   revalidatePath('/receipts');
   revalidatePath(`/receipts/${id}`);
   revalidatePath('/cells', 'layout');
+  const cancelled = await prisma.receipt.findUnique({ where: { id }, select: { number: true } });
+  await recordActivity(user, 'receiptCancelled', { number: cancelled?.number ?? '' });
   return { ok: true, message: tr('cancelled') };
 }
 
@@ -275,7 +284,9 @@ export async function deleteDraftAction(id: number): Promise<ReceiptActionState>
   const denied = await forbidden(user, 'receipts');
   if (denied) return { ok: false, message: denied };
   const t = await getTranslations('Receipt.errors');
+  const draft = await prisma.receipt.findUnique({ where: { id }, select: { number: true } });
   const { count } = await prisma.receipt.deleteMany({ where: { id, status: 'DRAFT' } });
+  if (count === 1) await recordActivity(user, 'draftDeleted', { number: draft?.number ?? '' });
   if (count === 0) return { ok: false, message: t('notDraft') };
   revalidatePath('/receipts');
   redirect('/receipts');
@@ -317,6 +328,7 @@ export async function addPaymentAction(
       amount,
       note: input.note.slice(0, 200),
       userId: user.id,
+      actor: user.actor,
     });
   } catch (e) {
     console.error('addPayment failed', e);
@@ -354,6 +366,14 @@ export async function addPaymentAction(
   revalidatePath(`/receipts/${receiptId}`);
   revalidatePath('/suppliers', 'layout');
   revalidatePath('/');
+  const paid = await prisma.receipt.findUnique({
+    where: { id: receiptId },
+    select: { number: true, currency: true },
+  });
+  await recordActivity(user, 'paymentAdded', {
+    number: paid?.number ?? '',
+    amount: `${amount} ${paid?.currency ?? ''}`,
+  });
   return { ok: true, message: t('added') };
 }
 
@@ -371,5 +391,10 @@ export async function deletePaymentAction(
   revalidatePath(`/receipts/${receiptId}`);
   revalidatePath('/suppliers', 'layout');
   revalidatePath('/');
+  const unpaid = await prisma.receipt.findUnique({
+    where: { id: receiptId },
+    select: { number: true },
+  });
+  await recordActivity(user, 'paymentDeleted', { number: unpaid?.number ?? '' });
   return { ok: true, message: t('deleted') };
 }

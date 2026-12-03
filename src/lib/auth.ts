@@ -11,6 +11,7 @@ import { prisma } from './prisma';
 import { DEMO_USER } from './demo';
 import type { Role } from '@/generated/prisma/enums';
 import { can, DEMO_ROLE_COOKIE, isDemoRole, type Permission } from './permissions';
+import { DEMO_VISITOR_COOKIE, parseVisitorCookie } from './visitors';
 
 export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
@@ -43,6 +44,10 @@ export type CurrentUser = {
   /** The role in effect: for the demo account, the one picked in "View as". */
   role: Role;
   isDemo: boolean;
+  /** One per browser for demo visitors, the user id otherwise. */
+  visitorId: string;
+  /** A demo visitor's animal ("otter"), recorded with what they do; null otherwise. */
+  actor: string | null;
 };
 
 /** The signed-in user with their role, once per request; null when signed out. */
@@ -52,14 +57,22 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const { id, name, email } = session.user;
   const isDemo = email === DEMO_USER.email;
   let role: Role;
+  let visitorId = id;
+  let actor: string | null = null;
   if (isDemo) {
-    const picked = (await cookies()).get(DEMO_ROLE_COOKIE)?.value;
+    const jar = await cookies();
+    const picked = jar.get(DEMO_ROLE_COOKIE)?.value;
     role = isDemoRole(picked) ? picked : 'STOREKEEPER';
+    const visitor = parseVisitorCookie(jar.get(DEMO_VISITOR_COOKIE)?.value);
+    if (visitor) {
+      visitorId = visitor.id;
+      actor = visitor.animal;
+    }
   } else {
     const row = await prisma.user.findUnique({ where: { id }, select: { role: true } });
     role = row?.role ?? 'STOREKEEPER';
   }
-  return { id, name, email, role, isDemo };
+  return { id, name, email, role, isDemo, visitorId, actor };
 });
 
 /** The signed-in user; sends anyone else to the login page. */

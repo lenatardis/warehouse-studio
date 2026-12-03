@@ -54,6 +54,7 @@ export async function addPayment(
     amount: string;
     note?: string | null;
     userId?: string | null;
+    actor?: string | null;
   },
 ): Promise<{ ok: true } | { ok: false; error: PaymentError }> {
   let cents: bigint;
@@ -91,6 +92,7 @@ export async function addPayment(
         amount: centsToString(cents),
         note: input.note?.trim() || null,
         createdById: input.userId ?? null,
+        actor: input.actor ?? null,
       },
     });
     return { ok: true };

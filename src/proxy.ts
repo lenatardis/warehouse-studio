@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { auth } from '@/lib/auth';
+import { DEMO_USER } from '@/lib/demo';
+import { DEMO_VISITOR_COOKIE, newVisitorCookie, parseVisitorCookie } from '@/lib/visitors';
 
 /**
  * Everything except the login page needs a signed-in user. The session is
@@ -17,7 +19,26 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
   if (session && onLogin) return NextResponse.redirect(new URL('/', request.url));
-  return NextResponse.next();
+
+  const response = NextResponse.next();
+  // Each demo browser gets its own animal name (see src/lib/visitors.ts).
+  if (
+    session?.user.email === DEMO_USER.email &&
+    !parseVisitorCookie(request.cookies.get(DEMO_VISITOR_COOKIE)?.value)
+  ) {
+    const value = newVisitorCookie();
+    // Visible to this request's server code too, not only to the next one.
+    request.cookies.set(DEMO_VISITOR_COOKIE, value);
+    const next = NextResponse.next({ request: { headers: request.headers } });
+    next.cookies.set(DEMO_VISITOR_COOKIE, value, {
+      path: '/',
+      maxAge: 60 * 60 * 24 * 30,
+      sameSite: 'lax',
+      httpOnly: true,
+    });
+    return next;
+  }
+  return response;
 }
 
 export const config = {

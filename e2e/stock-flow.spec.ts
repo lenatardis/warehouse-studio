@@ -35,7 +35,7 @@ test('receive → move → pick, recorded in the movement log', async ({ page })
 
   page.once('dialog', (d) => d.accept());
   await page.getByRole('button', { name: 'Post', exact: true }).click();
-  await expect(page.locator('dd', { hasText: /^Posted .* · Demo visitor$/ })).toBeVisible();
+  await expect(page.locator('dd', { hasText: /^Posted .* · Demo · \S+$/ })).toBeVisible();
 
   // Move 20 to E-01-02, then pick 5 from there.
   await stockAction(page, 'E-01-01', 'Move', async (d) => {
@@ -56,7 +56,7 @@ test('receive → move → pick, recorded in the movement log', async ({ page })
   await expect(dialog.getByRole('alert')).toHaveText('Not enough stock: only 15 in this cell');
   await dialog.getByRole('button', { name: 'Close' }).click();
 
-  // The log tells the whole story, newest first, each line signed.
+  // The log tells the whole story, newest first, each line signed by this visitor.
   await page.goto('/movements?q=E2E-RES');
   const rows = page.locator('tbody tr');
   await expect(rows).toHaveCount(4);
@@ -72,7 +72,7 @@ test('receive → move → pick, recorded in the movement log', async ({ page })
     await expect(cells(i).nth(3)).toHaveText(cell!);
     await expect(cells(i).nth(4)).toHaveText(change!);
     await expect(cells(i).nth(5)).toContainText(details!);
-    await expect(cells(i).nth(6)).toHaveText('Demo visitor');
+    await expect(cells(i).nth(6)).toHaveText(/^Demo · \S+/);
   }
 });
 

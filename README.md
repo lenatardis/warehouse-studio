@@ -31,6 +31,12 @@ regularly.
 - **Roles.** Storekeepers handle goods (receipts, stock operations, the catalogue), accountants
   handle money (payments, cancelling receipts, suppliers). Every server action checks the role,
   and the UI hides what a role can't use. The demo has a **View as** switch to try both.
+- **Live presence and updates.** The sidebar shows who's online. A note says when someone
+  else is on the same page, or has the same draft receipt open. When another person changes
+  something, open pages refresh within a few seconds and say who did what ("Otter moved 20
+  pcs: A-01-01 → A-01-02"). Demo visitors share one account, so each browser gets its own
+  animal name, which is also recorded in the movement log. Pages check in every 5 seconds
+  only while the tab is visible and in use, and pause otherwise.
 - **Stock operations.** Pick (an order shipped), move between cells, and adjust after a
   stocktake (a reason is required). Stock never goes below zero and a cell never goes over
   capacity, even when two people act at the same moment.
@@ -206,5 +212,6 @@ Studio).
 
 ## Future ideas
 
-- Several warehouses, barcode scanning, real-time updates between users
+- Several warehouses, barcode scanning
+- Push-based updates (WebSockets) instead of polling, once there are many users
 - Payment due dates and an overdue list

@@ -123,6 +123,7 @@ export async function postReceipt(
   receiptId: number,
   userId: string | null = null,
   version?: Date,
+  actor: string | null = null,
 ): Promise<Result<PostError>> {
   return db.$transaction(async (tx): Promise<Result<PostError>> => {
     const row = await lockReceiptRow(tx, receiptId);
@@ -197,6 +198,7 @@ export async function postReceipt(
           reason: 'RECEIPT',
           receiptId,
           createdById: userId,
+          actor,
         },
       });
     }
@@ -217,6 +219,7 @@ export async function cancelReceipt(
   db: PrismaClient,
   receiptId: number,
   userId: string | null = null,
+  actor: string | null = null,
 ): Promise<Result<CancelError>> {
   return db.$transaction(async (tx): Promise<Result<CancelError>> => {
     const status = await lockReceipt(tx, receiptId);
@@ -271,7 +274,14 @@ export async function cancelReceipt(
       const unitId = unitIds.get(key)!;
       await tx.unit.update({ where: { id: unitId }, data: { qty: { decrement: n.qty } } });
       await tx.movement.create({
-        data: { unitId, delta: -n.qty, reason: 'RECEIPT_REVERSAL', receiptId, createdById: userId },
+        data: {
+          unitId,
+          delta: -n.qty,
+          reason: 'RECEIPT_REVERSAL',
+          receiptId,
+          createdById: userId,
+          actor,
+        },
       });
     }
 

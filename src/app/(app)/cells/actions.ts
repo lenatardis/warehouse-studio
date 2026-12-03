@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
 import { forbidden, requireUser } from '@/lib/auth';
+import { recordActivity } from '@/lib/activity';
 import { adjustStock, moveStock, pickStock, type StockResult } from '@/lib/stock';
 import type { ActionState } from '@/app/(app)/products/actions';
 
@@ -46,10 +47,15 @@ export async function stockAction(input: StockInput): Promise<ActionState> {
   let success: string;
   try {
     if (op.op === 'pick') {
-      result = await pickStock(prisma, { ...op, userId: user.id });
+      result = await pickStock(prisma, { ...op, userId: user.id, actor: user.actor });
       success = ts('picked', { qty: format.number(op.qty) });
     } else if (op.op === 'move') {
-      result = await moveStock(prisma, { ...op, fromCellId: op.cellId, userId: user.id });
+      result = await moveStock(prisma, {
+        ...op,
+        fromCellId: op.cellId,
+        userId: user.id,
+        actor: user.actor,
+      });
       const to = await prisma.cell.findUnique({
         where: { id: op.toCellId },
         select: { code: true },
@@ -57,7 +63,7 @@ export async function stockAction(input: StockInput): Promise<ActionState> {
       success = ts('moved', { qty: format.number(op.qty), cell: to?.code ?? '' });
     } else {
       const delta = op.direction === 'add' ? op.qty : -op.qty;
-      result = await adjustStock(prisma, { ...op, delta, userId: user.id });
+      result = await adjustStock(prisma, { ...op, delta, userId: user.id, actor: user.actor });
       success = ts('adjusted', { delta: `${delta > 0 ? '+' : '−'}${format.number(op.qty)}` });
     }
   } catch (e) {
@@ -85,6 +91,26 @@ export async function stockAction(input: StockInput): Promise<ActionState> {
         };
     }
   }
+
+  const [variant, cell] = await Promise.all([
+    prisma.variant.findUnique({
+      where: { id: op.variantId },
+      select: { product: { select: { sku: true } } },
+    }),
+    prisma.cell.findUnique({ where: { id: op.cellId }, select: { code: true } }),
+  ]);
+  const sku = variant?.product.sku ?? '';
+  const at = cell?.code ?? '';
+  if (op.op === 'pick') await recordActivity(user, 'picked', { qty: op.qty, sku, cell: at });
+  else if (op.op === 'move') {
+    const to = await prisma.cell.findUnique({ where: { id: op.toCellId }, select: { code: true } });
+    await recordActivity(user, 'moved', { qty: op.qty, sku, cell: at, to: to?.code ?? '' });
+  } else
+    await recordActivity(user, 'adjusted', {
+      delta: `${op.direction === 'add' ? '+' : '−'}${op.qty}`,
+      sku,
+      cell: at,
+    });
 
   revalidatePath('/cells', 'layout');
   revalidatePath('/movements');

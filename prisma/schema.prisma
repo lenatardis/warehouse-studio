@@ -82,6 +82,8 @@ model Movement {
   /// Who made the change (null for history imported before sign-in existed).
   createdBy   User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
   createdById String?
+  /// Which demo visitor did it (e.g. "otter"), since they all share one account.
+  actor       String?
   createdAt   DateTime       @default(now())
 
   @@index([unitId])
@@ -134,6 +136,8 @@ model Receipt {
   /// Who entered the document.
   createdBy    User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
   createdById  String?
+  /// Which demo visitor entered it (see Movement.actor).
+  actor        String?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   lines        ReceiptLine[]
@@ -176,9 +180,44 @@ model Payment {
   note        String?
   createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
   createdById String?
+  /// Which demo visitor recorded it (see Movement.actor).
+  actor       String?
   createdAt   DateTime @default(now())
 
   @@index([receiptId])
+}
+
+// ---------------------------------------------------------------------------
+// Live: who's online, and a short feed of changes for other open pages
+// ---------------------------------------------------------------------------
+
+/// One row per open browser (visitor), refreshed every few seconds while the
+/// page is in use. Rows older than ~30 s count as gone.
+model Presence {
+  visitorId String   @id
+  userId    String
+  /// Display name: the user's name, or a demo visitor's animal ("otter").
+  name      String
+  isDemo    Boolean  @default(false)
+  path      String
+  updatedAt DateTime @updatedAt
+
+  @@index([updatedAt])
+}
+
+/// What changed, for the "Otter moved 20 pcs…" notes on other people's pages.
+/// Kept for a day.
+model Activity {
+  id        Int      @id @default(autoincrement())
+  visitorId String
+  name      String
+  isDemo    Boolean  @default(false)
+  /// Message key under "Live.events", e.g. "moved".
+  kind      String
+  params    Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 // ---------------------------------------------------------------------------

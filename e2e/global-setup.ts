@@ -20,7 +20,7 @@ export default async function setup() {
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
   try {
     await db.$executeRawUnsafe(
-      'TRUNCATE "Payment", "Movement", "ReceiptLine", "Receipt", "Supplier", "Unit", "Cell", "Variant", "Product", "Session", "Account", "User" RESTART IDENTITY CASCADE',
+      'TRUNCATE "Activity", "Presence", "Payment", "Movement", "ReceiptLine", "Receipt", "Supplier", "Unit", "Cell", "Variant", "Product", "Session", "Account", "User" RESTART IDENTITY CASCADE',
     );
     await db.supplier.create({ data: { name: 'E2E Components' } });
     await db.product.create({

@@ -6,6 +6,8 @@ import { UserMenu } from '@/components/UserMenu';
 import { AppNav } from '@/components/AppNav';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { MobileMenu } from '@/components/MobileMenu';
+import { LiveProvider } from '@/components/live/LiveProvider';
+import { HereNow, OnlineNow } from '@/components/live/Presence';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const [user, t] = await Promise.all([requireUser(), getTranslations('App')]);
@@ -23,7 +25,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   );
 
   return (
-    <>
+    <LiveProvider>
       <a
         href="#main"
         className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm shadow focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
@@ -38,6 +40,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <AppNav />
           </div>
           <div className="space-y-3">
+            <OnlineNow />
             <LanguageSwitcher />
             <UserMenu user={user} />
           </div>
@@ -46,7 +49,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {/* Top bar (below lg) */}
         <header className="dark sticky top-0 z-40 flex h-14 items-center justify-between gap-3 bg-sidebar px-4 text-foreground lg:hidden print:hidden">
           <div className="flex min-w-0 items-center gap-2">
-            <MobileMenu brand={brand} footer={<UserMenu user={user} />} />
+            <MobileMenu
+              brand={brand}
+              footer={
+                <div className="space-y-3">
+                  <OnlineNow />
+                  <UserMenu user={user} />
+                </div>
+              }
+            />
             <Link href="/" className="truncate font-semibold">
               {t('name')}
             </Link>
@@ -54,10 +65,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <LanguageSwitcher />
         </header>
 
-        <main id="main" tabIndex={-1} className="min-w-0 py-2 outline-none lg:py-4">
+        <main id="main" tabIndex={-1} className="min-w-0 pt-2 pb-16 outline-none lg:pt-4">
           {children}
         </main>
       </div>
-    </>
+      <HereNow />
+    </LiveProvider>
   );
 }

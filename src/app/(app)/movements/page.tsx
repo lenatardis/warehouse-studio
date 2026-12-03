@@ -1,3 +1,4 @@
+import { getByName } from '@/lib/by-name';
 import Link from 'next/link';
 import { ArrowLeftRight, SearchX } from 'lucide-react';
 import { EmptyState } from '@/components/EmptyState';
@@ -49,6 +50,7 @@ export default async function MovementsPage({
     },
   };
 
+  const byName = await getByName();
   const [t, tr, tu, format, total, movements, cells] = await Promise.all([
     getTranslations('Movements'),
     getTranslations('Reason'),
@@ -66,6 +68,7 @@ export default async function MovementsPage({
         reason: true,
         note: true,
         createdBy: { select: { name: true } },
+        actor: true,
         batchId: true,
         createdAt: true,
         receipt: { select: { id: true, number: true } },
@@ -192,7 +195,7 @@ export default async function MovementsPage({
                       )}
                     </td>
                     <td className="py-2 whitespace-nowrap text-muted-foreground">
-                      {m.createdBy?.name ?? '—'}
+                      {byName(m.createdBy, m.actor)}
                     </td>
                   </tr>
                 );

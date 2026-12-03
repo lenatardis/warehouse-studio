@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
 import { forbidden, requireUser } from '@/lib/auth';
+import { recordActivity } from '@/lib/activity';
 import { Prisma } from '@/generated/prisma/client';
 import type { ActionState } from '@/app/(app)/products/actions';
 
@@ -43,6 +44,7 @@ export async function createSupplier(_prev: ActionState, formData: FormData): Pr
     return { ok: false, message: parsed.error.issues[0]?.message ?? t('failed') };
   try {
     await prisma.supplier.create({ data: parsed.data });
+    await recordActivity(user, 'supplierChanged', { name: parsed.data.name });
   } catch (e) {
     return { ok: false, message: isUniqueViolation(e) ? t('nameTaken') : t('failed') };
   }
@@ -61,6 +63,7 @@ export async function updateSupplier(_prev: ActionState, formData: FormData): Pr
     return { ok: false, message: parsed.error.issues[0]?.message ?? t('failed') };
   try {
     await prisma.supplier.update({ where: { id }, data: parsed.data });
+    await recordActivity(user, 'supplierChanged', { name: parsed.data.name });
   } catch (e) {
     return { ok: false, message: isUniqueViolation(e) ? t('nameTaken') : t('failed') };
   }

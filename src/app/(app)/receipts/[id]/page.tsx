@@ -1,3 +1,4 @@
+import { getByName } from '@/lib/by-name';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getFormatter, getTranslations } from 'next-intl/server';
@@ -41,6 +42,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           amount: true,
           note: true,
           createdBy: { select: { name: true } },
+          actor: true,
         },
       },
       lines: {
@@ -63,6 +65,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           reason: true,
           createdAt: true,
           createdBy: { select: { name: true } },
+          actor: true,
           unit: {
             select: {
               cell: { select: { code: true } },
@@ -75,8 +78,11 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   });
   if (!receipt) notFound();
   // Posting and cancelling write movements, which record who did it.
-  const byWhom = (reason: string) =>
-    receipt.movements.find((m) => m.reason === reason)?.createdBy?.name;
+  const byName = await getByName();
+  const byWhom = (reason: string) => {
+    const m = receipt.movements.find((x) => x.reason === reason);
+    return m ? byName(m.createdBy, m.actor) : undefined;
+  };
   const postedBy = byWhom('RECEIPT');
   const cancelledBy = byWhom('RECEIPT_REVERSAL');
 
@@ -204,10 +210,10 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
             )}
           </dd>
         </div>
-        {receipt.createdBy && (
+        {(receipt.createdBy || receipt.actor) && (
           <div>
             <dt className="text-muted-foreground">{t('enteredBy')}</dt>
-            <dd>{receipt.createdBy.name}</dd>
+            <dd>{byName(receipt.createdBy, receipt.actor)}</dd>
           </div>
         )}
         {receipt.comment && (
@@ -301,7 +307,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
                         </td>
                         <td className="py-2 pr-4 text-muted-foreground">{p.note}</td>
                         <td className="py-2 pr-4 whitespace-nowrap text-muted-foreground">
-                          {p.createdBy?.name}
+                          {byName(p.createdBy, p.actor)}
                         </td>
                         <td className="w-8 py-1 text-right">
                           {can(role, 'payments') && (

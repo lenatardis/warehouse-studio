@@ -2,6 +2,7 @@
 
 import { prisma } from '@/lib/prisma';
 import { forbidden, requireUser } from '@/lib/auth';
+import { recordActivity } from '@/lib/activity';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { getFormatter, getTranslations } from 'next-intl/server';
@@ -52,6 +53,7 @@ export async function createProduct(_prev: ActionState, formData: FormData): Pro
 
   revalidatePath('/products');
   revalidatePath('/');
+  await recordActivity(user, 'productChanged');
   return { ok: true, message: t('created') };
 }
 
@@ -86,6 +88,7 @@ export async function updateProduct(_prev: ActionState, formData: FormData): Pro
   revalidatePath('/products');
   revalidatePath('/');
   revalidatePath(`/products/${id}`);
+  await recordActivity(user, 'productChanged');
   return { ok: true, message: t('saved') };
 }
 
@@ -118,6 +121,7 @@ export async function deleteProduct(id: number): Promise<ActionState> {
   }
   revalidatePath('/products');
   revalidatePath('/');
+  await recordActivity(user, 'productChanged');
   return { ok: true, message: t('productDeleted') };
 }
 
@@ -176,6 +180,7 @@ export async function saveVariantAction(input: VariantInput): Promise<ActionStat
   revalidatePath(`/products/${productId}`);
   revalidatePath('/cells', 'layout');
   revalidatePath('/receipts', 'layout');
+  await recordActivity(user, 'productChanged');
   return { ok: true, message: variantId ? t('variantSaved') : t('variantAdded') };
 }
 
@@ -196,5 +201,6 @@ export async function deleteVariantAction(
     return { ok: false, message: t('deleteFailed') };
   }
   revalidatePath(`/products/${productId}`);
+  await recordActivity(user, 'productChanged');
   return { ok: true, message: t('variantDeleted') };
 }

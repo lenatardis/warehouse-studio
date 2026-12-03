@@ -832,7 +832,7 @@ async function main() {
   const ownerId = await seedUsers();
 
   await prisma.$executeRawUnsafe(
-    'TRUNCATE "Payment", "Movement", "ReceiptLine", "Receipt", "Supplier", "Unit", "Cell", "Variant", "Product" RESTART IDENTITY CASCADE',
+    'TRUNCATE "Activity", "Presence", "Payment", "Movement", "ReceiptLine", "Receipt", "Supplier", "Unit", "Cell", "Variant", "Product" RESTART IDENTITY CASCADE',
   );
 
   const products = await prisma.product.createManyAndReturn({
