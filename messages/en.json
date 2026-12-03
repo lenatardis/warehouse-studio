@@ -1,0 +1,63 @@
+{
+  "App": {
+    "name": "Warehouse Studio",
+    "language": "Language"
+  },
+  "Common": {
+    "sku": "SKU",
+    "name": "Name",
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "delete": "Delete",
+    "back": "← Back",
+    "error": "Something went wrong"
+  },
+  "Products": {
+    "title": "Products",
+    "empty": "Nothing found",
+    "pageInfo": "Page {page} / {totalPages} · {total, plural, one {# item} other {# items}}",
+    "prev": "Prev",
+    "next": "Next",
+    "confirmDelete": "Delete this product?"
+  },
+  "Search": {
+    "label": "Search",
+    "placeholder": "SKU or name…",
+    "sortBy": "Sort by",
+    "sortCreated": "Created",
+    "direction": "Direction",
+    "desc": "Descending",
+    "asc": "Ascending",
+    "updating": "Updating…"
+  },
+  "AddProduct": {
+    "namePlaceholder": "Thick film resistor 10 kΩ",
+    "submit": "Add",
+    "submitting": "Adding…"
+  },
+  "ProductPage": {
+    "title": "Product #{id}",
+    "created": "Created: <mono>{date}</mono>"
+  },
+  "NotFound": {
+    "title": "Product not found",
+    "description": "It may have been deleted, or the ID is wrong.",
+    "home": "← Back to products"
+  },
+  "ErrorPage": {
+    "title": "Something went wrong",
+    "unknown": "Unknown error",
+    "retry": "Try again"
+  },
+  "Actions": {
+    "skuRequired": "Enter a SKU",
+    "nameRequired": "Enter a name",
+    "skuTaken": "This SKU already exists",
+    "createFailed": "Couldn't create the product",
+    "updateFailed": "Couldn't save the changes",
+    "created": "Product added",
+    "saved": "Saved"
+  }
+}

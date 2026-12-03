@@ -4,10 +4,10 @@
 import * as React from 'react';
 import { Slot } from '@radix-ui/react-slot';
 import { cva, type VariantProps } from 'class-variance-authority';
-import { cn } from '@/lib/utils'; // див. примітку нижче про utils
+import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  // базовий стиль
+  // base style
   'inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ' +
     'transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ' +
     'focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 ' +
@@ -15,20 +15,20 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        // primary за замовчуванням — тягне твої токени (--color-primary, ...)
+        // primary by default: uses the theme tokens (--color-primary, ...)
         default: 'bg-primary text-primary-foreground hover:bg-primary/90',
         secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
         destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
         outline: 'border bg-background hover:bg-accent hover:text-accent-foreground',
         ghost: 'hover:bg-accent hover:text-accent-foreground',
 
-        // НОВЕ: посилання
+        // link
         link: 'text-primary underline-offset-4 hover:underline',
 
-        // НОВЕ: ледь помітна кнопка (для другорядних дій)
+        // subtle button for secondary actions
         subtle: 'bg-muted text-foreground hover:bg-muted/80 border',
 
-        // НОВЕ: “soft brand” (легкий відтінок бренду)
+        // soft brand: a light tint of the brand colour
         soft: 'bg-primary/10 text-primary hover:bg-primary/15 border border-primary/20',
       },
       size: {
@@ -37,7 +37,7 @@ const buttonVariants = cva(
         lg: 'h-10 rounded-md px-6',
         icon: 'h-9 w-9',
       },
-      // стан завантаження (додатковий прапорець)
+      // loading state (extra flag)
       loading: {
         true: 'relative aria-busy:cursor-wait',
         false: '',
@@ -83,7 +83,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 );
 Button.displayName = 'Button';
 
-// Примітивний спінер (без залежностей)
+// Minimal spinner (no dependencies)
 function Spinner({ className }: { className?: string }) {
   return (
     <svg

@@ -3,6 +3,7 @@
 import { useOptimistic, useState, useTransition } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useDebouncedCallback } from 'use-debounce';
+import { useTranslations } from 'next-intl';
 
 type Sort = 'createdAt' | 'sku' | 'name';
 type Dir = 'asc' | 'desc';
@@ -12,6 +13,8 @@ const normalizeSort = (v: string | null): Sort =>
 const normalizeDir = (v: string | null): Dir => (v === 'asc' ? 'asc' : 'desc');
 
 export function SearchControls() {
+  const t = useTranslations('Search');
+  const tc = useTranslations('Common');
   const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
@@ -59,11 +62,11 @@ export function SearchControls() {
     <div className="flex flex-wrap items-end gap-3">
       <div className="grid gap-1">
         <label htmlFor="q" className="text-sm text-muted-foreground">
-          Search
+          {t('label')}
         </label>
         <input
           id="q"
-          placeholder="sku or name…"
+          placeholder={t('placeholder')}
           value={q}
           onChange={(e) => {
             const v = e.target.value;
@@ -76,7 +79,7 @@ export function SearchControls() {
 
       <div className="grid gap-1">
         <label htmlFor="sort" className="text-sm text-muted-foreground">
-          Sort by
+          {t('sortBy')}
         </label>
         <select
           id="sort"
@@ -84,15 +87,15 @@ export function SearchControls() {
           onChange={(e) => onSortChange(e.target.value)}
           className="h-9 rounded-md border bg-background px-2"
         >
-          <option value="createdAt">Created</option>
-          <option value="sku">SKU</option>
-          <option value="name">Name</option>
+          <option value="createdAt">{t('sortCreated')}</option>
+          <option value="sku">{tc('sku')}</option>
+          <option value="name">{tc('name')}</option>
         </select>
       </div>
 
       <div className="grid gap-1">
         <label htmlFor="dir" className="text-sm text-muted-foreground">
-          Direction
+          {t('direction')}
         </label>
         <select
           id="dir"
@@ -100,12 +103,12 @@ export function SearchControls() {
           onChange={(e) => onDirChange(e.target.value)}
           className="h-9 rounded-md border bg-background px-2"
         >
-          <option value="desc">Desc</option>
-          <option value="asc">Asc</option>
+          <option value="desc">{t('desc')}</option>
+          <option value="asc">{t('asc')}</option>
         </select>
       </div>
 
-      {isPending && <span className="text-sm text-muted-foreground">Updating…</span>}
+      {isPending && <span className="text-sm text-muted-foreground">{t('updating')}</span>}
     </div>
   );
 }

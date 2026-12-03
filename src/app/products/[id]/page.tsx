@@ -1,14 +1,11 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
+import { getFormatter, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
 import { EditProductForm } from './EditProductForm';
 
-export default async function ProductDetails({
-  params,
-}: {
-  params: Promise<{ id: string }>; // ⬅️ у Next 15 це Promise
-}) {
-  const { id: idStr } = await params; // ⬅️ чекаємо
+export default async function ProductDetails({ params }: { params: Promise<{ id: string }> }) {
+  const { id: idStr } = await params;
   const id = Number(idStr);
   if (!Number.isInteger(id) || id <= 0) notFound();
 
@@ -17,25 +14,30 @@ export default async function ProductDetails({
   });
   if (!product) notFound();
 
-  const created = new Intl.DateTimeFormat('uk-UA', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(product.createdAt);
+  const [t, tc, format] = await Promise.all([
+    getTranslations('ProductPage'),
+    getTranslations('Common'),
+    getFormatter(),
+  ]);
+  const created = format.dateTime(product.createdAt, { dateStyle: 'medium', timeStyle: 'short' });
 
   return (
     <div className="container space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Product #{product.id}</h1>
+        <h1 className="text-2xl font-semibold">{t('title', { id: product.id })}</h1>
         <Link
           href="/"
           className="inline-flex h-9 items-center rounded-md border bg-background px-3"
         >
-          ← Back
+          {tc('back')}
         </Link>
       </div>
 
       <div className="text-sm text-muted-foreground">
-        Створено: <span className="font-mono">{created}</span>
+        {t.rich('created', {
+          date: created,
+          mono: (chunks) => <span className="font-mono">{chunks}</span>,
+        })}
       </div>
 
       <EditProductForm id={product.id} sku={product.sku} name={product.name} />

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
 import { AddProductForm } from './products/AddProductForm';
@@ -15,13 +16,8 @@ const SearchSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
 });
 
-export default async function Page({
-  // у Next 15 searchParams — Promise
-  searchParams,
-}: {
-  searchParams: Promise<Q>;
-}) {
-  // ✅ чекаємо, потім валідимо
+export default async function Page({ searchParams }: { searchParams: Promise<Q> }) {
+  const t = await getTranslations('Products');
   const sp = SearchSchema.parse(await searchParams);
   const q = sp.q ?? '';
   const { sort, dir, page } = sp;
@@ -53,12 +49,12 @@ export default async function Page({
     if (sort !== 'createdAt') s.set('sort', sort);
     if (dir !== 'desc') s.set('dir', dir);
     s.set('page', String(p));
-    return `/?${s.toString()}`; // 🔸 як і просила — без змін п.4
+    return `/?${s.toString()}`;
   };
 
   return (
     <div className="container space-y-6">
-      <h1 className="text-2xl font-semibold">Products</h1>
+      <h1 className="text-2xl font-semibold">{t('title')}</h1>
 
       <SearchControls />
       <AddProductForm />
@@ -67,31 +63,31 @@ export default async function Page({
         {products.map((p) => (
           <ProductItem key={p.id} p={p} />
         ))}
-        {products.length === 0 && <li className="py-4 text-slate-500">Нічого не знайдено</li>}
+        {products.length === 0 && <li className="py-4 text-slate-500">{t('empty')}</li>}
       </ul>
 
       <div className="flex items-center justify-between pt-2">
         <span className="text-sm text-muted-foreground">
-          Page {page} / {totalPages} · {total} items
+          {t('pageInfo', { page, totalPages, total })}
         </span>
         <div className="flex gap-2">
           <Link
             href={page > 1 ? qs(page - 1) : '#'}
             aria-disabled={page <= 1}
             data-disabled={page <= 1}
-            tabIndex={page <= 1 ? -1 : 0} // ✅ UX
+            tabIndex={page <= 1 ? -1 : 0}
             className="flex h-9 items-center rounded-md border bg-background px-3 data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
           >
-            <span>Prev</span>
+            <span>{t('prev')}</span>
           </Link>
           <Link
             href={page < totalPages ? qs(page + 1) : '#'}
             aria-disabled={page >= totalPages}
             data-disabled={page >= totalPages}
-            tabIndex={page >= totalPages ? -1 : 0} // ✅ UX
+            tabIndex={page >= totalPages ? -1 : 0}
             className="flex h-9 items-center rounded-md border bg-background px-3 data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
           >
-            <span>Next</span>
+            <span>{t('next')}</span>
           </Link>
         </div>
       </div>

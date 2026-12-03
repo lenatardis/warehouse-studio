@@ -3,6 +3,7 @@
 import { useActionState, useEffect } from 'react';
 import { updateProduct, deleteProduct, type ActionState } from '../actions';
 import { toast } from 'sonner';
+import { useTranslations } from 'next-intl';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -10,6 +11,8 @@ import { Button } from '@/components/ui/button';
 const initial: ActionState = { ok: false, message: '' };
 
 export function EditProductForm({ id, sku, name }: { id: number; sku: string; name: string }) {
+  const t = useTranslations('Common');
+  const tp = useTranslations('Products');
   const [state, formAction, pending] = useActionState(updateProduct, initial);
 
   useEffect(() => {
@@ -24,28 +27,28 @@ export function EditProductForm({ id, sku, name }: { id: number; sku: string; na
         <input type="hidden" name="id" value={id} />
 
         <div className="grid gap-2">
-          <Label htmlFor="sku">SKU</Label>
+          <Label htmlFor="sku">{t('sku')}</Label>
           <Input id="sku" name="sku" defaultValue={sku} />
         </div>
 
         <div className="grid gap-2">
-          <Label htmlFor="name">Назва</Label>
+          <Label htmlFor="name">{t('name')}</Label>
           <Input id="name" name="name" defaultValue={name} />
         </div>
 
         <div className="flex gap-2">
           <Button type="submit" disabled={pending} aria-busy={pending}>
-            {pending ? 'Зберігаю…' : 'Зберегти'}
+            {pending ? t('saving') : t('save')}
           </Button>
 
           <Button
             variant="destructive"
             formAction={deleteProduct.bind(null, id)}
             onClick={(e) => {
-              if (!confirm('Видалити продукт?')) e.preventDefault();
+              if (!confirm(tp('confirmDelete'))) e.preventDefault();
             }}
           >
-            Видалити
+            {t('delete')}
           </Button>
         </div>
 

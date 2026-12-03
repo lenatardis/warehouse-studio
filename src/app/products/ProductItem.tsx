@@ -7,11 +7,14 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 
 type P = { id: number; sku: string; name: string };
 const initial: ActionState = { ok: false, message: '' };
 
 export function ProductItem({ p }: { p: P }) {
+  const t = useTranslations('Common');
+  const tp = useTranslations('Products');
   const [editing, setEditing] = useState(false);
   // React to the result inside the action itself: no effect, no extra render.
   const [, formAction, pending] = useActionState(async (prev: ActionState, formData: FormData) => {
@@ -31,39 +34,38 @@ export function ProductItem({ p }: { p: P }) {
         <form action={formAction} className="flex flex-1 items-end gap-3">
           <input type="hidden" name="id" value={p.id} />
           <div className="grid gap-1">
-            <Label htmlFor={`sku-${p.id}`}>SKU</Label>
+            <Label htmlFor={`sku-${p.id}`}>{t('sku')}</Label>
             <Input id={`sku-${p.id}`} name="sku" defaultValue={p.sku} className="md:w-40" />
           </div>
           <div className="grid flex-1 gap-1">
-            <Label htmlFor={`name-${p.id}`}>Назва</Label>
+            <Label htmlFor={`name-${p.id}`}>{t('name')}</Label>
             <Input id={`name-${p.id}`} name="name" defaultValue={p.name} />
           </div>
           <Button type="submit" disabled={pending} aria-busy={pending}>
-            Зберегти
+            {t('save')}
           </Button>
           <Button type="button" variant="secondary" onClick={() => setEditing(false)}>
-            Скасувати
+            {t('cancel')}
           </Button>
         </form>
       ) : (
         <>
           <div className="flex-1">
-            {' '}
             <Link href={`/products/${p.id}`} className="hover:underline">
               <span className="font-mono">{p.sku}</span> — {p.name}
             </Link>
           </div>
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setEditing(true)}>
-              Редагувати
+              {t('edit')}
             </Button>
             <form
               action={deleteProduct.bind(null, p.id)}
               onSubmit={(e) => {
-                if (!confirm('Видалити продукт?')) e.preventDefault();
+                if (!confirm(tp('confirmDelete'))) e.preventDefault();
               }}
             >
-              <Button variant="destructive">Видалити</Button>
+              <Button variant="destructive">{t('delete')}</Button>
             </form>
           </div>
         </>

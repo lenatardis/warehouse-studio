@@ -1,0 +1,63 @@
+{
+  "App": {
+    "name": "Warehouse Studio",
+    "language": "Мова"
+  },
+  "Common": {
+    "sku": "SKU",
+    "name": "Назва",
+    "save": "Зберегти",
+    "saving": "Зберігаю…",
+    "cancel": "Скасувати",
+    "edit": "Редагувати",
+    "delete": "Видалити",
+    "back": "← Назад",
+    "error": "Щось пішло не так"
+  },
+  "Products": {
+    "title": "Товари",
+    "empty": "Нічого не знайдено",
+    "pageInfo": "Сторінка {page} / {totalPages} · {total, plural, one {# позиція} few {# позиції} many {# позицій} other {# позиції}}",
+    "prev": "Назад",
+    "next": "Далі",
+    "confirmDelete": "Видалити цей товар?"
+  },
+  "Search": {
+    "label": "Пошук",
+    "placeholder": "SKU або назва…",
+    "sortBy": "Сортувати за",
+    "sortCreated": "Датою створення",
+    "direction": "Порядок",
+    "desc": "За спаданням",
+    "asc": "За зростанням",
+    "updating": "Оновлюю…"
+  },
+  "AddProduct": {
+    "namePlaceholder": "Резистор товстоплівковий 10 кОм",
+    "submit": "Додати",
+    "submitting": "Додаю…"
+  },
+  "ProductPage": {
+    "title": "Товар #{id}",
+    "created": "Створено: <mono>{date}</mono>"
+  },
+  "NotFound": {
+    "title": "Товар не знайдено",
+    "description": "Можливо, його видалено або ID некоректний.",
+    "home": "← До списку товарів"
+  },
+  "ErrorPage": {
+    "title": "Щось пішло не так",
+    "unknown": "Невідома помилка",
+    "retry": "Спробувати ще раз"
+  },
+  "Actions": {
+    "skuRequired": "Вкажіть SKU",
+    "nameRequired": "Вкажіть назву",
+    "skuTaken": "Такий SKU вже існує",
+    "createFailed": "Не вдалося створити товар",
+    "updateFailed": "Не вдалося зберегти зміни",
+    "created": "Товар додано",
+    "saved": "Збережено"
+  }
+}

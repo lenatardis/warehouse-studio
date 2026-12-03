@@ -3,52 +3,54 @@
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
+import { getTranslations } from 'next-intl/server';
 import { Prisma } from '@/generated/prisma/client';
 
 export type ActionState = { ok: boolean; message: string };
 
+type T = Awaited<ReturnType<typeof getTranslations<'Actions'>>>;
+
 const isUniqueViolation = (e: unknown) =>
   e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
 
-const CreateProduct = z.object({
-  sku: z.string().trim().min(1, 'Вкажи SKU'),
-  name: z.string().trim().min(1, 'Вкажи назву'),
+// Schemas are built per request, so validation messages use the visitor's language.
+const productFields = (t: T) => ({
+  sku: z.string().trim().min(1, t('skuRequired')),
+  name: z.string().trim().min(1, t('nameRequired')),
 });
 
 export async function createProduct(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const parsed = CreateProduct.safeParse({
+  const t = await getTranslations('Actions');
+  const parsed = z.object(productFields(t)).safeParse({
     sku: formData.get('sku'),
     name: formData.get('name'),
   });
   if (!parsed.success) {
-    return { ok: false, message: parsed.error.issues[0]?.message ?? 'Помилка' };
+    return { ok: false, message: parsed.error.issues[0]?.message ?? t('createFailed') };
   }
 
   try {
     await prisma.product.create({ data: parsed.data });
   } catch (e) {
-    if (isUniqueViolation(e)) return { ok: false, message: 'Такий SKU вже існує' };
-    return { ok: false, message: 'Не вдалось створити продукт' };
+    if (isUniqueViolation(e)) return { ok: false, message: t('skuTaken') };
+    return { ok: false, message: t('createFailed') };
   }
 
-  revalidatePath('/products');
-  return { ok: true, message: 'Створено' };
+  revalidatePath('/');
+  return { ok: true, message: t('created') };
 }
 
-const UpdateProduct = z.object({
-  id: z.coerce.number().int().positive(),
-  sku: z.string().trim().min(1, 'Вкажи SKU'),
-  name: z.string().trim().min(1, 'Вкажи назву'),
-});
-
 export async function updateProduct(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const parsed = UpdateProduct.safeParse({
-    id: formData.get('id'),
-    sku: formData.get('sku'),
-    name: formData.get('name'),
-  });
+  const t = await getTranslations('Actions');
+  const parsed = z
+    .object({ id: z.coerce.number().int().positive(), ...productFields(t) })
+    .safeParse({
+      id: formData.get('id'),
+      sku: formData.get('sku'),
+      name: formData.get('name'),
+    });
   if (!parsed.success) {
-    return { ok: false, message: parsed.error.issues[0]?.message ?? 'Помилка' };
+    return { ok: false, message: parsed.error.issues[0]?.message ?? t('updateFailed') };
   }
 
   const { id, sku, name } = parsed.data;
@@ -59,15 +61,16 @@ export async function updateProduct(_prev: ActionState, formData: FormData): Pro
       data: { sku, name },
     });
   } catch (e) {
-    if (isUniqueViolation(e)) return { ok: false, message: 'SKU має бути унікальним' };
-    return { ok: false, message: 'Не вдалось оновити' };
+    if (isUniqueViolation(e)) return { ok: false, message: t('skuTaken') };
+    return { ok: false, message: t('updateFailed') };
   }
 
-  revalidatePath('/products');
-  return { ok: true, message: 'Збережено' };
+  revalidatePath('/');
+  revalidatePath(`/products/${id}`);
+  return { ok: true, message: t('saved') };
 }
 
 export async function deleteProduct(id: number): Promise<void> {
   await prisma.product.delete({ where: { id } });
-  revalidatePath('/products');
+  revalidatePath('/');
 }
