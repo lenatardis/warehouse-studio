@@ -17,6 +17,7 @@ type Tx = Prisma.TransactionClient;
 export type PostError =
   | { code: 'NOT_FOUND' }
   | { code: 'NOT_DRAFT'; status: string }
+  | { code: 'STALE' }
   | { code: 'NO_LINES' }
   | { code: 'TOTAL_MISMATCH'; docTotal: string; linesTotal: string; difference: string }
   | {
@@ -40,11 +41,60 @@ export type CancelError =
 
 export type Result<E> = { ok: true } | { ok: false; error: E };
 
-/** Lock the receipt row for the rest of the transaction and read its status. */
+/** Lock the receipt row for the rest of the transaction and read its status and version. */
+async function lockReceiptRow(tx: Tx, id: number) {
+  const rows = await tx.$queryRaw<{ status: string; updatedAt: Date }[]>`
+    SELECT status::text AS status, "updatedAt" FROM "Receipt" WHERE id = ${id} FOR UPDATE`;
+  return rows[0] ?? null;
+}
+
 async function lockReceipt(tx: Tx, id: number) {
-  const rows = await tx.$queryRaw<{ status: string }[]>`
-    SELECT status::text AS status FROM "Receipt" WHERE id = ${id} FOR UPDATE`;
-  return rows[0]?.status ?? null;
+  return (await lockReceiptRow(tx, id))?.status ?? null;
+}
+
+/**
+ * A draft's version is its `updatedAt`. The editor sends the version it
+ * loaded; if the draft changed since (someone else saved it), the write is
+ * refused instead of silently overwriting their changes.
+ */
+const sameVersion = (current: Date, seen: Date) => current.getTime() === seen.getTime();
+
+export type UpdateDraftError =
+  { code: 'NOT_FOUND' } | { code: 'NOT_DRAFT'; status: string } | { code: 'STALE' };
+
+export type DraftLine = {
+  position: number;
+  variantId: number;
+  cellId: number;
+  qty: number;
+  unitPrice: string;
+};
+
+/** Replace a draft's header and lines, if nobody changed it since `version`. */
+export async function updateDraft(
+  db: PrismaClient,
+  input: {
+    id: number;
+    version: Date;
+    header: Omit<Prisma.ReceiptUncheckedUpdateInput, 'id' | 'status' | 'createdById' | 'lines'>;
+    lines: DraftLine[];
+  },
+): Promise<{ ok: true; version: Date } | { ok: false; error: UpdateDraftError }> {
+  return db.$transaction(async (tx) => {
+    const row = await lockReceiptRow(tx, input.id);
+    if (!row) return { ok: false, error: { code: 'NOT_FOUND' } };
+    if (row.status !== 'DRAFT')
+      return { ok: false, error: { code: 'NOT_DRAFT', status: row.status } };
+    if (!sameVersion(row.updatedAt, input.version)) return { ok: false, error: { code: 'STALE' } };
+
+    await tx.receiptLine.deleteMany({ where: { receiptId: input.id } });
+    const saved = await tx.receipt.update({
+      where: { id: input.id },
+      data: { ...input.header, lines: { create: input.lines } },
+      select: { updatedAt: true },
+    });
+    return { ok: true, version: saved.updatedAt };
+  });
 }
 
 /** Totals check, shared by "Check totals" in the editor and by posting. */
@@ -62,16 +112,24 @@ export function checkTotals(
   };
 }
 
-/** `userId`: who posts it, recorded on each movement. */
+/**
+ * `userId`: who posts it, recorded on each movement. `version`: the draft as
+ * the person saw it; if it changed since, posting is refused (STALE), so
+ * nobody posts lines they haven't seen.
+ */
 export async function postReceipt(
   db: PrismaClient,
   receiptId: number,
   userId: string | null = null,
+  version?: Date,
 ): Promise<Result<PostError>> {
   return db.$transaction(async (tx): Promise<Result<PostError>> => {
-    const status = await lockReceipt(tx, receiptId);
-    if (status === null) return { ok: false, error: { code: 'NOT_FOUND' } };
+    const row = await lockReceiptRow(tx, receiptId);
+    if (!row) return { ok: false, error: { code: 'NOT_FOUND' } };
+    const { status } = row;
     if (status !== 'DRAFT') return { ok: false, error: { code: 'NOT_DRAFT', status } };
+    if (version && !sameVersion(row.updatedAt, version))
+      return { ok: false, error: { code: 'STALE' } };
 
     const receipt = await tx.receipt.findUniqueOrThrow({
       where: { id: receiptId },

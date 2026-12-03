@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cancelReceipt, postReceipt } from '@/lib/receipts';
+import { cancelReceipt, postReceipt, updateDraft } from '@/lib/receipts';
 import { pickStock } from '@/lib/stock';
 import { db, makeDraft, makeWarehouse, putStock, stockOf, withCleanDatabase } from './helpers';
 
@@ -148,5 +148,91 @@ describe('cancelling a receipt', () => {
     });
     expect(await db.movement.count()).toBe(before);
     expect((await db.receipt.findUniqueOrThrow({ where: { id: draft.id } })).status).toBe('POSTED');
+  });
+});
+
+describe('editing a draft', () => {
+  async function setup() {
+    const w = await makeWarehouse();
+    await db.user.create({ data: { id: 'author', name: 'Author', email: 'a@example.com' } });
+    const draft = await makeDraft(w.supplier.id, [
+      { variantId: w.v1.id, cellId: w.big.id, qty: 10, unitPrice: '1' },
+    ]);
+    await db.receipt.update({ where: { id: draft.id }, data: { createdById: 'author' } });
+    const loaded = await db.receipt.findUniqueOrThrow({ where: { id: draft.id } });
+    const edit = (version: Date, qty: number, comment: string) =>
+      updateDraft(db, {
+        id: draft.id,
+        version,
+        header: { comment, docTotal: qty.toFixed(2) },
+        lines: [{ position: 1, variantId: w.v1.id, cellId: w.big.id, qty, unitPrice: '1' }],
+      });
+    return { draft: loaded, edit };
+  }
+
+  it('saves when nobody else changed it, keeps the author, and returns the new version', async () => {
+    const { draft, edit } = await setup();
+
+    const r = await edit(draft.updatedAt, 12, 'checked');
+
+    expect(r.ok).toBe(true);
+    const saved = await db.receipt.findUniqueOrThrow({
+      where: { id: draft.id },
+      include: { lines: true },
+    });
+    expect(saved).toMatchObject({ comment: 'checked', createdById: 'author' });
+    expect(saved.lines.map((l) => l.qty)).toEqual([12]);
+    expect(r.ok && r.version.getTime()).toBe(saved.updatedAt.getTime());
+    expect(r.ok && r.version.getTime()).not.toBe(draft.updatedAt.getTime());
+  });
+
+  it('refuses to overwrite a change the editor has not seen', async () => {
+    const { draft, edit } = await setup();
+    // Two people opened the same draft; the first one saves.
+    expect((await edit(draft.updatedAt, 20, 'first')).ok).toBe(true);
+
+    const second = await edit(draft.updatedAt, 30, 'second');
+
+    expect(second).toEqual({ ok: false, error: { code: 'STALE' } });
+    const kept = await db.receipt.findUniqueOrThrow({
+      where: { id: draft.id },
+      include: { lines: true },
+    });
+    expect(kept.comment).toBe('first');
+    expect(kept.lines.map((l) => l.qty)).toEqual([20]);
+  });
+
+  it('two saves of the same version at once: exactly one wins', async () => {
+    const { draft, edit } = await setup();
+
+    const results = await Promise.all([
+      edit(draft.updatedAt, 21, 'a'),
+      edit(draft.updatedAt, 22, 'b'),
+    ]);
+
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(results.find((r) => !r.ok)).toEqual({ ok: false, error: { code: 'STALE' } });
+  });
+
+  it('refuses to post a version the person has not seen; posts the one they have', async () => {
+    const { draft, edit } = await setup();
+    const changed = await edit(draft.updatedAt, 15, 'changed by someone else');
+    if (!changed.ok) throw new Error('setup failed');
+
+    expect(await postReceipt(db, draft.id, null, draft.updatedAt)).toEqual({
+      ok: false,
+      error: { code: 'STALE' },
+    });
+    expect(await db.movement.count()).toBe(0);
+    expect(await postReceipt(db, draft.id, null, changed.version)).toEqual({ ok: true });
+  });
+
+  it('a posted receipt can no longer be edited', async () => {
+    const { draft, edit } = await setup();
+    await postReceipt(db, draft.id);
+    expect(await edit(draft.updatedAt, 1, 'too late')).toMatchObject({
+      ok: false,
+      error: { code: 'NOT_DRAFT' },
+    });
   });
 });

@@ -96,6 +96,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
         {header}
         <ReceiptEditor
           id={receipt.id}
+          version={receipt.updatedAt.toISOString()}
           options={options}
           initial={{
             supplierId: String(receipt.supplierId),

@@ -294,7 +294,8 @@
       "alreadyPicked": "Can't cancel: some of this stock has already left the cell ({units}). Correct it with an adjustment instead.",
       "alreadyPickedUnit": "{cell}: needs {needed}, has {available}",
       "notFound": "Receipt not found",
-      "failed": "Something went wrong, nothing was changed"
+      "failed": "Something went wrong, nothing was changed",
+      "stale": "Someone else changed this draft after you opened it. Reload the page to see their version (your unsaved changes here will be lost)."
     },
     "enteredBy": "Entered by"
   },
@@ -452,7 +453,7 @@
     "point2": "Pick, move and adjust stock; every change is kept in the movement log.",
     "point3": "Cell capacity and stock levels are checked, even when two people act at once.",
     "tryDemo": "Try the demo",
-    "demoHint": "No sign-up needed. You can change anything; the demo data is reset regularly.",
+    "demoHint": "No sign-up needed. It’s a shared demo: you can change anything, other visitors may be using it at the same time, and the data is reset regularly.",
     "or": "or",
     "email": "Email",
     "password": "Password",

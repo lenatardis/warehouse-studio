@@ -42,11 +42,14 @@ const validQty = (qty: string) => /^\d+$/.test(qty.trim()) && Number(qty) >= 1;
 
 export function ReceiptEditor({
   id,
+  version: loadedVersion,
   initial,
   options,
 }: {
   /** Undefined for a new document. */
   id?: number;
+  /** The draft's version as loaded (its `updatedAt`); undefined for a new document. */
+  version?: string;
   initial: EditorValue;
   options: EditorOptions;
 }) {
@@ -56,6 +59,9 @@ export function ReceiptEditor({
   const router = useRouter();
   const uid = useId();
   const [value, setValue] = useState(initial);
+  // Sent with every save and post, so the server can tell if someone else
+  // changed the draft in the meantime.
+  const [version, setVersion] = useState(loadedVersion);
   const [saved, setSaved] = useState(() => snapshot(initial));
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -145,11 +151,7 @@ export function ReceiptEditor({
     setBusy('save');
     startTransition(async () => {
       const { lines, ...header } = value;
-      const result = await saveReceipt({
-        ...header,
-        id,
-        lines: lines.map(toInput),
-      });
+      const result = await saveReceipt({ ...header, id, lines: lines.map(toInput) }, version);
       setBusy(null);
       if (!result.ok) {
         setNotice({ ok: false, text: result.message });
@@ -160,6 +162,7 @@ export function ReceiptEditor({
         router.push(`/receipts/${result.id}`);
       } else {
         setSaved(snapshot(value));
+        setVersion(result.version);
         router.refresh();
       }
     });
@@ -170,7 +173,7 @@ export function ReceiptEditor({
     if (!confirm(t('confirmPost', { number: value.number }))) return;
     setBusy('post');
     startTransition(async () => {
-      const result = await postReceiptAction(id);
+      const result = await postReceiptAction(id, version);
       setBusy(null);
       if (result.ok) {
         toast.success(result.message);

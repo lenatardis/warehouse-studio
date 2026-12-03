@@ -9,9 +9,10 @@ import { requireUser } from '@/lib/auth';
 import { Prisma } from '@/generated/prisma/client';
 import { Currency } from '@/generated/prisma/enums';
 import { isDecimal } from '@/lib/money';
-import { cancelReceipt, postReceipt } from '@/lib/receipts';
+import { cancelReceipt, postReceipt, updateDraft } from '@/lib/receipts';
 
-export type ReceiptActionState = { ok: boolean; message: string; id?: number };
+/** `version`: the draft's new version after a save (see `updateDraft`). */
+export type ReceiptActionState = { ok: boolean; message: string; id?: number; version?: string };
 
 export type ReceiptInput = {
   id?: number;
@@ -77,8 +78,21 @@ function receiptSchema(t: T) {
 const isPrismaError = (e: unknown, code: string) =>
   e instanceof Prisma.PrismaClientKnownRequestError && e.code === code;
 
-/** Create a draft, or replace the header and lines of an existing draft. */
-export async function saveReceipt(input: ReceiptInput): Promise<ReceiptActionState> {
+/** Version string as the editor holds it → Date (undefined if missing or malformed). */
+const toVersion = (v?: string) => {
+  const d = v ? new Date(v) : undefined;
+  return d && !Number.isNaN(d.getTime()) ? d : undefined;
+};
+
+/**
+ * Create a draft, or replace the header and lines of an existing draft.
+ * `version`: the draft's `updatedAt` as the editor loaded it (required for an
+ * existing draft), so two people can't silently overwrite each other.
+ */
+export async function saveReceipt(
+  input: ReceiptInput,
+  version?: string,
+): Promise<ReceiptActionState> {
   const user = await requireUser();
   const [t, tr] = await Promise.all([
     getTranslations('Receipt.errors'),
@@ -106,37 +120,38 @@ export async function saveReceipt(input: ReceiptInput): Promise<ReceiptActionSta
     if (id === undefined) {
       const created = await prisma.receipt.create({
         data: { ...data, createdById: user.id, lines: { create: lineRows } },
-        select: { id: true },
+        select: { id: true, updatedAt: true },
       });
       revalidatePath('/receipts');
-      return { ok: true, message: tr('saved'), id: created.id };
+      return {
+        ok: true,
+        message: tr('saved'),
+        id: created.id,
+        version: created.updatedAt.toISOString(),
+      };
     }
 
-    const saved = await prisma.$transaction(async (tx) => {
-      // Lock the row so a draft can't be edited while someone posts it.
-      const rows = await tx.$queryRaw<{ status: string }[]>`
-        SELECT status::text AS status FROM "Receipt" WHERE id = ${id} FOR UPDATE`;
-      if (rows[0]?.status !== 'DRAFT') return false;
-      await tx.receiptLine.deleteMany({ where: { receiptId: id } });
-      await tx.receipt.update({
-        where: { id },
-        data: { ...data, createdById: user.id, lines: { create: lineRows } },
-      });
-      return true;
-    });
-    if (!saved) return { ok: false, message: t('notDraft') };
+    const seen = toVersion(version);
+    if (!seen) return { ok: false, message: t('stale') };
+    const result = await updateDraft(prisma, { id, version: seen, header: data, lines: lineRows });
+    if (!result.ok) {
+      const code = result.error.code;
+      return {
+        ok: false,
+        message: t(code === 'STALE' ? 'stale' : code === 'NOT_FOUND' ? 'notFound' : 'notDraft'),
+      };
+    }
+    revalidatePath('/receipts');
+    revalidatePath(`/receipts/${id}`);
+    return { ok: true, message: tr('saved'), id, version: result.version.toISOString() };
   } catch (e) {
     if (isPrismaError(e, 'P2002')) return { ok: false, message: t('numberTaken') };
     console.error('saveReceipt failed', e);
     return { ok: false, message: t('failed') };
   }
-
-  revalidatePath('/receipts');
-  revalidatePath(`/receipts/${id}`);
-  return { ok: true, message: tr('saved'), id };
 }
 
-export async function postReceiptAction(id: number): Promise<ReceiptActionState> {
+export async function postReceiptAction(id: number, version?: string): Promise<ReceiptActionState> {
   const user = await requireUser();
   const [t, tr, format] = await Promise.all([
     getTranslations('Receipt.errors'),
@@ -150,7 +165,7 @@ export async function postReceiptAction(id: number): Promise<ReceiptActionState>
 
   let result;
   try {
-    result = await postReceipt(prisma, id, user.id);
+    result = await postReceipt(prisma, id, user.id, toVersion(version));
   } catch (e) {
     console.error('postReceipt failed', e);
     return { ok: false, message: t('failed') };
@@ -162,6 +177,8 @@ export async function postReceiptAction(id: number): Promise<ReceiptActionState>
         return { ok: false, message: t('notFound') };
       case 'NOT_DRAFT':
         return { ok: false, message: t('notDraft') };
+      case 'STALE':
+        return { ok: false, message: t('stale') };
       case 'NO_LINES':
         return { ok: false, message: t('noLines') };
       case 'TOTAL_MISMATCH':
