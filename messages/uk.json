@@ -138,6 +138,20 @@
     "PACK": "уп."
   },
   "Cells": {
+    "findTitle": "Знайти комірку",
+    "findCode": "Код комірки",
+    "findCodePlaceholder": "напр. A-02-03 або B-01",
+    "findAisle": "Ряд",
+    "findAllAisles": "Усі ряди",
+    "findShow": "Показати",
+    "findFound": "{count, plural, =0 {Нічого не знайдено} one {# комірка} few {# комірки} many {# комірок} other {# комірки}}",
+    "findClear": "Скинути",
+    "findFilter": {
+      "nearlyFull": "Майже повні",
+      "empty": "Порожні",
+      "expired": "З простроченим",
+      "cold": "Холодильні"
+    },
     "title": "Карта комірок",
     "subtitle": "{cells} комірок · {full, plural, =0 {майже повних немає} other {майже повних: #}} · {empty, plural, =0 {порожніх немає} other {порожніх: #}}",
     "aisle": "Ряд {aisle}",
@@ -491,14 +505,25 @@
     "transfer": "Переміщення {number}"
   },
   "Variants": {
+    "chooseKey": "Оберіть…",
+    "otherKey": "Інша…",
+    "customKey": "Назва характеристики",
+    "examples": {
+      "strength": "500 мг",
+      "dose": "1 таблетка",
+      "form": "таблетки",
+      "volume": "100 мл",
+      "weight": "30 г",
+      "size": "M",
+      "pack": "20",
+      "gauge": "20G"
+    },
     "add": "Додати варіант",
     "addTitle": "Новий варіант",
     "editTitle": "Редагувати варіант",
-    "hint": "Що відрізняє цей варіант, напр. strength 500 mg, form tablets, pack 20.",
+    "hint": "Що відрізняє цей варіант, напр. дозування 500 мг, форма таблетки, упаковка 20.",
     "key": "Характеристика",
     "value": "Значення",
-    "keyPlaceholder": "strength",
-    "valuePlaceholder": "500 mg",
     "keyN": "Характеристика {n}",
     "valueN": "Значення {n}",
     "remove": "Прибрати",

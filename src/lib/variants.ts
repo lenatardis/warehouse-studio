@@ -7,6 +7,13 @@
  * movement log has to stay intact.
  */
 import type { Prisma, PrismaClient } from '@/generated/prisma/client';
+import {
+  attributeLabel,
+  canonicalKey,
+  canonicalValue,
+  localValue,
+  ordered,
+} from './attribute-names';
 
 type Tx = Prisma.TransactionClient;
 export type Attributes = Record<string, string>;
@@ -16,88 +23,15 @@ export const MAX_KEY = 30;
 export const MAX_VALUE = 60;
 
 /**
- * The order a pharmacist reads a variant in: strength, then form, then pack
- * size. The database (jsonb) keeps keys sorted alphabetically, so without
- * this "500 mg tablets ×20" would read "form · pack · strength".
- */
-const KEY_ORDER = ['strength', 'dose', 'form', 'volume', 'weight', 'size', 'pack'];
-const rank = (key: string) => {
-  const i = KEY_ORDER.indexOf(key);
-  return i < 0 ? KEY_ORDER.length : i;
-};
-const ordered = (attributes: object) =>
-  Object.entries(attributes).sort(([a], [b]) => rank(a) - rank(b));
-
-// Attribute names and common values in Ukrainian. Attributes are data typed
-// in English; the Ukrainian UI shows them through this dictionary, and
-// anything it doesn't know is shown as typed.
-const UK_KEYS: Record<string, string> = {
-  strength: 'дозування',
-  dose: 'доза',
-  form: 'форма',
-  volume: "об'єм",
-  weight: 'маса',
-  size: 'розмір',
-  pack: 'упаковка',
-  gauge: 'калібр',
-  tip: 'наконечник',
-  cuff: 'манжета',
-  format: 'формат',
-  sample: 'зразок',
-  coating: 'оболонка',
-};
-const UK_VALUES: Record<string, string> = {
-  tablets: 'таблетки',
-  'coated tablets': 'таблетки, вкриті оболонкою',
-  'enteric tablets': 'кишковорозчинні таблетки',
-  'effervescent tablets': 'шипучі таблетки',
-  'sublingual tablets': 'сублінгвальні таблетки',
-  capsules: 'капсули',
-  syrup: 'сироп',
-  'suspension for children': 'суспензія для дітей',
-  'oral drops': 'краплі оральні',
-  sachets: 'саше',
-  'oral paste': 'паста оральна',
-  gel: 'гель',
-  'pre-filled pens': 'шприц-ручки',
-  'pre-filled syringe': 'попередньо заповнений шприц',
-  suppositories: 'супозиторії',
-  lyophilisate: 'ліофілізат',
-  rigid: 'жорсткий',
-  flexible: 'гнучкий',
-  strip: 'тест-смужка',
-  midstream: 'струминний',
-  'nasal swab': 'мазок з носа',
-  film: 'плівкова',
-};
-/** Units inside values: "500 mg" → "500 мг", "5 × 3 ml" → "5 × 3 мл". */
-const UK_UNITS: [RegExp, string][] = [
-  [/\bU\/ml\b/g, 'ОД/мл'],
-  [/\bmcg\b/g, 'мкг'],
-  [/\bmg\b/g, 'мг'],
-  [/\bml\b/g, 'мл'],
-  [/\bIU\b/g, 'МО'],
-  [/\bunits\b/g, 'ОД'],
-  [/\bvials\b/g, 'флаконів'],
-  [/\bcm\b/g, 'см'],
-  [/\bm\b/g, 'м'],
-  [/\bg\b/g, 'г'],
-];
-const ukValue = (value: string) =>
-  UK_VALUES[value] ?? UK_UNITS.reduce((v, [unit, uk]) => v.replace(unit, uk), value);
-
-/**
  * `{ strength: "500 mg", form: "tablets", pack: "20" }` →
  * `strength 500 mg · form tablets · pack 20`, or in Ukrainian
  * `дозування 500 мг · форма таблетки · упаковка 20`.
  */
 export function formatAttributes(attributes: unknown, locale = 'en'): string {
   if (!attributes || typeof attributes !== 'object' || Array.isArray(attributes)) return '-';
-  const uk = locale === 'uk';
-  const parts = ordered(attributes).map(([key, value]) => {
-    const k = uk ? (UK_KEYS[key] ?? key.replace(/_/g, ' ')) : key.replace(/_/g, ' ');
-    return `${k} ${uk ? ukValue(String(value)) : String(value)}`;
-  });
+  const parts = ordered(attributes).map(
+    ([key, value]) => `${attributeLabel(key, locale)} ${localValue(String(value), locale)}`,
+  );
   return parts.length ? parts.join(' · ') : '-';
 }
 
@@ -130,8 +64,8 @@ export function normalizeAttributes(
   const fail = (error: AttributesError) => ({ ok: false as const, error });
   const rows = pairs
     .map((p) => ({
-      key: p.key.trim().replace(/\s+/g, '_').toLowerCase(),
-      value: p.value.trim().replace(/\s+/g, ' '),
+      key: canonicalKey(p.key),
+      value: canonicalValue(p.value.trim().replace(/\s+/g, ' ')),
     }))
     .filter((p) => p.key || p.value);
 

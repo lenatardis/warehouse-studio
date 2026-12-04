@@ -138,6 +138,20 @@
     "PACK": "packs"
   },
   "Cells": {
+    "findTitle": "Find a cell",
+    "findCode": "Cell code",
+    "findCodePlaceholder": "e.g. A-02-03 or B-01",
+    "findAisle": "Aisle",
+    "findAllAisles": "All aisles",
+    "findShow": "Show",
+    "findFound": "{count, plural, =0 {No cells match} one {# cell} other {# cells}}",
+    "findClear": "Clear",
+    "findFilter": {
+      "nearlyFull": "Nearly full",
+      "empty": "Empty",
+      "expired": "Expired stock",
+      "cold": "Cold chain"
+    },
     "title": "Cell map",
     "subtitle": "{cells} cells · {full, plural, =0 {none nearly full} one {# nearly full} other {# nearly full}} · {empty, plural, =0 {none empty} one {# empty} other {# empty}}",
     "aisle": "Aisle {aisle}",
@@ -491,14 +505,25 @@
     "transfer": "Transfer {number}"
   },
   "Variants": {
+    "chooseKey": "Choose…",
+    "otherKey": "Other…",
+    "customKey": "Attribute name",
+    "examples": {
+      "strength": "500 mg",
+      "dose": "1 tablet",
+      "form": "tablets",
+      "volume": "100 ml",
+      "weight": "30 g",
+      "size": "M",
+      "pack": "20",
+      "gauge": "20G"
+    },
     "add": "Add variant",
     "addTitle": "New variant",
     "editTitle": "Edit variant",
     "hint": "What tells this variant apart, e.g. strength 500 mg, form tablets, pack 20.",
     "key": "Attribute",
     "value": "Value",
-    "keyPlaceholder": "strength",
-    "valuePlaceholder": "500 mg",
     "keyN": "Attribute {n}",
     "valueN": "Value {n}",
     "remove": "Remove",
