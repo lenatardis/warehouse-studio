@@ -17,8 +17,16 @@ export async function StatusBadge({ status }: { status: FillStatus }) {
   );
 }
 
-/** One cell of the map. `index` staggers its load-in. */
-export async function CellTile({ cell, index = 0 }: { cell: CellView; index?: number }) {
+/** One cell of the map. `index` staggers its load-in; `showWarehouse` prefixes the code. */
+export async function CellTile({
+  cell,
+  index = 0,
+  showWarehouse = false,
+}: {
+  cell: CellView;
+  index?: number;
+  showWarehouse?: boolean;
+}) {
   const [t, tu, format] = await Promise.all([
     getTranslations('Cells'),
     getTranslations('Units'),
@@ -57,6 +65,7 @@ export async function CellTile({ cell, index = 0 }: { cell: CellView; index?: nu
       <div className="flex flex-wrap items-start justify-between gap-1">
         <span className="inline-flex items-center gap-1 font-mono text-xs">
           {cell.storage === 'COLD' && <Snowflake aria-hidden className="size-3" />}
+          {showWarehouse && `${cell.warehouse} · `}
           {cell.code}
         </span>
         <span className="flex flex-wrap gap-1">

@@ -6,6 +6,14 @@ import { getScope } from '@/lib/warehouses';
 import { StorageBadge } from '@/components/Badges';
 import { CellTile, FillLegend, StatusBadge } from '../CellParts';
 import { loadCells, type CellView } from '../data';
+import {
+  CELL_FILTERS,
+  isActive,
+  matchesCell,
+  parseCellQuery,
+  type CellFilter,
+} from '@/lib/cell-search';
+import { CellSearch } from './CellSearch';
 
 const uniqueSorted = (values: number[], dir: 1 | -1) =>
   [...new Set(values)].sort((a, b) => (a - b) * dir);
@@ -135,9 +143,26 @@ async function CellTable({ cells }: { cells: CellView[] }) {
   );
 }
 
-export default async function CellsPage() {
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? '';
+
+export default async function CellsPage({ searchParams }: { searchParams: SearchParams }) {
   const scope = await getScope();
-  const [t, cells] = await Promise.all([getTranslations('Cells'), loadCells(scope.current?.id)]);
+  const [t, cells, sp] = await Promise.all([
+    getTranslations('Cells'),
+    loadCells(scope.current?.id),
+    searchParams,
+  ]);
+
+  // Find a cell: ?q= (a code, parsed leniently), ?aisle=, ?f= (status filter)
+  const query = parseCellQuery(one(sp.q).slice(0, 40));
+  const aisleParam = one(sp.aisle).toUpperCase();
+  if (/^[A-Z]$/.test(aisleParam)) query.aisle = aisleParam;
+  const f = one(sp.f);
+  const filter = (CELL_FILTERS as readonly string[]).includes(f) ? (f as CellFilter) : undefined;
+  const searching = isActive(query, filter);
+  const found = searching ? cells.filter((c) => matchesCell(c, query, filter)) : [];
+  const aisles = [...new Set(cells.map((c) => c.aisle))].sort();
 
   // Warehouse → aisle → cells. One warehouse shows its aisles; "all" shows
   // each warehouse under its own heading.
@@ -169,6 +194,32 @@ export default async function CellsPage() {
         </div>
         <FillLegend />
       </div>
+
+      <section aria-labelledby="find-cell" className="panel space-y-4">
+        <h2 id="find-cell" className="text-lg font-semibold">
+          {t('findTitle')}
+        </h2>
+        <CellSearch aisles={aisles} />
+        {searching && (
+          <div aria-live="polite" className="space-y-3 border-t pt-4">
+            <p className="text-sm text-muted-foreground">
+              {t('findFound', { count: found.length })}
+            </p>
+            {found.length > 0 && (
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-2">
+                {found.map((c, i) => (
+                  <CellTile
+                    key={`${c.warehouse}/${c.code}`}
+                    cell={c}
+                    index={Math.min(i, 12)}
+                    showWarehouse={!scope.current}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
 
       {groups.map(({ warehouse, aisles }) => (
         <div key={warehouse.code} className="space-y-8">
