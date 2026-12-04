@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { Waypoints } from 'lucide-react';
 import { z } from 'zod';
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
+import { localName } from '@/lib/localized';
 import { prisma } from '@/lib/prisma';
 import { userCan } from '@/lib/auth';
 import { getScope } from '@/lib/warehouses';
@@ -26,11 +27,12 @@ export default async function TransfersPage({
       OR: [{ fromWarehouseId: scope.current.id }, { toWarehouseId: scope.current.id }],
     }),
   };
-  const [t, ts, format, canEdit, transfers] = await Promise.all([
+  const [t, ts, format, canEdit, locale, transfers] = await Promise.all([
     getTranslations('Transfers'),
     getTranslations('Transfers.status'),
     getFormatter(),
     userCan('stock'),
+    getLocale(),
     prisma.transfer.findMany({
       where,
       orderBy: { id: 'desc' },
@@ -42,8 +44,8 @@ export default async function TransfersPage({
         createdAt: true,
         shippedAt: true,
         receivedAt: true,
-        from: { select: { name: true } },
-        to: { select: { name: true } },
+        from: { select: { name: true, nameUk: true } },
+        to: { select: { name: true, nameUk: true } },
         lines: { select: { qty: true } },
       },
     }),
@@ -109,7 +111,7 @@ export default async function TransfersPage({
                     </Link>
                   </td>
                   <td className="py-2 pr-4">
-                    {tr.from.name} → {tr.to.name}
+                    {localName(tr.from, locale)} → {localName(tr.to, locale)}
                   </td>
                   <td className="py-2 pr-4">
                     <TransferStatusBadge status={tr.status} />

@@ -1,9 +1,10 @@
 import Link from 'next/link';
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { CircleAlert, Clock, TriangleAlert } from 'lucide-react';
 import { EXPIRING_SOON_DAYS } from '@/lib/lots';
 import { LotLabel } from '@/components/Badges';
 import { cellHref } from '@/lib/cells';
+import { localName } from '@/lib/localized';
 import { getScope } from '@/lib/warehouses';
 import { FILL_STEP_CLASS, fillStep } from '@/lib/cells';
 import { cn } from '@/lib/utils';
@@ -77,7 +78,7 @@ function SectionTitle({
 const moreLink = 'text-muted-foreground underline-offset-2 hover:text-foreground hover:underline';
 
 export default async function Dashboard() {
-  const scope = await getScope();
+  const [scope, locale] = await Promise.all([getScope(), getLocale()]);
   const [d, t, tu, tr, format] = await Promise.all([
     loadDashboard(scope),
     getTranslations('Dashboard'),
@@ -258,11 +259,11 @@ export default async function Dashboard() {
                   <tr key={e.unitId} className="border-b last:border-0">
                     <td className="py-2 pr-4">
                       <Link href={`/products/${e.productId}`} className="hover:underline">
-                        <span className="font-mono">{e.sku}</span>
+                        <span className="font-mono">{e.sku}</span> - {localName(e, locale)}
                       </Link>
                       <span className="text-muted-foreground">
                         {' '}
-                        · {formatAttributes(e.attributes)}
+                        · {formatAttributes(e.attributes, locale)}
                       </span>
                     </td>
                     <td className="py-2 pr-4">
@@ -338,10 +339,10 @@ export default async function Dashboard() {
               {d.lowStock.map((v) => (
                 <li key={v.variantId} className="flex items-baseline justify-between gap-3 py-2">
                   <Link href={`/products/${v.productId}`} className="min-w-0 hover:underline">
-                    <span className="font-mono">{v.sku}</span>
+                    <span className="font-mono">{v.sku}</span> - {localName(v, locale)}
                     <span className="text-muted-foreground">
                       {' '}
-                      · {formatAttributes(v.attributes)}
+                      · {formatAttributes(v.attributes, locale)}
                     </span>
                   </Link>
                   <span className="shrink-0 font-medium whitespace-nowrap tabular-nums">
@@ -400,12 +401,13 @@ export default async function Dashboard() {
                 <li key={m.id} className="flex items-start justify-between gap-4 py-2">
                   <div className="min-w-0 space-y-0.5">
                     <div>
-                      <Link href={`/products/${product.id}`} className="font-mono hover:underline">
-                        {product.sku}
+                      <Link href={`/products/${product.id}`} className="hover:underline">
+                        <span className="font-mono">{product.sku}</span> -{' '}
+                        {localName(product, locale)}
                       </Link>
                       <span className="text-muted-foreground">
                         {' '}
-                        · {formatAttributes(m.variant.attributes)}
+                        · {formatAttributes(m.variant.attributes, locale)}
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">

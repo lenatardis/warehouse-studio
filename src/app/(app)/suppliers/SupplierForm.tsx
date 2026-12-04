@@ -9,7 +9,13 @@ import { Label } from '@/components/ui/label';
 import type { ActionState } from '@/app/(app)/products/actions';
 import { createSupplier, updateSupplier } from './actions';
 
-type Supplier = { id: number; name: string; contact: string | null; notes: string | null };
+type Supplier = {
+  id: number;
+  name: string;
+  nameUk: string | null;
+  contact: string | null;
+  notes: string | null;
+};
 const initial: ActionState = { ok: false, message: '' };
 
 /** Create form (no `supplier`) or edit form (with `supplier`). */
@@ -46,6 +52,16 @@ export function SupplierForm({ supplier }: { supplier?: Supplier }) {
           maxLength={120}
           defaultValue={supplier?.name}
           placeholder={t('namePlaceholder')}
+        />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="supplier-name-uk">{t('nameUk')}</Label>
+        <Input
+          id="supplier-name-uk"
+          name="nameUk"
+          lang="uk"
+          maxLength={120}
+          defaultValue={supplier?.nameUk ?? ''}
         />
       </div>
       <div className="grid gap-2">

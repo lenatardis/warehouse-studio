@@ -32,6 +32,7 @@ export type LowStockItem = {
   productId: number;
   sku: string;
   name: string;
+  nameUk: string | null;
   uom: UnitOfMeasure;
   attributes: unknown;
   qty: number;
@@ -41,6 +42,8 @@ export type ExpiringItem = {
   unitId: number;
   productId: number;
   sku: string;
+  name: string;
+  nameUk: string | null;
   uom: UnitOfMeasure;
   attributes: unknown;
   lotId: number;
@@ -60,7 +63,10 @@ type MovementRow = {
   receipt: { id: number; number: string } | null;
   unit: {
     cell: { code: string; warehouse: { code: string } } | null;
-    variant: { attributes: unknown; product: { id: number; sku: string; uom: UnitOfMeasure } };
+    variant: {
+      attributes: unknown;
+      product: { id: number; sku: string; name: string; nameUk: string | null; uom: UnitOfMeasure };
+    };
   };
 };
 
@@ -151,7 +157,7 @@ export async function loadDashboard(scope: Scope) {
         GROUP BY p.uom
         ORDER BY p.uom`,
     prisma.$queryRaw<(LowStockItem & { matches: number })[]>`
-        SELECT v.id AS "variantId", p.id AS "productId", p.sku, p.name, p.uom, v.attributes,
+        SELECT v.id AS "variantId", p.id AS "productId", p.sku, p.name, p."nameUk", p.uom, v.attributes,
                COALESCE(SUM(u.qty), 0)::int AS qty,
                (COUNT(*) OVER ())::int AS matches
         FROM "Variant" v
@@ -189,7 +195,7 @@ export async function loadDashboard(scope: Scope) {
     // Stock that has expired or expires soon, the earliest first: what to
     // sell first, return to the supplier, or move to quarantine.
     prisma.$queryRaw<ExpiringItem[]>`
-        SELECT u.id AS "unitId", p.id AS "productId", p.sku, p.uom, v.attributes,
+        SELECT u.id AS "unitId", p.id AS "productId", p.sku, p.name, p."nameUk", p.uom, v.attributes,
                l.id AS "lotId", l.number AS lot, l."expiresAt", c.code AS cell, w.code AS warehouse, u.qty
         FROM "Unit" u
         JOIN "Lot" l ON l.id = u."lotId"
@@ -224,7 +230,7 @@ export async function loadDashboard(scope: Scope) {
             variant: {
               select: {
                 attributes: true,
-                product: { select: { id: true, sku: true, uom: true } },
+                product: { select: { id: true, sku: true, name: true, nameUk: true, uom: true } },
               },
             },
           },
@@ -288,6 +294,7 @@ export async function loadDashboard(scope: Scope) {
       productId: v.productId,
       sku: v.sku,
       name: v.name,
+      nameUk: v.nameUk,
       uom: v.uom,
       attributes: v.attributes,
       qty: v.qty,

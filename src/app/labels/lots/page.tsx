@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
+import { localName } from '@/lib/localized';
 import { Snowflake } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import { requireUser } from '@/lib/auth';
@@ -77,16 +78,17 @@ export default async function LotLabelsPage({
       variant: {
         select: {
           attributes: true,
-          product: { select: { sku: true, name: true, rx: true, storage: true } },
+          product: { select: { sku: true, name: true, nameUk: true, rx: true, storage: true } },
         },
       },
     },
   });
   const byId = new Map(found.map((l) => [l.id, l]));
-  const [t, format, origin] = await Promise.all([
+  const [t, format, origin, locale] = await Promise.all([
     getTranslations('Labels'),
     getFormatter(),
     getOrigin(),
+    getLocale(),
   ]);
 
   const labels = await Promise.all(
@@ -109,7 +111,7 @@ export default async function LotLabelsPage({
           <div className="min-w-0 space-y-[0.8mm] leading-tight">
             <div className="truncate font-mono text-[9pt] font-bold">{p.sku}</div>
             <div className="line-clamp-2 text-[6.5pt]">
-              {p.name} · {formatAttributes(lot.variant.attributes)}
+              {localName(p, locale)} · {formatAttributes(lot.variant.attributes, locale)}
             </div>
             <div className="font-mono text-[8pt]">
               {t('lotShort')} <b>{lot.number}</b>

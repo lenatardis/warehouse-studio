@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { Currency } from '@/generated/prisma/enums';
 import type { Storage, UnitOfMeasure } from '@/generated/prisma/enums';
 import { formatAttributes } from '@/lib/variants';
+import { localName, NAMES } from '@/lib/localized';
 
 export type EditorOptions = {
   warehouses: { id: number; name: string }[];
@@ -12,7 +13,8 @@ export type EditorOptions = {
     name: string;
     uom: UnitOfMeasure;
     storage: Storage;
-    variants: { id: number; label: string }[];
+    /** `label` in the visitor's language; `csvLabel` in English, as CSV files spell it. */
+    variants: { id: number; label: string; csvLabel: string }[];
   }[];
   /** `used` = stock already in the cell (drafts don't count: they haven't moved anything). */
   cells: {
@@ -29,14 +31,14 @@ export type EditorOptions = {
   lastRates: Partial<Record<Currency, string>>;
 };
 
-export async function loadEditorOptions(): Promise<EditorOptions> {
+export async function loadEditorOptions(locale = 'en'): Promise<EditorOptions> {
   const [warehouses, suppliers, products, cells, used, rates, lots] = await Promise.all([
-    prisma.warehouse.findMany({ orderBy: { id: 'asc' }, select: { id: true, name: true } }),
+    prisma.warehouse.findMany({ orderBy: { id: 'asc' }, select: { id: true, ...NAMES } }),
     prisma.supplier.findMany({
       orderBy: { name: 'asc' },
       select: {
         id: true,
-        name: true,
+        ...NAMES,
         receipts: { orderBy: { date: 'desc' }, take: 1, select: { currency: true } },
       },
     }),
@@ -44,7 +46,7 @@ export async function loadEditorOptions(): Promise<EditorOptions> {
       orderBy: { sku: 'asc' },
       select: {
         sku: true,
-        name: true,
+        ...NAMES,
         uom: true,
         storage: true,
         variants: { orderBy: { id: 'asc' }, select: { id: true, attributes: true } },
@@ -75,18 +77,22 @@ export async function loadEditorOptions(): Promise<EditorOptions> {
 
   const usedByCell = new Map(used.map((u) => [u.cellId, u._sum.qty ?? 0]));
   return {
-    warehouses,
+    warehouses: warehouses.map((w) => ({ id: w.id, name: localName(w, locale) })),
     suppliers: suppliers.map((s) => ({
       id: s.id,
-      name: s.name,
+      name: localName(s, locale),
       currency: s.receipts[0]?.currency ?? null,
     })),
     products: products.map((p) => ({
       sku: p.sku,
-      name: p.name,
+      name: localName(p, locale),
       uom: p.uom,
       storage: p.storage,
-      variants: p.variants.map((v) => ({ id: v.id, label: formatAttributes(v.attributes) })),
+      variants: p.variants.map((v) => ({
+        id: v.id,
+        label: formatAttributes(v.attributes, locale),
+        csvLabel: formatAttributes(v.attributes),
+      })),
     })),
     cells: cells.map((c) => ({ ...c, used: usedByCell.get(c.id) ?? 0 })),
     lots: lotsByVariant,

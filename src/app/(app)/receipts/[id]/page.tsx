@@ -3,7 +3,9 @@ import Link from 'next/link';
 import { Printer } from 'lucide-react';
 import { cellHref } from '@/lib/cells';
 import { notFound } from 'next/navigation';
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
+import { localName } from '@/lib/localized';
+import { localNote } from '@/lib/notes';
 import { prisma } from '@/lib/prisma';
 import { ReceiptStatusBadge } from '@/components/ReceiptStatusBadge';
 import {
@@ -34,9 +36,9 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   const receipt = await prisma.receipt.findUnique({
     where: { id },
     include: {
-      supplier: { select: { id: true, name: true } },
-      warehouse: { select: { code: true, name: true } },
-      createdBy: { select: { name: true } },
+      supplier: { select: { id: true, name: true, nameUk: true } },
+      warehouse: { select: { code: true, name: true, nameUk: true } },
+      createdBy: { select: { name: true, nameUk: true } },
       payments: {
         orderBy: [{ date: 'asc' }, { id: 'asc' }],
         select: {
@@ -44,7 +46,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           date: true,
           amount: true,
           note: true,
-          createdBy: { select: { name: true } },
+          createdBy: { select: { name: true, nameUk: true } },
           actor: true,
         },
       },
@@ -67,7 +69,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           delta: true,
           reason: true,
           createdAt: true,
-          createdBy: { select: { name: true } },
+          createdBy: { select: { name: true, nameUk: true } },
           actor: true,
           unit: {
             select: {
@@ -90,7 +92,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   const postedBy = byWhom('RECEIPT');
   const cancelledBy = byWhom('RECEIPT_REVERSAL');
 
-  const [t, tl, tu, tr, ta, tp, format] = await Promise.all([
+  const [t, tl, tu, tr, ta, tp, format, locale] = await Promise.all([
     getTranslations('Receipt'),
     getTranslations('Receipts'),
     getTranslations('Units'),
@@ -98,6 +100,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
     getTranslations('App'),
     getTranslations('Payments'),
     getFormatter(),
+    getLocale(),
   ]);
 
   const header = (
@@ -109,10 +112,10 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
         </h1>
         <p className="text-sm text-muted-foreground">
           <Link href={`/suppliers/${receipt.supplier.id}`} className="hover:underline">
-            {receipt.supplier.name}
+            {localName(receipt.supplier, locale)}
           </Link>
           {' → '}
-          {receipt.warehouse.name}
+          {localName(receipt.warehouse, locale)}
           {' · '}
           {format.dateTime(receipt.date, { dateStyle: 'long', timeZone: 'UTC' })}
         </p>
@@ -141,7 +144,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   // ----- Draft: editable -----
   const { role } = await requireUser();
   if (receipt.status === 'DRAFT' && can(role, 'receipts')) {
-    const options = await loadEditorOptions();
+    const options = await loadEditorOptions(locale);
     return (
       <div className="container space-y-6">
         {header}
@@ -237,7 +240,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
         {receipt.comment && (
           <div className="sm:col-span-2 lg:col-span-4">
             <dt className="text-muted-foreground">{t('comment')}</dt>
-            <dd>{receipt.comment}</dd>
+            <dd>{localNote(receipt.comment, locale)}</dd>
           </div>
         )}
       </dl>
@@ -267,7 +270,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
                     </Link>
                     <span className="text-muted-foreground">
                       {' '}
-                      · {formatAttributes(l.variant.attributes)}
+                      · {formatAttributes(l.variant.attributes, locale)}
                     </span>
                   </td>
                   <td className="py-2 pr-4 whitespace-nowrap">

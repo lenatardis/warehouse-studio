@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { ArrowLeftRight, SearchX } from 'lucide-react';
 import { EmptyState } from '@/components/EmptyState';
 import { z } from 'zod';
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
 import { MovementReason } from '@/generated/prisma/enums';
 import type { Prisma } from '@/generated/prisma/client';
@@ -12,6 +12,8 @@ import { cn } from '@/lib/utils';
 import { endOfDay, startOfDay } from '@/lib/dates';
 import { MovementFilters } from './MovementFilters';
 import { cellHref } from '@/lib/cells';
+import { localName } from '@/lib/localized';
+import { localNote } from '@/lib/notes';
 import { getScope } from '@/lib/warehouses';
 
 const PAGE_SIZE = 50;
@@ -39,7 +41,7 @@ export default async function MovementsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const f = FiltersSchema.parse(await searchParams);
-  const scope = await getScope();
+  const [scope, locale] = await Promise.all([getScope(), getLocale()]);
   // Dates are Kyiv calendar days, and "to" includes the whole day.
   const where: Prisma.MovementWhereInput = {
     reason: f.reason,
@@ -77,7 +79,7 @@ export default async function MovementsPage({
         delta: true,
         reason: true,
         note: true,
-        createdBy: { select: { name: true } },
+        createdBy: { select: { name: true, nameUk: true } },
         actor: true,
         batchId: true,
         createdAt: true,
@@ -90,7 +92,7 @@ export default async function MovementsPage({
             variant: {
               select: {
                 attributes: true,
-                product: { select: { id: true, sku: true, uom: true } },
+                product: { select: { id: true, sku: true, name: true, nameUk: true, uom: true } },
               },
             },
           },
@@ -167,12 +169,13 @@ export default async function MovementsPage({
                     </td>
                     <td className="py-2 pr-4 whitespace-nowrap">{tr(m.reason)}</td>
                     <td className="py-2 pr-4">
-                      <Link href={`/products/${product.id}`} className="font-mono hover:underline">
-                        {product.sku}
+                      <Link href={`/products/${product.id}`} className="hover:underline">
+                        <span className="font-mono">{product.sku}</span> -{' '}
+                        {localName(product, locale)}
                       </Link>
                       <span className="text-muted-foreground">
                         {' '}
-                        · {formatAttributes(m.unit.variant.attributes)}
+                        · {formatAttributes(m.unit.variant.attributes, locale)}
                       </span>
                       <span className="block font-mono text-xs text-muted-foreground">
                         {t('lot', { lot: m.unit.lot.number })}
@@ -218,7 +221,7 @@ export default async function MovementsPage({
                             </Link>
                           )}
                           {partner && m.note && ' · '}
-                          {m.note}
+                          {localNote(m.note, locale)}
                         </>
                       )}
                     </td>

@@ -40,6 +40,8 @@ export const getSession = cache(async () => auth.api.getSession({ headers: await
 export type CurrentUser = {
   id: string;
   name: string;
+  /** Ukrainian display name, if any. */
+  nameUk: string | null;
   email: string;
   /** The role in effect: for the demo account, the one picked in "View as". */
   role: Role;
@@ -59,6 +61,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   let role: Role;
   let visitorId = id;
   let actor: string | null = null;
+  let nameUk: string | null = null;
   if (isDemo) {
     const jar = await cookies();
     const picked = jar.get(DEMO_ROLE_COOKIE)?.value;
@@ -69,10 +72,14 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       actor = visitor.animal;
     }
   } else {
-    const row = await prisma.user.findUnique({ where: { id }, select: { role: true } });
+    const row = await prisma.user.findUnique({
+      where: { id },
+      select: { role: true, nameUk: true },
+    });
     role = row?.role ?? 'STOREKEEPER';
+    nameUk = row?.nameUk ?? null;
   }
-  return { id, name, email, role, isDemo, visitorId, actor };
+  return { id, name, nameUk, email, role, isDemo, visitorId, actor };
 });
 
 /** The signed-in user; sends anyone else to the login page. */

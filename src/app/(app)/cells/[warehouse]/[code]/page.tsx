@@ -2,7 +2,9 @@ import Link from 'next/link';
 import { Printer } from 'lucide-react';
 import { userCan } from '@/lib/auth';
 import { notFound } from 'next/navigation';
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
+import { localName } from '@/lib/localized';
+import { localNote } from '@/lib/notes';
 import { prisma } from '@/lib/prisma';
 import { FILL_STEP_CLASS } from '@/lib/cells';
 import { cn } from '@/lib/utils';
@@ -26,7 +28,7 @@ export default async function CellPage({
       id: true,
       code: true,
       warehouseId: true,
-      warehouse: { select: { code: true, name: true } },
+      warehouse: { select: { code: true, name: true, nameUk: true } },
       capacity: true,
       storage: true,
       units: {
@@ -42,7 +44,7 @@ export default async function CellPage({
             select: {
               attributes: true,
               product: {
-                select: { id: true, sku: true, name: true, uom: true, storage: true },
+                select: { id: true, sku: true, name: true, nameUk: true, uom: true, storage: true },
               },
             },
           },
@@ -52,7 +54,7 @@ export default async function CellPage({
   });
   if (!cell) notFound();
 
-  const allowStock = await userCan('stock');
+  const [allowStock, locale] = await Promise.all([userCan('stock'), getLocale()]);
   const [movements, allCells, t, tc, tu, tr, tm, format] = await Promise.all([
     prisma.movement.findMany({
       where: { unit: { cellId: cell.id } },
@@ -112,7 +114,7 @@ export default async function CellPage({
             <StorageBadge storage={cell.storage} />
           </h1>
           <p className="text-sm text-muted-foreground">
-            {cell.warehouse.name} ·{' '}
+            {localName(cell.warehouse, locale)} ·{' '}
             {t('location', { aisle: view.aisle, rack: view.rack, shelf: view.shelf })}
           </p>
         </div>
@@ -189,10 +191,13 @@ export default async function CellPage({
                     <td className="py-2 pr-4">
                       <Link href={`/products/${u.variant.product.id}`} className="hover:underline">
                         <span className="font-mono">{u.variant.product.sku}</span>
-                        <span className="text-muted-foreground"> — {u.variant.product.name}</span>
+                        <span className="text-muted-foreground">
+                          {' '}
+                          - {localName(u.variant.product, locale)}
+                        </span>
                       </Link>
                     </td>
-                    <td className="py-2 pr-4">{formatAttributes(u.variant.attributes)}</td>
+                    <td className="py-2 pr-4">{formatAttributes(u.variant.attributes, locale)}</td>
                     <td className="py-2 pr-4">
                       <LotLabel id={u.lot.id} number={u.lot.number} expiresAt={u.lot.expiresAt} />
                     </td>
@@ -207,7 +212,7 @@ export default async function CellPage({
                           cellCode={cell.code}
                           warehouse={cell.warehouse.code}
                           sku={u.variant.product.sku}
-                          label={`${formatAttributes(u.variant.attributes)} · ${t('lot', { lot: u.lot.number })}`}
+                          label={`${formatAttributes(u.variant.attributes, locale)} · ${t('lot', { lot: u.lot.number })}`}
                           available={u.qty}
                           unit={tu(u.variant.product.uom)}
                           cells={moveTargets(u.variant.product.storage)}
@@ -267,7 +272,7 @@ export default async function CellPage({
                           {tm('transfer', { number: m.transfer.number })}
                         </Link>
                       ) : (
-                        m.note
+                        localNote(m.note, locale)
                       )}
                     </td>
                   </tr>

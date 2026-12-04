@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { userCan } from '@/lib/auth';
 import { getScope } from '@/lib/warehouses';
 import { loadTransferOptions } from '../data';
@@ -8,7 +8,7 @@ import { TransferEditor } from '../TransferEditor';
 export default async function NewTransferPage() {
   const [t, options, allowed, scope] = await Promise.all([
     getTranslations('Transfers'),
-    loadTransferOptions(),
+    getLocale().then(loadTransferOptions),
     userCan('stock'),
     getScope(),
   ]);

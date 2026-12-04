@@ -15,10 +15,13 @@ const initial: ActionState = { ok: false, message: '' };
 
 export function ProductItem({
   p,
+  label,
   category,
   editable,
 }: {
   p: P;
+  /** The name in the visitor's language. */
+  label: string;
   /** Translated category name. */
   category: string;
   editable: boolean;
@@ -63,7 +66,7 @@ export function ProductItem({
         <>
           <div className="flex flex-1 flex-wrap items-center gap-x-2 gap-y-1">
             <Link href={`/products/${p.id}`} className="hover:underline">
-              <span className="font-mono">{p.sku}</span> — {p.name}
+              <span className="font-mono">{p.sku}</span> - {label}
             </Link>
             <span className="text-xs text-muted-foreground">{category}</span>
             {p.rx && (

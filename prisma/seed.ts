@@ -73,7 +73,9 @@ const STORAGE: Record<Zone, Storage> = { A: 'ROOM', B: 'ROOM', C: 'ROOM', D: 'RO
 type WarehouseDef = {
   code: string;
   name: string;
+  nameUk: string;
   city: string;
+  cityUk: string;
   zones: Partial<Record<Zone, ZoneDef>>;
   /** Share of the catalogue it stocks, and its delivery/order sizes relative to the main one. */
   share: number;
@@ -84,7 +86,9 @@ const WAREHOUSES: WarehouseDef[] = [
   {
     code: 'KYIV',
     name: 'Kyiv main warehouse',
+    nameUk: 'Головний склад, Київ',
     city: 'Kyiv',
+    cityUk: 'Київ',
     share: 1,
     scale: 1,
     zones: {
@@ -100,7 +104,9 @@ const WAREHOUSES: WarehouseDef[] = [
     // by transfers from Kyiv.
     code: 'LVIV',
     name: 'Lviv branch',
+    nameUk: 'Філія у Львові',
     city: 'Lviv',
+    cityUk: 'Львів',
     share: 0.45,
     scale: 0.35,
     zones: {
@@ -138,6 +144,7 @@ type Attrs = Record<string, string | number>;
 type ProductDef = {
   sku: string;
   name: string;
+  nameUk: string;
   category: Category;
   zone: Zone;
   rx?: boolean;
@@ -159,6 +166,7 @@ const CATALOGUE: ProductDef[] = [
   // --- Zone A: over-the-counter medicines ---
   {
     sku: 'PARACETAMOL',
+    nameUk: 'Парацетамол',
     name: 'Paracetamol',
     category: 'MEDICINES',
     zone: 'A',
@@ -173,6 +181,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'NUROFEN',
+    nameUk: 'Нурофєн (ібупрофен)',
     name: 'Nurofen (ibuprofen)',
     category: 'MEDICINES',
     zone: 'A',
@@ -187,6 +196,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'CITRAMON',
+    nameUk: 'Цитрамон',
     name: 'Citramon',
     category: 'MEDICINES',
     zone: 'A',
@@ -198,6 +208,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'NO-SPA',
+    nameUk: 'Но-шпа (дротаверин)',
     name: 'No-Spa (drotaverine)',
     category: 'MEDICINES',
     zone: 'A',
@@ -209,6 +220,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'ANALGIN',
+    nameUk: 'Анальгін (метамізол)',
     name: 'Analgin (metamizole)',
     category: 'MEDICINES',
     zone: 'A',
@@ -220,6 +232,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'ASPIRIN-CARDIO',
+    nameUk: 'Аспірин Кардіо',
     name: 'Aspirin Cardio',
     category: 'MEDICINES',
     zone: 'A',
@@ -231,6 +244,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'VALIDOL',
+    nameUk: 'Валідол',
     name: 'Validol',
     category: 'MEDICINES',
     zone: 'A',
@@ -242,6 +256,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'CORVALOL',
+    nameUk: 'Корвалол',
     name: 'Corvalol',
     category: 'MEDICINES',
     zone: 'A',
@@ -256,6 +271,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'LORATADINE',
+    nameUk: 'Лоратадин',
     name: 'Loratadine',
     category: 'MEDICINES',
     zone: 'A',
@@ -267,6 +283,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'SMECTA',
+    nameUk: 'Смекта (діосмектит)',
     name: 'Smecta (diosmectite)',
     category: 'MEDICINES',
     zone: 'A',
@@ -281,6 +298,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'ENTEROSGEL',
+    nameUk: 'Ентеросгель',
     name: 'Enterosgel',
     category: 'MEDICINES',
     zone: 'A',
@@ -292,6 +310,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'MEZYM',
+    nameUk: 'Мезим форте (панкреатин)',
     name: 'Mezym forte (pancreatin)',
     category: 'MEDICINES',
     zone: 'A',
@@ -303,6 +322,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'LINEX',
+    nameUk: 'Лінекс',
     name: 'Linex',
     category: 'MEDICINES',
     zone: 'A',
@@ -317,6 +337,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'ACC',
+    nameUk: 'АЦЦ (ацетилцистеїн)',
     name: 'ACC (acetylcysteine)',
     category: 'MEDICINES',
     zone: 'A',
@@ -331,6 +352,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'AMBROXOL',
+    nameUk: 'Амброксол',
     name: 'Ambroxol',
     category: 'MEDICINES',
     zone: 'A',
@@ -342,6 +364,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'ACTIVATED-CHARCOAL',
+    nameUk: 'Вугілля активоване',
     name: 'Activated charcoal',
     category: 'MEDICINES',
     zone: 'A',
@@ -353,6 +376,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'DICLOFENAC-GEL',
+    nameUk: 'Диклофенак гель 1%',
     name: 'Diclofenac gel 1%',
     category: 'MEDICINES',
     zone: 'A',
@@ -369,6 +393,7 @@ const CATALOGUE: ProductDef[] = [
   // --- Zone B: prescription medicines and vitamins ---
   {
     sku: 'AMOXICILLIN',
+    nameUk: 'Амоксицилін',
     name: 'Amoxicillin',
     category: 'MEDICINES',
     zone: 'B',
@@ -381,6 +406,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'AUGMENTIN',
+    nameUk: 'Аугментин (амоксицилін/клавуланат)',
     name: 'Augmentin (amoxicillin/clavulanate)',
     category: 'MEDICINES',
     zone: 'B',
@@ -393,6 +419,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'AZITHROMYCIN',
+    nameUk: 'Азитроміцин',
     name: 'Azithromycin',
     category: 'MEDICINES',
     zone: 'B',
@@ -405,6 +432,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'CIPROFLOXACIN',
+    nameUk: 'Ципрофлоксацин',
     name: 'Ciprofloxacin',
     category: 'MEDICINES',
     zone: 'B',
@@ -417,6 +445,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'METFORMIN',
+    nameUk: 'Метформін',
     name: 'Metformin',
     category: 'MEDICINES',
     zone: 'B',
@@ -429,6 +458,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'BISOPROLOL',
+    nameUk: 'Бісопролол',
     name: 'Bisoprolol',
     category: 'MEDICINES',
     zone: 'B',
@@ -441,6 +471,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'AMLODIPINE',
+    nameUk: 'Амлодипін',
     name: 'Amlodipine',
     category: 'MEDICINES',
     zone: 'B',
@@ -453,6 +484,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'ATORVASTATIN',
+    nameUk: 'Аторвастатин',
     name: 'Atorvastatin',
     category: 'MEDICINES',
     zone: 'B',
@@ -465,6 +497,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'L-THYROXIN',
+    nameUk: 'L-тироксин (левотироксин)',
     name: 'L-Thyroxin (levothyroxine)',
     category: 'MEDICINES',
     zone: 'B',
@@ -477,6 +510,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'OMEPRAZOLE',
+    nameUk: 'Омепразол',
     name: 'Omeprazole',
     category: 'MEDICINES',
     zone: 'B',
@@ -488,6 +522,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'VIT-D3',
+    nameUk: 'Вітамін D3',
     name: 'Vitamin D3',
     category: 'VITAMINS',
     zone: 'B',
@@ -502,6 +537,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'MAGNE-B6',
+    nameUk: 'Магне-B6',
     name: 'Magne-B6',
     category: 'VITAMINS',
     zone: 'B',
@@ -513,6 +549,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'OMEGA-3',
+    nameUk: "Омега-3, риб'ячий жир",
     name: 'Omega-3 fish oil',
     category: 'VITAMINS',
     zone: 'B',
@@ -527,6 +564,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'VIT-C',
+    nameUk: 'Вітамін C',
     name: 'Vitamin C',
     category: 'VITAMINS',
     zone: 'B',
@@ -538,6 +576,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'SUPRADYN',
+    nameUk: 'Супрадин',
     name: 'Supradyn',
     category: 'VITAMINS',
     zone: 'B',
@@ -554,6 +593,7 @@ const CATALOGUE: ProductDef[] = [
   // --- Zone C: consumables and antiseptics (bulky, counted by the box) ---
   {
     sku: 'SYRINGE',
+    nameUk: 'Шприц одноразовий',
     name: 'Syringe, single use',
     category: 'CONSUMABLES',
     zone: 'C',
@@ -566,6 +606,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'GLOVES-NITRILE',
+    nameUk: 'Рукавички оглядові нітрилові',
     name: 'Nitrile examination gloves',
     category: 'CONSUMABLES',
     zone: 'C',
@@ -580,6 +621,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'MASK-3PLY',
+    nameUk: 'Маска медична тришарова',
     name: 'Medical face mask, 3-ply',
     category: 'CONSUMABLES',
     zone: 'C',
@@ -591,6 +633,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'GAUZE-BANDAGE',
+    nameUk: 'Бинт марлевий стерильний',
     name: 'Gauze bandage, sterile',
     category: 'CONSUMABLES',
     zone: 'C',
@@ -603,6 +646,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'IV-CATHETER',
+    nameUk: 'Канюля внутрішньовенна',
     name: 'IV cannula',
     category: 'CONSUMABLES',
     zone: 'C',
@@ -615,6 +659,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'CHLORHEXIDINE',
+    nameUk: 'Хлоргексидин 0,05%',
     name: 'Chlorhexidine 0.05%',
     category: 'ANTISEPTICS',
     zone: 'C',
@@ -626,6 +671,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'HYDROGEN-PEROXIDE',
+    nameUk: 'Перекис водню 3%',
     name: 'Hydrogen peroxide 3%',
     category: 'ANTISEPTICS',
     zone: 'C',
@@ -637,6 +683,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'ETHANOL-70',
+    nameUk: 'Спирт етиловий 70%',
     name: 'Ethyl alcohol 70%',
     category: 'ANTISEPTICS',
     zone: 'C',
@@ -648,6 +695,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'IODINE',
+    nameUk: 'Йоду розчин 5%',
     name: 'Iodine solution 5%',
     category: 'ANTISEPTICS',
     zone: 'C',
@@ -659,6 +707,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'SANITIZER',
+    nameUk: 'Антисептичний гель для рук',
     name: 'Hand sanitizer gel',
     category: 'ANTISEPTICS',
     zone: 'C',
@@ -670,6 +719,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'COTTON-PADS',
+    nameUk: 'Ватні диски',
     name: 'Cotton pads',
     category: 'HYGIENE',
     zone: 'C',
@@ -681,6 +731,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'COTTON-WOOL',
+    nameUk: 'Вата медична стерильна',
     name: 'Cotton wool, sterile',
     category: 'HYGIENE',
     zone: 'C',
@@ -694,6 +745,7 @@ const CATALOGUE: ProductDef[] = [
   // --- Zone D: devices and tests, mother & baby, dermocosmetics, orthopedics ---
   {
     sku: 'ACCU-CHEK-STRIPS',
+    nameUk: 'Тест-смужки Акку-Чек Актив',
     name: 'Accu-Chek Active test strips',
     category: 'DIAGNOSTICS',
     zone: 'D',
@@ -705,6 +757,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'THERMOMETER',
+    nameUk: 'Термометр електронний',
     name: 'Digital thermometer',
     category: 'DIAGNOSTICS',
     zone: 'D',
@@ -717,6 +770,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'OMRON-M2',
+    nameUk: 'Тонометр Omron M2',
     name: 'Omron M2 blood pressure monitor',
     category: 'DIAGNOSTICS',
     zone: 'D',
@@ -729,6 +783,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'PREGNANCY-TEST',
+    nameUk: 'Тест на вагітність',
     name: 'Pregnancy test',
     category: 'DIAGNOSTICS',
     zone: 'D',
@@ -741,6 +796,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'COVID-AG-TEST',
+    nameUk: 'Експрес-тест на антиген COVID-19',
     name: 'COVID-19 rapid antigen test',
     category: 'DIAGNOSTICS',
     zone: 'D',
@@ -753,6 +809,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'NAN-1',
+    nameUk: 'Дитяча суміш NAN Optipro 1',
     name: 'NAN Optipro 1 infant formula',
     category: 'MOTHER_BABY',
     zone: 'D',
@@ -764,6 +821,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'PAMPERS-ACTIVE',
+    nameUk: 'Підгузки Pampers Active Baby',
     name: 'Pampers Active Baby diapers',
     category: 'MOTHER_BABY',
     zone: 'D',
@@ -778,6 +836,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'BEPANTHEN',
+    nameUk: 'Бепантен мазь',
     name: 'Bepanthen ointment',
     category: 'MOTHER_BABY',
     zone: 'D',
@@ -792,6 +851,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'CICAPLAST-B5',
+    nameUk: 'Бальзам La Roche-Posay Cicaplast B5',
     name: 'La Roche-Posay Cicaplast Baume B5',
     category: 'DERMOCOSMETICS',
     zone: 'D',
@@ -803,6 +863,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'SENSIBIO-H2O',
+    nameUk: 'Міцелярна вода Bioderma Sensibio H2O',
     name: 'Bioderma Sensibio H2O micellar water',
     category: 'DERMOCOSMETICS',
     zone: 'D',
@@ -814,6 +875,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'PANTHENOL-SPRAY',
+    nameUk: 'Пантенол спрей',
     name: 'Panthenol spray',
     category: 'DERMOCOSMETICS',
     zone: 'D',
@@ -825,6 +887,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'KNEE-SUPPORT',
+    nameUk: 'Бандаж колінний еластичний',
     name: 'Elastic knee support',
     category: 'ORTHOPEDICS',
     zone: 'D',
@@ -837,6 +900,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'COMPRESSION-STOCKINGS',
+    nameUk: 'Панчохи компресійні, 1 клас',
     name: 'Compression stockings, class 1',
     category: 'ORTHOPEDICS',
     zone: 'D',
@@ -849,6 +913,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'ELASTIC-BANDAGE',
+    nameUk: 'Бинт еластичний',
     name: 'Elastic bandage',
     category: 'ORTHOPEDICS',
     zone: 'D',
@@ -863,6 +928,7 @@ const CATALOGUE: ProductDef[] = [
   // --- Zone K: cold chain, 2–8 °C ---
   {
     sku: 'INSULIN-GLARGINE',
+    nameUk: 'Інсулін гларгін',
     name: 'Insulin glargine',
     category: 'MEDICINES',
     zone: 'K',
@@ -875,6 +941,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'INSULIN-ASPART',
+    nameUk: 'Інсулін аспарт',
     name: 'Insulin aspart',
     category: 'MEDICINES',
     zone: 'K',
@@ -887,6 +954,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'VAXIGRIP-TETRA',
+    nameUk: 'Ваксігрип Тетра (вакцина від грипу)',
     name: 'Vaxigrip Tetra (influenza vaccine)',
     category: 'MEDICINES',
     zone: 'K',
@@ -900,6 +968,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'VIFERON',
+    nameUk: 'Віферон (інтерферон альфа-2b)',
     name: 'Viferon (interferon alfa-2b)',
     category: 'MEDICINES',
     zone: 'K',
@@ -914,6 +983,7 @@ const CATALOGUE: ProductDef[] = [
   },
   {
     sku: 'LACTOBACTERIN',
+    nameUk: 'Лактобактерин',
     name: 'Lactobacterin',
     category: 'MEDICINES',
     zone: 'K',
@@ -1123,6 +1193,7 @@ for (const [wh, warehouse] of WAREHOUSES.entries()) {
 
 type SupplierDef = {
   name: string;
+  nameUk: string;
   contact: string;
   currency: Currency;
   prefix: string;
@@ -1132,6 +1203,7 @@ type SupplierDef = {
 const SUPPLIERS: SupplierDef[] = [
   {
     name: 'Arnica Pharm Trade',
+    nameUk: 'Арніка Фарм Трейд',
     contact: 'orders@arnica-pharm.example',
     currency: 'UAH',
     prefix: 'APT',
@@ -1139,6 +1211,7 @@ const SUPPLIERS: SupplierDef[] = [
   },
   {
     name: 'Polissia Pharma Distribution',
+    nameUk: 'Полісся Фарма Дистрибуція',
     contact: '+380 44 000 0000',
     currency: 'UAH',
     prefix: 'PPD',
@@ -1146,6 +1219,7 @@ const SUPPLIERS: SupplierDef[] = [
   },
   {
     name: 'EuroMed Import',
+    nameUk: 'ЄвроМед Імпорт',
     contact: 'supply@euromed-import.example',
     currency: 'EUR',
     prefix: 'EMI',
@@ -1153,6 +1227,7 @@ const SUPPLIERS: SupplierDef[] = [
   },
   {
     name: 'Kalyna Medical Supply',
+    nameUk: 'Калина Медичне Постачання',
     contact: 'kalyna.medical@example.com',
     currency: 'UAH',
     prefix: 'KMS',
@@ -1160,6 +1235,7 @@ const SUPPLIERS: SupplierDef[] = [
   },
   {
     name: 'Sterilux Consumables',
+    nameUk: 'Стерилюкс Витратні Матеріали',
     contact: 'sales@sterilux.example',
     currency: 'USD',
     prefix: 'STX',
@@ -1264,7 +1340,7 @@ for (const doc of docs) doc.docTotal = total(doc.lines);
     unitPrice: priceIn('UAH', uahPrice[units[unitIdx]!.variantKey]!, 40),
   });
   doc.docTotal = total(doc.lines);
-  doc.comment = 'Posted twice by mistake — cancelled, see the original document.';
+  doc.comment = 'Posted twice by mistake - cancelled, see the original document.';
   units[unitIdx]!.moves.push(
     { delta: qty, reason: 'RECEIPT', daysAgo: 40, doc: docs.length },
     { delta: -qty, reason: 'RECEIPT_REVERSAL', daysAgo: 39, doc: docs.length },
@@ -1410,11 +1486,17 @@ const transfers: SimTransfer[] = [];
 // ---------------------------------------------------------------------------
 
 /** Create the account, or reset its name and password; returns its id. */
-async function upsertUser(name: string, email: string, password: string, role: Role) {
+async function upsertUser(
+  name: string,
+  nameUk: string | null,
+  email: string,
+  password: string,
+  role: Role,
+) {
   const user = await prisma.user.upsert({
     where: { email },
-    create: { id: crypto.randomUUID(), name, email, emailVerified: true, role },
-    update: { name, role },
+    create: { id: crypto.randomUUID(), name, nameUk, email, emailVerified: true, role },
+    update: { name, nameUk, role },
     select: { id: true },
   });
   const hash = await hashPassword(password);
@@ -1438,14 +1520,29 @@ async function upsertUser(name: string, email: string, password: string, role: R
   return user.id;
 }
 
+/**
+ * The owner's name in Ukrainian: ADMIN_NAME_UK if set, else a translation of
+ * the default name "Warehouse admin" (a real person's name stays as it is).
+ */
+const ownerNameUk = (name: string) =>
+  process.env.ADMIN_NAME_UK || (name === 'Warehouse admin' ? 'Адміністратор складу' : null);
+
 async function seedUsers() {
-  await upsertUser(DEMO_USER.name, DEMO_USER.email, DEMO_USER.password, 'STOREKEEPER');
+  await upsertUser(
+    DEMO_USER.name,
+    'Демо-відвідувач',
+    DEMO_USER.email,
+    DEMO_USER.password,
+    'STOREKEEPER',
+  );
   const { ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
   if (ADMIN_EMAIL && ADMIN_PASSWORD) {
     if (ADMIN_PASSWORD.length < 12)
       throw new Error('ADMIN_PASSWORD must be at least 12 characters');
+    const name = ADMIN_NAME || 'Admin';
     return upsertUser(
-      ADMIN_NAME || 'Admin',
+      name,
+      ownerNameUk(name),
       ADMIN_EMAIL.trim().toLowerCase(),
       ADMIN_PASSWORD,
       'ADMIN',
@@ -1457,13 +1554,16 @@ async function seedUsers() {
   const owner = await prisma.user.findFirst({
     where: { email: { not: DEMO_USER.email } },
     orderBy: { createdAt: 'asc' },
-    select: { id: true },
+    select: { id: true, name: true, nameUk: true },
   });
   if (!owner) {
     console.warn('  No owner account (set ADMIN_EMAIL / ADMIN_PASSWORD to create one).');
     return null;
   }
-  await prisma.user.update({ where: { id: owner.id }, data: { role: 'ADMIN' } });
+  await prisma.user.update({
+    where: { id: owner.id },
+    data: { role: 'ADMIN', nameUk: owner.nameUk ?? ownerNameUk(owner.name) },
+  });
   return owner.id;
 }
 
@@ -1478,9 +1578,10 @@ async function main() {
   );
 
   const products = await prisma.product.createManyAndReturn({
-    data: CATALOGUE.map(({ sku, name, category, rx, uom, zone }) => ({
+    data: CATALOGUE.map(({ sku, name, nameUk, category, rx, uom, zone }) => ({
       sku,
       name,
+      nameUk,
       category,
       rx: rx ?? false,
       storage: STORAGE[zone],
@@ -1499,7 +1600,13 @@ async function main() {
   });
 
   const warehouses = await prisma.warehouse.createManyAndReturn({
-    data: WAREHOUSES.map(({ code, name, city }) => ({ code, name, city })),
+    data: WAREHOUSES.map(({ code, name, nameUk, city, cityUk }) => ({
+      code,
+      name,
+      nameUk,
+      city,
+      cityUk,
+    })),
     select: { id: true },
   });
   const cells = await prisma.cell.createManyAndReturn({
@@ -1532,7 +1639,7 @@ async function main() {
   });
 
   const suppliers = await prisma.supplier.createManyAndReturn({
-    data: SUPPLIERS.map(({ name, contact }) => ({ name, contact })),
+    data: SUPPLIERS.map(({ name, nameUk, contact }) => ({ name, nameUk, contact })),
     select: { id: true },
   });
 

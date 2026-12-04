@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
+import { localName } from '@/lib/localized';
+import { localNote } from '@/lib/notes';
 import { Printer } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import { getByName } from '@/lib/by-name';
@@ -27,7 +29,15 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
         select: {
           attributes: true,
           product: {
-            select: { id: true, sku: true, name: true, uom: true, rx: true, storage: true },
+            select: {
+              id: true,
+              sku: true,
+              name: true,
+              nameUk: true,
+              uom: true,
+              rx: true,
+              storage: true,
+            },
           },
         },
       },
@@ -38,7 +48,11 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
           id: true,
           qty: true,
           cell: {
-            select: { id: true, code: true, warehouse: { select: { code: true, name: true } } },
+            select: {
+              id: true,
+              code: true,
+              warehouse: { select: { code: true, name: true, nameUk: true } },
+            },
           },
         },
       },
@@ -46,7 +60,7 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
   });
   if (!lot) notFound();
 
-  const [movements, inTransit, t, tm, tr, tu, format, byName] = await Promise.all([
+  const [movements, inTransit, t, tm, tr, tu, format, byName, locale] = await Promise.all([
     prisma.movement.findMany({
       where: { unit: { lotId: id } },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -57,7 +71,7 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
         reason: true,
         note: true,
         createdAt: true,
-        createdBy: { select: { name: true } },
+        createdBy: { select: { name: true, nameUk: true } },
         actor: true,
         receipt: { select: { id: true, number: true } },
         transfer: { select: { id: true, number: true } },
@@ -76,6 +90,7 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
     getTranslations('Units'),
     getFormatter(),
     getByName(),
+    getLocale(),
   ]);
   const product = lot.variant.product;
   const unit = tu(product.uom);
@@ -89,9 +104,10 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
           <h1 className="text-2xl font-semibold">{t('title', { lot: lot.number })}</h1>
           <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <Link href={`/products/${product.id}`} className="hover:underline">
-              <span className="font-mono text-foreground">{product.sku}</span> — {product.name}
+              <span className="font-mono text-foreground">{product.sku}</span> -{' '}
+              {localName(product, locale)}
             </Link>
-            <span>· {formatAttributes(lot.variant.attributes)}</span>
+            <span>· {formatAttributes(lot.variant.attributes, locale)}</span>
             <RxBadge rx={product.rx} />
             <StorageBadge storage={product.storage} />
           </p>
@@ -125,7 +141,9 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
                     href={cellHref(u.cell.warehouse.code, u.cell.code)}
                     className="inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm hover:bg-muted"
                   >
-                    <span className="text-muted-foreground">{u.cell.warehouse.name}</span>
+                    <span className="text-muted-foreground">
+                      {localName(u.cell.warehouse, locale)}
+                    </span>
                     <span className="font-mono">{u.cell.code}</span>
                     <span className="tabular-nums">
                       {format.number(u.qty)} {unit}
@@ -188,7 +206,7 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
                         {tm('transfer', { number: m.transfer.number })}
                       </Link>
                     ) : (
-                      m.note
+                      localNote(m.note, locale)
                     )}
                   </td>
                   <td className="py-2 whitespace-nowrap text-muted-foreground">

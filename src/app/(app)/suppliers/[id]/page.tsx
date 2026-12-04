@@ -1,7 +1,8 @@
 import { userCan } from '@/lib/auth';
+import { localName } from '@/lib/localized';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { outstanding } from '@/lib/payables';
 import { centsToNumber } from '@/lib/money';
 import { prisma } from '@/lib/prisma';
@@ -12,14 +13,16 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
 
-  const [t, format, supplier] = await Promise.all([
+  const [t, format, locale, supplier] = await Promise.all([
     getTranslations('Suppliers'),
     getFormatter(),
+    getLocale(),
     prisma.supplier.findUnique({
       where: { id },
       select: {
         id: true,
         name: true,
+        nameUk: true,
         contact: true,
         notes: true,
         receipts: { orderBy: [{ date: 'desc' }, { id: 'desc' }], select: receiptRowSelect },
@@ -38,7 +41,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
     <div className="container space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold">{supplier.name}</h1>
+          <h1 className="text-2xl font-semibold">{localName(supplier, locale)}</h1>
           <p className="text-sm text-muted-foreground tabular-nums">
             {owedText ? t('owedLine', { amount: owedText }) : t('nothingOwed')}
           </p>

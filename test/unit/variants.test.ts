@@ -43,12 +43,29 @@ describe('formatting', () => {
     expect(
       formatAttributes({ form: 'tablets', pack: 20, coating: 'film', strength: '500 mg' }),
     ).toBe('strength 500 mg · form tablets · pack 20 · coating film');
-    expect(formatAttributes({})).toBe('—');
-    expect(formatAttributes(null)).toBe('—');
+    expect(formatAttributes({})).toBe('-');
+    expect(formatAttributes(null)).toBe('-');
   });
 
   it('round-trips to editable pairs', () => {
     expect(toPairs({ max_current: '2 A' })).toEqual([{ key: 'max current', value: '2 A' }]);
     expect(toPairs(['not', 'an object'])).toEqual([]);
+  });
+});
+
+describe('in Ukrainian', () => {
+  it('translates attribute names, dosage forms and units, and keeps the rest as typed', () => {
+    expect(formatAttributes({ strength: '500 mg', form: 'coated tablets', pack: 20 }, 'uk')).toBe(
+      'дозування 500 мг · форма таблетки, вкриті оболонкою · упаковка 20',
+    );
+    expect(formatAttributes({ strength: '100 U/ml', pack: '5 × 3 ml' }, 'uk')).toBe(
+      'дозування 100 ОД/мл · упаковка 5 × 3 мл',
+    );
+    expect(formatAttributes({ size: 'M', max_current: '2 A' }, 'uk')).toBe(
+      'розмір M · max current 2 A',
+    );
+    expect(formatAttributes({ weight: '100 g', strength: '15 000 IU/ml' }, 'uk')).toBe(
+      'дозування 15 000 МО/мл · маса 100 г',
+    );
   });
 });

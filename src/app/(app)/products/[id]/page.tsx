@@ -1,7 +1,8 @@
 import { userCan } from '@/lib/auth';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
+import { localName } from '@/lib/localized';
 import { prisma } from '@/lib/prisma';
 import { formatAttributes, toPairs } from '@/lib/variants';
 import { LotLabel, RxBadge, StorageBadge } from '@/components/Badges';
@@ -20,6 +21,7 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
       id: true,
       sku: true,
       name: true,
+      nameUk: true,
       uom: true,
       category: true,
       rx: true,
@@ -52,7 +54,7 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
   });
   if (!product) notFound();
 
-  const editable = await userCan('catalog');
+  const [editable, locale] = await Promise.all([userCan('catalog'), getLocale()]);
   const [t, tc, tu, tcat, format] = await Promise.all([
     getTranslations('ProductPage'),
     getTranslations('Common'),
@@ -84,7 +86,7 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
     return {
       id: v.id,
       split: [...split],
-      label: formatAttributes(v.attributes),
+      label: formatAttributes(v.attributes, locale),
       pairs: toPairs(v.attributes),
       stocked,
       total,
@@ -101,8 +103,8 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold">
             <span className="font-mono">{product.sku}</span>
-            <span className="text-muted-foreground"> — </span>
-            {product.name}
+            <span className="text-muted-foreground"> - </span>
+            {localName(product, locale)}
           </h1>
           <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <span>{tcat(product.category)}</span>
@@ -240,6 +242,7 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
           id={product.id}
           sku={product.sku}
           name={product.name}
+          nameUk={product.nameUk ?? ''}
           category={product.category}
           storage={product.storage}
           uom={product.uom}

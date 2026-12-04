@@ -2,6 +2,7 @@ import 'server-only';
 import { prisma } from '@/lib/prisma';
 import { isoDate, today } from '@/lib/lots';
 import { formatAttributes } from '@/lib/variants';
+import { localName, NAMES } from '@/lib/localized';
 import type { Storage, UnitOfMeasure } from '@/generated/prisma/enums';
 
 export type StockOption = {
@@ -26,11 +27,11 @@ export type TransferOptions = {
   stock: StockOption[];
 };
 
-export async function loadTransferOptions(): Promise<TransferOptions> {
-  const [warehouses, units] = await Promise.all([
+export async function loadTransferOptions(locale = 'en'): Promise<TransferOptions> {
+  const [warehouseRows, units] = await Promise.all([
     prisma.warehouse.findMany({
       orderBy: { id: 'asc' },
-      select: { id: true, code: true, name: true },
+      select: { id: true, code: true, ...NAMES },
     }),
     prisma.unit.findMany({
       where: { qty: { gt: 0 }, cellId: { not: null }, lot: { expiresAt: { gte: today() } } },
@@ -49,7 +50,7 @@ export async function loadTransferOptions(): Promise<TransferOptions> {
     }),
   ]);
   return {
-    warehouses,
+    warehouses: warehouseRows.map((w) => ({ id: w.id, code: w.code, name: localName(w, locale) })),
     stock: units.flatMap((u) =>
       u.cell
         ? [
@@ -59,7 +60,7 @@ export async function loadTransferOptions(): Promise<TransferOptions> {
               cellId: u.cell.id,
               warehouseId: u.cell.warehouseId,
               sku: u.variant.product.sku,
-              variant: formatAttributes(u.variant.attributes),
+              variant: formatAttributes(u.variant.attributes, locale),
               lot: u.lot.number,
               expiresAt: isoDate(u.lot.expiresAt),
               cell: u.cell.code,

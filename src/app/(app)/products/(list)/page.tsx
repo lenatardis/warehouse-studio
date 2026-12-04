@@ -2,7 +2,8 @@ import { userCan } from '@/lib/auth';
 import Link from 'next/link';
 import { Package, SearchX } from 'lucide-react';
 import { EmptyState } from '@/components/EmptyState';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
+import { localName } from '@/lib/localized';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
 import { cn } from '@/lib/utils';
@@ -23,7 +24,11 @@ const SearchSchema = z.object({
 });
 
 export default async function Page({ searchParams }: { searchParams: Promise<Q> }) {
-  const [t, tcat] = await Promise.all([getTranslations('Products'), getTranslations('Category')]);
+  const [t, tcat, locale] = await Promise.all([
+    getTranslations('Products'),
+    getTranslations('Category'),
+    getLocale(),
+  ]);
   const sp = SearchSchema.parse(await searchParams);
   const q = sp.q ?? '';
   const { sort, dir, page, cat } = sp;
@@ -35,6 +40,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Q> 
           OR: [
             { sku: { contains: q, mode: 'insensitive' as const } },
             { name: { contains: q, mode: 'insensitive' as const } },
+            { nameUk: { contains: q, mode: 'insensitive' as const } },
           ],
         }
       : {}),
@@ -45,10 +51,19 @@ export default async function Page({ searchParams }: { searchParams: Promise<Q> 
     prisma.product.count({ where }),
     prisma.product.findMany({
       where,
-      orderBy: { [sort]: dir },
+      // Names sort in the language they're shown in.
+      orderBy: { [sort === 'name' && locale === 'uk' ? 'nameUk' : sort]: dir },
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
-      select: { id: true, sku: true, name: true, category: true, rx: true, storage: true },
+      select: {
+        id: true,
+        sku: true,
+        name: true,
+        nameUk: true,
+        category: true,
+        rx: true,
+        storage: true,
+      },
     }),
     prisma.product.groupBy({ by: ['category'], _count: { _all: true } }),
   ]);
@@ -107,7 +122,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Q> 
       ) : (
         <ul className="divide-y">
           {products.map((p) => (
-            <ProductItem key={p.id} p={p} category={tcat(p.category)} editable={editable} />
+            <ProductItem
+              key={p.id}
+              p={p}
+              label={localName(p, locale)}
+              category={tcat(p.category)}
+              editable={editable}
+            />
           ))}
         </ul>
       )}

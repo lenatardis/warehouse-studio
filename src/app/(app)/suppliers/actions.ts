@@ -21,11 +21,13 @@ async function parseSupplier(formData: FormData) {
   const parsed = z
     .object({
       name: z.string().trim().min(1, t('nameRequired')).max(120),
+      nameUk: optionalText(120),
       contact: optionalText(200),
       notes: optionalText(1000),
     })
     .safeParse({
       name: formData.get('name') ?? '',
+      nameUk: formData.get('nameUk') ?? '',
       contact: formData.get('contact') ?? '',
       notes: formData.get('notes') ?? '',
     });

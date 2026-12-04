@@ -1,22 +1,25 @@
 import { userCan } from '@/lib/auth';
+import { localName } from '@/lib/localized';
 import { Truck } from 'lucide-react';
 import { EmptyState } from '@/components/EmptyState';
 import Link from 'next/link';
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
 import { outstanding } from '@/lib/payables';
 import { centsToNumber } from '@/lib/money';
 import { SupplierForm } from '../SupplierForm';
 
 export default async function SuppliersPage() {
-  const [t, format, suppliers, posted] = await Promise.all([
+  const [t, format, locale, suppliers, posted] = await Promise.all([
     getTranslations('Suppliers'),
     getFormatter(),
+    getLocale(),
     prisma.supplier.findMany({
       orderBy: { name: 'asc' },
       select: {
         id: true,
         name: true,
+        nameUk: true,
         contact: true,
         _count: { select: { receipts: true } },
         receipts: { orderBy: { date: 'desc' }, take: 1, select: { date: true } },
@@ -62,17 +65,17 @@ export default async function SuppliersPage() {
                 <tr key={s.id} className="border-b last:border-0">
                   <td className="py-2 pr-4">
                     <Link href={`/suppliers/${s.id}`} className="font-medium hover:underline">
-                      {s.name}
+                      {localName(s, locale)}
                     </Link>
                   </td>
-                  <td className="py-2 pr-4 text-muted-foreground">{s.contact ?? '—'}</td>
+                  <td className="py-2 pr-4 text-muted-foreground">{s.contact ?? '-'}</td>
                   <td className="py-2 pr-4 text-right tabular-nums">{s._count.receipts}</td>
                   <td className="py-2 pr-4 text-right whitespace-nowrap tabular-nums">
                     {[...owedBySupplier(s.id)]
                       .map(([currency, cents]) =>
                         format.number(centsToNumber(cents), { style: 'currency', currency }),
                       )
-                      .join(' + ') || '—'}
+                      .join(' + ') || '-'}
                   </td>
                   <td className="py-2 text-right whitespace-nowrap tabular-nums">
                     {s.receipts[0]
@@ -80,7 +83,7 @@ export default async function SuppliersPage() {
                           dateStyle: 'medium',
                           timeZone: 'UTC',
                         })
-                      : '—'}
+                      : '-'}
                   </td>
                 </tr>
               ))}

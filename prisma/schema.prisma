@@ -38,6 +38,8 @@ model Product {
   id        Int           @id @default(autoincrement())
   sku       String        @unique
   name      String
+  /// Ukrainian name, shown when the UI is in Ukrainian (falls back to `name`).
+  nameUk    String?
   category  Category      @default(MEDICINES)
   /// Prescription-only medicine.
   rx        Boolean       @default(false)
@@ -88,7 +90,10 @@ model Warehouse {
   /// Short code used in URLs and labels, e.g. "KYIV".
   code         String     @unique
   name         String
+  /// Ukrainian name and city, shown when the UI is in Ukrainian.
+  nameUk       String?
   city         String
+  cityUk       String?
   cells        Cell[]
   receipts     Receipt[]
   transfersOut Transfer[] @relation("TransferFrom")
@@ -178,6 +183,8 @@ model Movement {
 model Supplier {
   id        Int       @id @default(autoincrement())
   name      String    @unique
+  /// Ukrainian name, shown when the UI is in Ukrainian (falls back to `name`).
+  nameUk    String?
   contact   String?
   notes     String?
   createdAt DateTime  @default(now())
@@ -321,6 +328,8 @@ model User {
   id            String     @id
   role          Role       @default(STOREKEEPER)
   name          String
+  /// Ukrainian display name, shown when the UI is in Ukrainian (falls back to `name`).
+  nameUk        String?
   email         String     @unique
   emailVerified Boolean    @default(false)
   image         String?

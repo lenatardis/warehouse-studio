@@ -28,13 +28,77 @@ const rank = (key: string) => {
 const ordered = (attributes: object) =>
   Object.entries(attributes).sort(([a], [b]) => rank(a) - rank(b));
 
-/** `{ strength: "500 mg", form: "tablets", pack: "20" }` → `strength 500 mg · form tablets · pack 20` */
-export function formatAttributes(attributes: unknown): string {
-  if (!attributes || typeof attributes !== 'object' || Array.isArray(attributes)) return '—';
-  const parts = ordered(attributes).map(
-    ([key, value]) => `${key.replace(/_/g, ' ')} ${String(value)}`,
-  );
-  return parts.length ? parts.join(' · ') : '—';
+// Attribute names and common values in Ukrainian. Attributes are data typed
+// in English; the Ukrainian UI shows them through this dictionary, and
+// anything it doesn't know is shown as typed.
+const UK_KEYS: Record<string, string> = {
+  strength: 'дозування',
+  dose: 'доза',
+  form: 'форма',
+  volume: "об'єм",
+  weight: 'маса',
+  size: 'розмір',
+  pack: 'упаковка',
+  gauge: 'калібр',
+  tip: 'наконечник',
+  cuff: 'манжета',
+  format: 'формат',
+  sample: 'зразок',
+  coating: 'оболонка',
+};
+const UK_VALUES: Record<string, string> = {
+  tablets: 'таблетки',
+  'coated tablets': 'таблетки, вкриті оболонкою',
+  'enteric tablets': 'кишковорозчинні таблетки',
+  'effervescent tablets': 'шипучі таблетки',
+  'sublingual tablets': 'сублінгвальні таблетки',
+  capsules: 'капсули',
+  syrup: 'сироп',
+  'suspension for children': 'суспензія для дітей',
+  'oral drops': 'краплі оральні',
+  sachets: 'саше',
+  'oral paste': 'паста оральна',
+  gel: 'гель',
+  'pre-filled pens': 'шприц-ручки',
+  'pre-filled syringe': 'попередньо заповнений шприц',
+  suppositories: 'супозиторії',
+  lyophilisate: 'ліофілізат',
+  rigid: 'жорсткий',
+  flexible: 'гнучкий',
+  strip: 'тест-смужка',
+  midstream: 'струминний',
+  'nasal swab': 'мазок з носа',
+  film: 'плівкова',
+};
+/** Units inside values: "500 mg" → "500 мг", "5 × 3 ml" → "5 × 3 мл". */
+const UK_UNITS: [RegExp, string][] = [
+  [/\bU\/ml\b/g, 'ОД/мл'],
+  [/\bmcg\b/g, 'мкг'],
+  [/\bmg\b/g, 'мг'],
+  [/\bml\b/g, 'мл'],
+  [/\bIU\b/g, 'МО'],
+  [/\bunits\b/g, 'ОД'],
+  [/\bvials\b/g, 'флаконів'],
+  [/\bcm\b/g, 'см'],
+  [/\bm\b/g, 'м'],
+  [/\bg\b/g, 'г'],
+];
+const ukValue = (value: string) =>
+  UK_VALUES[value] ?? UK_UNITS.reduce((v, [unit, uk]) => v.replace(unit, uk), value);
+
+/**
+ * `{ strength: "500 mg", form: "tablets", pack: "20" }` →
+ * `strength 500 mg · form tablets · pack 20`, or in Ukrainian
+ * `дозування 500 мг · форма таблетки · упаковка 20`.
+ */
+export function formatAttributes(attributes: unknown, locale = 'en'): string {
+  if (!attributes || typeof attributes !== 'object' || Array.isArray(attributes)) return '-';
+  const uk = locale === 'uk';
+  const parts = ordered(attributes).map(([key, value]) => {
+    const k = uk ? (UK_KEYS[key] ?? key.replace(/_/g, ' ')) : key.replace(/_/g, ' ');
+    return `${k} ${uk ? ukValue(String(value)) : String(value)}`;
+  });
+  return parts.length ? parts.join(' · ') : '-';
 }
 
 /** Attributes from the database as editable key/value pairs. */

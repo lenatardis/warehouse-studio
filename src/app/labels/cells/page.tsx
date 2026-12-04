@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
+import { localName } from '@/lib/localized';
 import { Snowflake } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import { requireUser } from '@/lib/auth';
@@ -37,10 +38,11 @@ export default async function CellLabelsPage({
     orderBy: { code: 'asc' },
     select: { code: true, storage: true },
   });
-  const [t, tc, origin] = await Promise.all([
+  const [t, tc, origin, locale] = await Promise.all([
     getTranslations('Labels'),
     getTranslations('Cells'),
     getOrigin(),
+    getLocale(),
   ]);
 
   const labels = await Promise.all(
@@ -54,7 +56,7 @@ export default async function CellLabelsPage({
             <div className="text-[7pt] leading-tight">
               {tc('aisle', { aisle: a })} · {tc('rack', { rack })} · {tc('shelf', { shelf })}
             </div>
-            <div className="text-[7pt] leading-tight">{warehouse.name}</div>
+            <div className="text-[7pt] leading-tight">{localName(warehouse, locale)}</div>
             {c.storage === 'COLD' && (
               <div className="inline-flex items-center gap-[1mm] rounded-sm border border-black px-[1mm] text-[8pt] font-bold">
                 <Snowflake aria-hidden className="size-[3mm]" />
@@ -72,7 +74,7 @@ export default async function CellLabelsPage({
   if (code) params.code = code;
   return (
     <LabelSheets
-      title={t('cellsTitle', { warehouse: warehouse.name })}
+      title={t('cellsTitle', { warehouse: localName(warehouse, locale) })}
       back={code ? `/cells/${warehouse.code}/${code}` : '/cells'}
       labels={labels}
       skip={skip}

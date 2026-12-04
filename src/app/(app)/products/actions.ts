@@ -75,6 +75,12 @@ export async function updateProduct(_prev: ActionState, formData: FormData): Pro
       storage: z.enum(Storage).optional(),
       uom: z.enum(UnitOfMeasure).optional(),
       rx: z.boolean().optional(),
+      nameUk: z
+        .string()
+        .trim()
+        .max(200)
+        .transform((v) => v || null)
+        .optional(),
     })
     .safeParse({
       id: formData.get('id'),
@@ -85,6 +91,7 @@ export async function updateProduct(_prev: ActionState, formData: FormData): Pro
         storage: formData.get('storage'),
         uom: formData.get('uom'),
         rx: formData.get('rx') === 'on',
+        nameUk: String(formData.get('nameUk') ?? ''),
       }),
     });
   if (!parsed.success) {

@@ -160,7 +160,14 @@ export function ReceiptEditor({
   /** Lines from a CSV file: replaces blank lines, keeps the ones already filled in. */
   const importCsv = async (file: File) => {
     setNotice(null);
-    const result = importReceiptLines(await file.text(), options);
+    // English variant labels (as files spell them), and only this warehouse's cells.
+    const result = importReceiptLines(await file.text(), {
+      products: options.products.map((p) => ({
+        sku: p.sku,
+        variants: p.variants.map((v) => ({ id: v.id, label: v.csvLabel })),
+      })),
+      cells: warehouseCells,
+    });
     if (!result.ok) {
       setCsvProblems(result.problems);
       return;
@@ -477,7 +484,7 @@ export function ReceiptEditor({
                         >
                           <option value="">{t('chooseVariant')}</option>
                           {options.products.map((p) => (
-                            <optgroup key={p.sku} label={`${p.sku} — ${p.name}`}>
+                            <optgroup key={p.sku} label={`${p.sku} - ${p.name}`}>
                               {p.variants.map((v) => (
                                 <option key={v.id} value={v.id}>
                                   {p.sku} · {v.label}
@@ -622,7 +629,7 @@ export function ReceiptEditor({
                       <td className="py-2 pt-4 pr-2 text-right whitespace-nowrap tabular-nums">
                         {lineCents[i] !== null && lineCents[i] !== undefined
                           ? money(lineCents[i])
-                          : '—'}
+                          : '-'}
                       </td>
                       <td className="py-2 pt-3">
                         <button
@@ -696,7 +703,7 @@ export function ReceiptEditor({
         </div>
         <div className="flex justify-between gap-4">
           <span className="text-muted-foreground">{t('docTotalShort')}</span>
-          <span>{docCents === null ? '—' : money(docCents)}</span>
+          <span>{docCents === null ? '-' : money(docCents)}</span>
         </div>
         {docCents !== null && docCents !== linesTotal && (
           <div className="flex justify-between gap-4 font-medium text-rose-700">

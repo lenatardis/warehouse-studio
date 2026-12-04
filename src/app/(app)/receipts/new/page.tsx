@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { userCan } from '@/lib/auth';
 import { loadEditorOptions, todayInKyiv } from '../data';
 import { ReceiptEditor } from '../ReceiptEditor';
@@ -8,7 +8,7 @@ import { getScope } from '@/lib/warehouses';
 export default async function NewReceiptPage() {
   const [t, options, allowed, scope] = await Promise.all([
     getTranslations('Receipt'),
-    loadEditorOptions(),
+    getLocale().then(loadEditorOptions),
     userCan('receipts'),
     getScope(),
   ]);

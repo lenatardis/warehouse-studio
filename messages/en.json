@@ -34,7 +34,8 @@
     "rxLong": "Prescription-only medicine (Rx)",
     "category": "Category",
     "storage": "Storage",
-    "uom": "Counted in"
+    "uom": "Counted in",
+    "nameUk": "Name in Ukrainian"
   },
   "Search": {
     "label": "Search",
@@ -217,7 +218,8 @@
     "emptyText": "Add the companies you buy from; receipts are recorded against them.",
     "owed": "Owed",
     "owedLine": "Owed: {amount}",
-    "nothingOwed": "Nothing owed"
+    "nothingOwed": "Nothing owed",
+    "nameUk": "Name in Ukrainian"
   },
   "Receipts": {
     "title": "Receipts",
@@ -331,9 +333,9 @@
       "lotInvalid": "Line {n}: enter the lot number (letters, digits, - / .)",
       "expiryInvalid": "Line {n}: enter the expiry date",
       "expiredLines": "Can’t post: expired goods on {lines, select, other {line(s) {lines}}}. Expired goods aren’t accepted.",
-      "storageLines": "Can’t post: wrong storage condition — {lines}.",
+      "storageLines": "Can’t post: wrong storage condition - {lines}.",
       "storageLine": "line {n} into {cell} needs {storage, select, COLD {a 2–8 °C cell} other {a room-temperature cell}}",
-      "lotExpiryMismatch": "Can’t post: one lot number, one expiry date — {lines}.",
+      "lotExpiryMismatch": "Can’t post: one lot number, one expiry date - {lines}.",
       "lotExpiryLine": "line {n}: lot {lot} is on record until {date}",
       "warehouseRequired": "Choose the warehouse receiving the goods",
       "wrongWarehouse": "Can’t post: lines {lines} go into cells of another warehouse."
@@ -408,7 +410,7 @@
       "invalidQty": "Enter a whole quantity above 0",
       "sameCell": "Choose a different cell",
       "noteRequired": "Give a reason for the adjustment",
-      "notFound": "This stock no longer exists — reload the page",
+      "notFound": "This stock no longer exists - reload the page",
       "insufficient": "Not enough stock: only {available} in this cell",
       "overCapacity": "Not enough room in {cell}: {free} free",
       "failed": "Something went wrong, nothing was changed",
@@ -570,7 +572,8 @@
       "tooMany": "Too many attempts. Wait a minute and try again.",
       "failed": "Couldn’t sign in. Try again.",
       "demoUnavailable": "The demo account isn’t available right now. Try again later."
-    }
+    },
+    "demoName": "Demo visitor"
   },
   "Payments": {
     "title": "Payments to the supplier",
@@ -752,13 +755,13 @@
       "noLines": "Add at least one line before shipping",
       "invalidQty": "Lines {lines}: the quantity must be a whole number above 0",
       "wrongSource": "Lines {lines}: that stock is in another warehouse",
-      "insufficient": "Can’t ship: not enough stock — {lines}.",
+      "insufficient": "Can’t ship: not enough stock - {lines}.",
       "insufficientLine": "line {n}: lot {lot} in {cell} has {available}",
-      "expired": "Can’t ship expired goods — {lines}.",
+      "expired": "Can’t ship expired goods - {lines}.",
       "expiredLine": "line {n}: lot {lot} expired {date}",
       "cellRequired": "Lines {lines}: choose a destination cell",
       "wrongDestination": "Lines {lines}: the cell isn’t in the destination warehouse",
-      "storageMismatch": "Wrong storage condition — {lines}.",
+      "storageMismatch": "Wrong storage condition - {lines}.",
       "storageLine": "line {n} into {cell} needs {storage, select, COLD {a 2–8 °C cell} other {a room-temperature cell}}",
       "overCapacity": "Not enough room in {cells}.",
       "overCapacityCell": "{code} (free {free}, incoming {incoming})",

@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { localName } from '@/lib/localized';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import type { Currency, ReceiptStatus } from '@/generated/prisma/enums';
 import { ReceiptStatusBadge } from '@/components/ReceiptStatusBadge';
 import { PaymentStatusBadge } from '@/components/PaymentStatusBadge';
@@ -14,7 +15,7 @@ export type ReceiptRow = {
   currency: Currency;
   exchangeRate: DecimalLike;
   docTotal: DecimalLike;
-  supplier: { id: number; name: string };
+  supplier: { id: number; name: string; nameUk: string | null };
   warehouse: { code: string };
   _count: { lines: number };
   payments: { amount: DecimalLike }[];
@@ -29,7 +30,7 @@ export const receiptRowSelect = {
   currency: true,
   exchangeRate: true,
   docTotal: true,
-  supplier: { select: { id: true, name: true } },
+  supplier: { select: { id: true, name: true, nameUk: true } },
   warehouse: { select: { code: true } },
   _count: { select: { lines: true } },
   payments: { select: { amount: true } },
@@ -42,7 +43,11 @@ export async function ReceiptsTable({
   receipts: ReceiptRow[];
   showSupplier?: boolean;
 }) {
-  const [t, format] = await Promise.all([getTranslations('Receipts'), getFormatter()]);
+  const [t, format, locale] = await Promise.all([
+    getTranslations('Receipts'),
+    getFormatter(),
+    getLocale(),
+  ]);
   const money = (cents: bigint, currency: string) =>
     format.number(centsToNumber(cents), { style: 'currency', currency });
 
@@ -80,7 +85,7 @@ export async function ReceiptsTable({
                 {showSupplier && (
                   <td className="py-2 pr-4">
                     <Link href={`/suppliers/${r.supplier.id}`} className="hover:underline">
-                      {r.supplier.name}
+                      {localName(r.supplier, locale)}
                     </Link>
                     <span className="ml-1.5 text-xs text-muted-foreground">
                       → {r.warehouse.code}
@@ -96,7 +101,7 @@ export async function ReceiptsTable({
                       status={paymentStatus(r.docTotal, sumPaidCents(r.payments))}
                     />
                   ) : (
-                    <span className="text-muted-foreground">—</span>
+                    <span className="text-muted-foreground">-</span>
                   )}
                 </td>
                 <td className="py-2 pr-4 text-right">{r._count.lines}</td>

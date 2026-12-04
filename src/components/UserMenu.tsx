@@ -1,13 +1,20 @@
 import { LogOut, UserRound } from 'lucide-react';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
+import { localName } from '@/lib/localized';
 import { logout } from '@/app/login/actions';
 import type { CurrentUser } from '@/lib/auth';
 import { RoleSwitch } from './RoleSwitch';
 
 /** Who is signed in, and the sign-out button (bottom of the sidebar / drawer). */
 export async function UserMenu({ user }: { user: CurrentUser }) {
-  const { name, email } = user;
-  const [t, tr] = await Promise.all([getTranslations('Login'), getTranslations('Roles')]);
+  const { email } = user;
+  const [t, tr, locale] = await Promise.all([
+    getTranslations('Login'),
+    getTranslations('Roles'),
+    getLocale(),
+  ]);
+  // The shared demo account's name is part of the UI; everyone else's is theirs.
+  const name = user.isDemo ? t('demoName') : localName(user, locale);
   return (
     <div className="space-y-3 border-t pt-3">
       {user.isDemo ? (

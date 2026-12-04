@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
+import { localName } from '@/lib/localized';
+import { localNote } from '@/lib/notes';
 import { prisma } from '@/lib/prisma';
 import { userCan } from '@/lib/auth';
 import { getByName } from '@/lib/by-name';
@@ -28,10 +30,10 @@ export default async function TransferPage({ params }: { params: Promise<{ id: s
       createdAt: true,
       shippedAt: true,
       receivedAt: true,
-      createdBy: { select: { name: true } },
+      createdBy: { select: { name: true, nameUk: true } },
       actor: true,
-      from: { select: { code: true, name: true } },
-      to: { select: { code: true, name: true } },
+      from: { select: { code: true, name: true, nameUk: true } },
+      to: { select: { code: true, name: true, nameUk: true } },
       lines: {
         orderBy: { position: 'asc' },
         select: {
@@ -61,12 +63,13 @@ export default async function TransferPage({ params }: { params: Promise<{ id: s
   });
   if (!transfer) notFound();
 
-  const [t, tu, format, canStock, byName] = await Promise.all([
+  const [t, tu, format, canStock, byName, locale] = await Promise.all([
     getTranslations('Transfers'),
     getTranslations('Units'),
     getFormatter(),
     userCan('stock'),
     getByName(),
+    getLocale(),
   ]);
   const when = (d: Date) => format.dateTime(d, { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -78,7 +81,7 @@ export default async function TransferPage({ params }: { params: Promise<{ id: s
           <TransferStatusBadge status={transfer.status} />
         </h1>
         <p className="text-sm text-muted-foreground">
-          {transfer.from.name} → {transfer.to.name} ·{' '}
+          {localName(transfer.from, locale)} → {localName(transfer.to, locale)} ·{' '}
           {t('createdBy', {
             date: when(transfer.createdAt),
             who: byName(transfer.createdBy, transfer.actor),
@@ -86,7 +89,7 @@ export default async function TransferPage({ params }: { params: Promise<{ id: s
           {transfer.shippedAt && <> · {t('shippedOn', { date: when(transfer.shippedAt) })}</>}
           {transfer.receivedAt && <> · {t('receivedOn', { date: when(transfer.receivedAt) })}</>}
         </p>
-        {transfer.comment && <p className="text-sm">{transfer.comment}</p>}
+        {transfer.comment && <p className="text-sm">{localNote(transfer.comment, locale)}</p>}
       </div>
       <Link
         href="/transfers"
@@ -99,7 +102,7 @@ export default async function TransferPage({ params }: { params: Promise<{ id: s
 
   // ----- Draft: editable -----
   if (transfer.status === 'DRAFT' && canStock) {
-    const options = await loadTransferOptions();
+    const options = await loadTransferOptions(locale);
     return (
       <div className="container space-y-6">
         {header}
@@ -166,7 +169,7 @@ export default async function TransferPage({ params }: { params: Promise<{ id: s
                       </Link>
                       <span className="text-muted-foreground">
                         {' '}
-                        · {formatAttributes(l.lot.variant.attributes)}
+                        · {formatAttributes(l.lot.variant.attributes, locale)}
                       </span>
                     </td>
                     <td className="py-2 pr-4">
@@ -183,7 +186,7 @@ export default async function TransferPage({ params }: { params: Promise<{ id: s
                         </Link>
                       ) : (
                         <span className="text-muted-foreground">
-                          {transfer.status === 'SHIPPED' ? t('inTransit') : '—'}
+                          {transfer.status === 'SHIPPED' ? t('inTransit') : '-'}
                         </span>
                       )}
                     </td>
@@ -201,7 +204,7 @@ export default async function TransferPage({ params }: { params: Promise<{ id: s
       {destination && (
         <ReceiveForm
           transferId={transfer.id}
-          to={transfer.to.name}
+          to={localName(transfer.to, locale)}
           cells={destination}
           lines={transfer.lines.map((l) => ({
             id: l.id,

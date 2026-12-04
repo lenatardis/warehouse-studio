@@ -6,13 +6,21 @@
 import 'server-only';
 import { cache } from 'react';
 import { cookies } from 'next/headers';
+import { getLocale } from 'next-intl/server';
 import { prisma } from './prisma';
+import { localCity, localName } from './localized';
 
 export const WAREHOUSE_COOKIE = 'warehouse';
 /** Cookie value for "all warehouses together". */
 export const ALL = 'ALL';
 
-export type WarehouseInfo = { id: number; code: string; name: string; city: string };
+export type WarehouseInfo = {
+  id: number;
+  code: string;
+  /** In the visitor's language. */
+  name: string;
+  city: string;
+};
 
 export type Scope = {
   warehouses: WarehouseInfo[];
@@ -21,13 +29,20 @@ export type Scope = {
 };
 
 export const getScope = cache(async (): Promise<Scope> => {
-  const [warehouses, jar] = await Promise.all([
+  const [rows, jar, locale] = await Promise.all([
     prisma.warehouse.findMany({
       orderBy: { id: 'asc' },
-      select: { id: true, code: true, name: true, city: true },
+      select: { id: true, code: true, name: true, nameUk: true, city: true, cityUk: true },
     }),
     cookies(),
+    getLocale(),
   ]);
+  const warehouses = rows.map((w) => ({
+    id: w.id,
+    code: w.code,
+    name: localName(w, locale),
+    city: localCity(w, locale),
+  }));
   const picked = jar.get(WAREHOUSE_COOKIE)?.value;
   if (picked === ALL) return { warehouses, current: null };
   // No choice yet (or a warehouse that no longer exists): the main one, the first.

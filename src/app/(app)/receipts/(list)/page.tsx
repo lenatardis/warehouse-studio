@@ -1,10 +1,11 @@
 import { userCan } from '@/lib/auth';
+import { localName } from '@/lib/localized';
 import Link from 'next/link';
 import { PackagePlus, SearchX } from 'lucide-react';
 import { EmptyState } from '@/components/EmptyState';
 import { z } from 'zod';
 import { getScope } from '@/lib/warehouses';
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
 import { ReceiptStatus } from '@/generated/prisma/enums';
 import type { Prisma } from '@/generated/prisma/client';
@@ -48,7 +49,12 @@ export default async function ReceiptsPage({
   const [t, format, suppliers, total, receipts, posted] = await Promise.all([
     getTranslations('Receipts'),
     getFormatter(),
-    prisma.supplier.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }),
+    prisma.supplier
+      .findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true, nameUk: true } })
+      .then(async (rows) => {
+        const locale = await getLocale();
+        return rows.map((s) => ({ id: s.id, name: localName(s, locale) }));
+      }),
     prisma.receipt.count({ where }),
     prisma.receipt.findMany({
       where,

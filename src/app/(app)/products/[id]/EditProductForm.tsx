@@ -18,6 +18,7 @@ export function EditProductForm({
   id,
   sku,
   name,
+  nameUk,
   category,
   storage,
   uom,
@@ -26,6 +27,7 @@ export function EditProductForm({
   id: number;
   sku: string;
   name: string;
+  nameUk: string;
   category: Category;
   storage: Storage;
   uom: UnitOfMeasure;
@@ -72,6 +74,11 @@ export function EditProductForm({
         <div className="grid gap-2">
           <Label htmlFor="name">{t('name')}</Label>
           <Input id="name" name="name" defaultValue={name} />
+        </div>
+
+        <div className="grid gap-2">
+          <Label htmlFor="nameUk">{tp('nameUk')}</Label>
+          <Input id="nameUk" name="nameUk" defaultValue={nameUk} lang="uk" />
         </div>
 
         <div className="grid gap-4 sm:grid-cols-[1fr_1.4fr_0.8fr]">
