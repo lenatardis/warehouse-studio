@@ -20,7 +20,7 @@ export default async function setup() {
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
   try {
     await db.$executeRawUnsafe(
-      'TRUNCATE "Activity", "Presence", "Payment", "Movement", "ReceiptLine", "Receipt", "Supplier", "Unit", "Lot", "Cell", "Variant", "Product", "Session", "Account", "User" RESTART IDENTITY CASCADE',
+      'TRUNCATE "Activity", "Presence", "Payment", "Movement", "TransferLine", "Transfer", "ReceiptLine", "Receipt", "Supplier", "Unit", "Lot", "Cell", "Warehouse", "Variant", "Product", "Session", "Account", "User" RESTART IDENTITY CASCADE',
     );
     await db.supplier.create({ data: { name: 'E2E Pharma' } });
     await db.product.create({
@@ -30,10 +30,17 @@ export default async function setup() {
         variants: { create: [{ attributes: { strength: '500 mg' } }] },
       },
     });
+    const [main, branch] = await db.warehouse.createManyAndReturn({
+      data: [
+        { code: 'MAIN', name: 'E2E main', city: 'Kyiv' },
+        { code: 'BRANCH', name: 'E2E branch', city: 'Lviv' },
+      ],
+    });
     await db.cell.createMany({
       data: [
-        { code: 'E-01-01', capacity: 100 },
-        { code: 'E-01-02', capacity: 100 },
+        { warehouseId: main!.id, code: 'E-01-01', capacity: 100 },
+        { warehouseId: main!.id, code: 'E-01-02', capacity: 100 },
+        { warehouseId: branch!.id, code: 'E-01-01', capacity: 100 },
       ],
     });
     await db.user.create({

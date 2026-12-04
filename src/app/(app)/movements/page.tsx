@@ -11,6 +11,8 @@ import { formatAttributes } from '@/lib/variants';
 import { cn } from '@/lib/utils';
 import { endOfDay, startOfDay } from '@/lib/dates';
 import { MovementFilters } from './MovementFilters';
+import { cellHref } from '@/lib/cells';
+import { getScope } from '@/lib/warehouses';
 
 const PAGE_SIZE = 50;
 const isoDate = z.iso.date().optional().catch(undefined);
@@ -37,6 +39,7 @@ export default async function MovementsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const f = FiltersSchema.parse(await searchParams);
+  const scope = await getScope();
   // Dates are Kyiv calendar days, and "to" includes the whole day.
   const where: Prisma.MovementWhereInput = {
     reason: f.reason,
@@ -45,7 +48,7 @@ export default async function MovementsPage({
       ...(f.to && { lt: endOfDay(f.to) }),
     },
     unit: {
-      ...(f.cell && { cell: { code: f.cell } }),
+      cell: { warehouseId: scope.current?.id, code: f.cell },
       // SKU or lot number: a lot search lists everything that happened to one
       // batch, which is how a recall is traced.
       ...(f.q && {
@@ -79,9 +82,10 @@ export default async function MovementsPage({
         batchId: true,
         createdAt: true,
         receipt: { select: { id: true, number: true } },
+        transfer: { select: { id: true, number: true } },
         unit: {
           select: {
-            cell: { select: { code: true } },
+            cell: { select: { code: true, warehouse: { select: { code: true } } } },
             lot: { select: { number: true } },
             variant: {
               select: {
@@ -93,7 +97,12 @@ export default async function MovementsPage({
         },
       },
     }),
-    prisma.cell.findMany({ orderBy: { code: 'asc' }, select: { code: true } }),
+    prisma.cell.findMany({
+      where: { warehouseId: scope.current?.id },
+      distinct: ['code'],
+      orderBy: { code: 'asc' },
+      select: { code: true },
+    }),
   ]);
 
   // The other half of each MOVE on this page, to show "from" / "to".
@@ -172,9 +181,10 @@ export default async function MovementsPage({
                     <td className="py-2 pr-4 whitespace-nowrap">
                       {m.unit.cell && (
                         <Link
-                          href={`/cells/${m.unit.cell.code}`}
+                          href={cellHref(m.unit.cell.warehouse.code, m.unit.cell.code)}
                           className="font-mono hover:underline"
                         >
+                          {!scope.current && `${m.unit.cell.warehouse.code} · `}
                           {m.unit.cell.code}
                         </Link>
                       )}
@@ -193,10 +203,17 @@ export default async function MovementsPage({
                         <Link href={`/receipts/${m.receipt.id}`} className="hover:underline">
                           {t('receipt', { number: m.receipt.number })}
                         </Link>
+                      ) : m.transfer ? (
+                        <Link href={`/transfers/${m.transfer.id}`} className="hover:underline">
+                          {t('transfer', { number: m.transfer.number })}
+                        </Link>
                       ) : (
                         <>
-                          {partner && (
-                            <Link href={`/cells/${partner}`} className="hover:underline">
+                          {partner && m.unit.cell && (
+                            <Link
+                              href={cellHref(m.unit.cell.warehouse.code, partner)}
+                              className="hover:underline"
+                            >
                               {t(m.delta < 0 ? 'toCell' : 'fromCell', { cell: partner })}
                             </Link>
                           )}

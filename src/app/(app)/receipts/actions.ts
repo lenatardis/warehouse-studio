@@ -21,6 +21,8 @@ export type ReceiptActionState = { ok: boolean; message: string; id?: number; ve
 export type ReceiptInput = {
   id?: number;
   supplierId: string;
+  /** The warehouse receiving the goods. */
+  warehouseId: string;
   number: string;
   date: string;
   currency: Currency;
@@ -56,6 +58,7 @@ function receiptSchema(t: T) {
         .number({ error: t('supplierRequired') })
         .int()
         .positive(t('supplierRequired')),
+      warehouseId: z.coerce.number().int().positive(t('warehouseRequired')),
       number: z.string().trim().min(1, t('numberRequired')).max(50),
       date: z.iso.date(t('dateInvalid')),
       currency: z.enum(Currency),
@@ -234,6 +237,8 @@ export async function postReceiptAction(id: number, version?: string): Promise<R
         };
       case 'EXPIRED':
         return { ok: false, message: t('expiredLines', { lines: e.positions.join(', ') }) };
+      case 'WRONG_WAREHOUSE':
+        return { ok: false, message: t('wrongWarehouse', { lines: e.positions.join(', ') }) };
       case 'STORAGE_MISMATCH':
         return {
           ok: false,

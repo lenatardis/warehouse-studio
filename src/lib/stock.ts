@@ -8,8 +8,11 @@
  *
  * Stock is kept per lot (batch) per cell. The pharmacy rules:
  * - expired stock can't be picked (only moved to quarantine or written off);
- * - FEFO: a pick must take the lot that expires first, if one is in stock;
- * - goods only go into cells with their storage condition (room / cold chain).
+ * - FEFO: a pick must take the lot that expires first, if one is in stock in
+ *   the same warehouse;
+ * - goods only go into cells with their storage condition (room / cold chain);
+ * - a move stays inside one warehouse: between warehouses, stock travels on a
+ *   transfer document (see transfers.ts).
  */
 import { randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient, Storage } from '@/generated/prisma/client';
@@ -27,7 +30,8 @@ export type StockError =
   | { code: 'EXPIRED'; expiresAt: string }
   /** An earlier-expiring lot of the same variant is in stock: pick that one first. */
   | { code: 'FEFO'; lot: string; cell: string; expiresAt: string }
-  | { code: 'STORAGE_MISMATCH'; cell: string; storage: Storage };
+  | { code: 'STORAGE_MISMATCH'; cell: string; storage: Storage }
+  | { code: 'OTHER_WAREHOUSE'; cell: string };
 
 export type StockResult = { ok: true } | { ok: false; error: StockError };
 
@@ -40,14 +44,19 @@ async function lockCells(tx: Tx, cellIds: number[]) {
   await tx.$queryRaw`SELECT id FROM "Cell" WHERE id = ANY(${ids}) ORDER BY id FOR UPDATE`;
   // A separate statement, so it sees stock committed while we waited for the
   // locks (each statement reads the database as of its own start).
-  const rows = await tx.$queryRaw<{ id: number; code: string; storage: Storage; free: bigint }[]>`
-    SELECT c.id, c.code, c.storage,
+  const rows = await tx.$queryRaw<
+    { id: number; code: string; storage: Storage; warehouseId: number; free: bigint }[]
+  >`
+    SELECT c.id, c.code, c.storage, c."warehouseId",
            c.capacity - COALESCE((SELECT SUM(u.qty) FROM "Unit" u WHERE u."cellId" = c.id), 0) AS free
     FROM "Cell" c
     WHERE c.id = ANY(${ids})
     ORDER BY c.id`;
   return new Map(
-    rows.map((r) => [r.id, { code: r.code, storage: r.storage, free: Number(r.free) }]),
+    rows.map((r) => [
+      r.id,
+      { code: r.code, storage: r.storage, warehouseId: r.warehouseId, free: Number(r.free) },
+    ]),
   );
 }
 
@@ -75,12 +84,14 @@ async function lockUnit(tx: Tx, lotId: number, cellId: number) {
 }
 
 /**
- * The lot FEFO says to pick before this one: same variant, in stock, not
- * expired, expiring strictly earlier. Null if this lot is the right one.
+ * The lot FEFO says to pick before this one: same variant, in stock in the
+ * same warehouse, not expired, expiring strictly earlier. Null if this lot is
+ * the right one.
  */
 export async function earlierLot(
   tx: Tx,
   lot: { id: number; variantId: number; expiresAt: Date },
+  warehouseId: number,
   now: Date = today(),
 ) {
   const rows = await tx.$queryRaw<{ number: string; expiresAt: Date; cell: string }[]>`
@@ -89,6 +100,7 @@ export async function earlierLot(
     JOIN "Lot" l ON l.id = u."lotId"
     JOIN "Cell" c ON c.id = u."cellId"
     WHERE u."variantId" = ${lot.variantId} AND u.qty > 0 AND l.id <> ${lot.id}
+      AND c."warehouseId" = ${warehouseId}
       AND l."expiresAt" >= ${now}::date AND l."expiresAt" < ${lot.expiresAt}::date
     ORDER BY l."expiresAt", c.code
     LIMIT 1`;
@@ -115,7 +127,11 @@ export async function pickStock(
     if (unit.qty < input.qty) return fail({ code: 'INSUFFICIENT', available: unit.qty });
     const now = today();
     if (lot.expiresAt < now) return fail({ code: 'EXPIRED', expiresAt: isoDate(lot.expiresAt) });
-    const first = await earlierLot(tx, lot, now);
+    const cell = await tx.cell.findUniqueOrThrow({
+      where: { id: input.cellId },
+      select: { warehouseId: true },
+    });
+    const first = await earlierLot(tx, lot, cell.warehouseId, now);
     if (first)
       return fail({
         code: 'FEFO',
@@ -159,7 +175,10 @@ export async function moveStock(
     if (!lot) return fail({ code: 'NOT_FOUND' });
     const cells = await lockCells(tx, [input.fromCellId, input.toCellId]);
     const target = cells.get(input.toCellId);
-    if (!target || !cells.has(input.fromCellId)) return fail({ code: 'NOT_FOUND' });
+    const from = cells.get(input.fromCellId);
+    if (!target || !from) return fail({ code: 'NOT_FOUND' });
+    if (target.warehouseId !== from.warehouseId)
+      return fail({ code: 'OTHER_WAREHOUSE', cell: target.code });
 
     const source = await lockUnit(tx, lot.id, input.fromCellId);
     if (!source) return fail({ code: 'NOT_FOUND' });

@@ -5,6 +5,7 @@ import { getFormatter, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
 import { formatAttributes, toPairs } from '@/lib/variants';
 import { LotLabel, RxBadge, StorageBadge } from '@/components/Badges';
+import { cellHref } from '@/lib/cells';
 import { EditProductForm } from './EditProductForm';
 import { VariantActions, VariantDialog } from './VariantEditor';
 
@@ -32,11 +33,15 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
           _count: { select: { receiptLines: true } },
           units: {
             // The lot to pick first (FEFO) on top.
-            orderBy: [{ lot: { expiresAt: 'asc' } }, { cell: { code: 'asc' } }],
+            orderBy: [
+              { cell: { warehouseId: 'asc' } },
+              { lot: { expiresAt: 'asc' } },
+              { cell: { code: 'asc' } },
+            ],
             select: {
               id: true,
               qty: true,
-              cell: { select: { code: true } },
+              cell: { select: { code: true, warehouse: { select: { code: true } } } },
               lot: { select: { number: true, expiresAt: true } },
               _count: { select: { movements: true } },
             },
@@ -72,8 +77,13 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
           : v._count.receiptLines > 0
             ? t('blockedReceipts')
             : null;
+    // Total per warehouse, in warehouse order.
+    const split = new Map<string, number>();
+    for (const u of stocked)
+      if (u.cell) split.set(u.cell.warehouse.code, (split.get(u.cell.warehouse.code) ?? 0) + u.qty);
     return {
       id: v.id,
+      split: [...split],
       label: formatAttributes(v.attributes),
       pairs: toPairs(v.attributes),
       stocked,
@@ -164,9 +174,12 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
                             <li key={u.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
                               {u.cell ? (
                                 <Link
-                                  href={`/cells/${u.cell.code}`}
+                                  href={cellHref(u.cell.warehouse.code, u.cell.code)}
                                   className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 whitespace-nowrap hover:bg-muted"
                                 >
+                                  <span className="text-xs text-muted-foreground">
+                                    {u.cell.warehouse.code}
+                                  </span>
                                   <span className="font-mono">{u.cell.code}</span>
                                   <span className="text-muted-foreground tabular-nums">
                                     {qty(u.qty)}
@@ -188,6 +201,11 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
                     </td>
                     <td className="py-2 pr-4 text-right font-medium whitespace-nowrap tabular-nums">
                       {qty(v.total)}
+                      {v.split.length > 1 && (
+                        <span className="block text-xs font-normal text-muted-foreground">
+                          {v.split.map(([w, n]) => `${w} ${format.number(n)}`).join(' · ')}
+                        </span>
+                      )}
                     </td>
                     <td className="py-2">
                       {editable && (

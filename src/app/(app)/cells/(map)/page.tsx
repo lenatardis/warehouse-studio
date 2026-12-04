@@ -1,5 +1,6 @@
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { averageFill } from '@/lib/cells';
+import { getScope } from '@/lib/warehouses';
 import { StorageBadge } from '@/components/Badges';
 import { CellTile, FillLegend, StatusBadge } from '../CellParts';
 import { loadCells, type CellView } from '../data';
@@ -9,6 +10,7 @@ const uniqueSorted = (values: number[], dir: 1 | -1) =>
 
 async function Aisle({ aisle, cells }: { aisle: string; cells: CellView[] }) {
   const t = await getTranslations('Cells');
+  const id = `${cells[0]?.warehouse ?? ''}-${aisle}`;
   const racks = uniqueSorted(
     cells.map((c) => c.rack),
     1,
@@ -23,8 +25,8 @@ async function Aisle({ aisle, cells }: { aisle: string; cells: CellView[] }) {
   const pad = (n: number) => String(n).padStart(2, '0');
 
   return (
-    <section aria-labelledby={`aisle-${aisle}`} className="space-y-3">
-      <h2 id={`aisle-${aisle}`} className="flex items-baseline gap-3">
+    <section aria-labelledby={`aisle-${id}`} className="space-y-3">
+      <h2 id={`aisle-${id}`} className="flex items-baseline gap-3">
         <span className="text-lg font-semibold">{t('aisle', { aisle })}</span>
         <span className="text-sm text-muted-foreground">{t('aisleStats', { avg })}</span>
         {cells[0] && <StorageBadge storage={cells[0].storage} className="self-center" />}
@@ -88,8 +90,10 @@ async function CellTable({ cells }: { cells: CellView[] }) {
           </thead>
           <tbody className="tabular-nums">
             {cells.map((c) => (
-              <tr key={c.code} className="border-b last:border-0">
-                <td className="py-1.5 pr-4 font-mono">{c.code}</td>
+              <tr key={`${c.warehouse}/${c.code}`} className="border-b last:border-0">
+                <td className="py-1.5 pr-4 font-mono">
+                  {c.warehouse} · {c.code}
+                </td>
                 <td className="py-1.5 pr-4">{tst(c.storage)}</td>
                 <td className="py-1.5 pr-4 text-right">{c.pct}%</td>
                 <td className="py-1.5 pr-4 text-right">{format.number(c.qty)}</td>
@@ -117,10 +121,18 @@ async function CellTable({ cells }: { cells: CellView[] }) {
 }
 
 export default async function CellsPage() {
-  const [t, cells] = await Promise.all([getTranslations('Cells'), loadCells()]);
+  const scope = await getScope();
+  const [t, cells] = await Promise.all([getTranslations('Cells'), loadCells(scope.current?.id)]);
 
-  const aisles = new Map<string, CellView[]>();
-  for (const cell of cells) aisles.set(cell.aisle, [...(aisles.get(cell.aisle) ?? []), cell]);
+  // Warehouse → aisle → cells. One warehouse shows its aisles; "all" shows
+  // each warehouse under its own heading.
+  const shown = scope.current ? [scope.current] : scope.warehouses;
+  const groups = shown.map((w) => {
+    const aisles = new Map<string, CellView[]>();
+    for (const cell of cells.filter((c) => c.warehouse === w.code))
+      aisles.set(cell.aisle, [...(aisles.get(cell.aisle) ?? []), cell]);
+    return { warehouse: w, aisles };
+  });
 
   const nearlyFull = cells.filter((c) => c.status === 'nearlyFull' || c.status === 'full').length;
   const empty = cells.filter((c) => c.status === 'empty').length;
@@ -129,7 +141,13 @@ export default async function CellsPage() {
     <div className="container space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold">{t('title')}</h1>
+          <h1 className="text-2xl font-semibold">
+            {t('title')}
+            <span className="text-muted-foreground">
+              {' · '}
+              {scope.current ? scope.current.name : t('allWarehouses')}
+            </span>
+          </h1>
           <p className="text-sm text-muted-foreground">
             {t('subtitle', { cells: cells.length, full: nearlyFull, empty })}
           </p>
@@ -137,8 +155,18 @@ export default async function CellsPage() {
         <FillLegend />
       </div>
 
-      {[...aisles].map(([aisle, list]) => (
-        <Aisle key={aisle} aisle={aisle} cells={list} />
+      {groups.map(({ warehouse, aisles }) => (
+        <div key={warehouse.code} className="space-y-8">
+          {!scope.current && (
+            <h2 className="border-b pb-2 text-xl font-semibold">
+              {warehouse.name}{' '}
+              <span className="text-sm font-normal text-muted-foreground">{warehouse.city}</span>
+            </h2>
+          )}
+          {[...aisles].map(([aisle, list]) => (
+            <Aisle key={aisle} aisle={aisle} cells={list} />
+          ))}
+        </div>
       ))}
 
       <CellTable cells={cells} />

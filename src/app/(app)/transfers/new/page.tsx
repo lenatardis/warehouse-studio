@@ -1,0 +1,44 @@
+import Link from 'next/link';
+import { getTranslations } from 'next-intl/server';
+import { userCan } from '@/lib/auth';
+import { getScope } from '@/lib/warehouses';
+import { loadTransferOptions } from '../data';
+import { TransferEditor } from '../TransferEditor';
+
+export default async function NewTransferPage() {
+  const [t, options, allowed, scope] = await Promise.all([
+    getTranslations('Transfers'),
+    loadTransferOptions(),
+    userCan('stock'),
+    getScope(),
+  ]);
+  // From the warehouse being shown (the main one when showing all), to the next one.
+  const from = scope.current ?? scope.warehouses[0];
+  const to = scope.warehouses.find((w) => w.id !== from?.id);
+  return (
+    <div className="container space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold">{t('titleNew')}</h1>
+        <Link
+          href="/transfers"
+          className="inline-flex h-9 items-center rounded-md border bg-background px-3 text-sm"
+        >
+          {t('back')}
+        </Link>
+      </div>
+      {!allowed || !from || !to ? (
+        <p className="text-sm text-muted-foreground">{t('notAllowed')}</p>
+      ) : (
+        <TransferEditor
+          options={options}
+          initial={{
+            fromWarehouseId: String(from.id),
+            toWarehouseId: String(to.id),
+            comment: '',
+            lines: [{ key: 'first', stock: '', qty: '' }],
+          }}
+        />
+      )}
+    </div>
+  );
+}

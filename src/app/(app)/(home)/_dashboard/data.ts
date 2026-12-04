@@ -4,7 +4,8 @@ import { prisma } from '@/lib/prisma';
 import { averageFill, parseCellCode } from '@/lib/cells';
 import { TIME_ZONE } from '@/lib/dates';
 import { loadCells } from '@/app/(app)/cells/data';
-import type { MovementReason, UnitOfMeasure } from '@/generated/prisma/client';
+import { Prisma, type MovementReason, type UnitOfMeasure } from '@/generated/prisma/client';
+import type { Scope } from '@/lib/warehouses';
 import { EXPIRING_SOON_DAYS, today } from '@/lib/lots';
 
 /** A variant with less than this in stock (in its own unit) counts as low. */
@@ -21,6 +22,8 @@ export type WeekActivity = {
   moved: number;
   adjusted: number;
   reversed: number;
+  /** Transfer lines shipped or received. */
+  transferred: number;
   total: number;
 };
 
@@ -43,6 +46,7 @@ export type ExpiringItem = {
   lot: string;
   expiresAt: Date;
   cell: string;
+  warehouse: string;
   qty: number;
 };
 
@@ -54,7 +58,7 @@ type MovementRow = {
   createdAt: Date;
   receipt: { id: number; number: string } | null;
   unit: {
-    cell: { code: string } | null;
+    cell: { code: string; warehouse: { code: string } } | null;
     variant: { attributes: unknown; product: { id: number; sku: string; uom: UnitOfMeasure } };
   };
 };
@@ -65,6 +69,7 @@ export type Operation = Omit<MovementRow, 'unit' | 'batchId'> & {
   cell: string | null;
   /** For a move: the cell the stock went to (`cell` is where it came from). */
   toCell: string | null;
+  warehouse: string | null;
 };
 
 function toOperations(rows: MovementRow[]): Operation[] {
@@ -80,6 +85,7 @@ function toOperations(rows: MovementRow[]): Operation[] {
       variant: m.unit.variant,
       cell: m.unit.cell?.code ?? null,
       toCell: null,
+      warehouse: m.unit.cell?.warehouse.code ?? null,
     };
     if (m.reason !== 'MOVE' || !m.batchId) {
       ops.push(base);
@@ -100,7 +106,10 @@ function toOperations(rows: MovementRow[]): Operation[] {
   return ops;
 }
 
-export async function loadDashboard() {
+export async function loadDashboard(scope: Scope) {
+  const warehouseId = scope.current?.id;
+  // SQL condition on a cell alias `c`: in the current warehouse (nothing for "all").
+  const inScope = warehouseId ? Prisma.sql`AND c."warehouseId" = ${warehouseId}` : Prisma.empty;
   const now = today();
   const soonUntil = new Date(now.getTime() + EXPIRING_SOON_DAYS * 24 * 3600 * 1000);
   const [
@@ -115,11 +124,13 @@ export async function loadDashboard() {
     expiring,
     expiryCounts,
     latest,
+    transit,
+    perWarehouse,
   ] = await Promise.all([
-    loadCells(),
+    loadCells(warehouseId),
     prisma.product.count(),
     prisma.variant.count(),
-    prisma.receipt.count({ where: { status: 'DRAFT' } }),
+    prisma.receipt.count({ where: { status: 'DRAFT', warehouseId } }),
     prisma.receipt.findMany({
       where: { status: 'POSTED' },
       select: {
@@ -132,8 +143,10 @@ export async function loadDashboard() {
     prisma.$queryRaw<{ uom: UnitOfMeasure; qty: number }[]>`
         SELECT p.uom, COALESCE(SUM(u.qty), 0)::int AS qty
         FROM "Unit" u
+        JOIN "Cell" c ON c.id = u."cellId"
         JOIN "Variant" v ON v.id = u."variantId"
         JOIN "Product" p ON p.id = v."productId"
+        WHERE true ${inScope}
         GROUP BY p.uom
         ORDER BY p.uom`,
     prisma.$queryRaw<(LowStockItem & { matches: number })[]>`
@@ -142,7 +155,8 @@ export async function loadDashboard() {
                (COUNT(*) OVER ())::int AS matches
         FROM "Variant" v
         JOIN "Product" p ON p.id = v."productId"
-        LEFT JOIN "Unit" u ON u."variantId" = v.id
+        LEFT JOIN ("Unit" u JOIN "Cell" c ON c.id = u."cellId" ${inScope})
+          ON u."variantId" = v.id
         GROUP BY v.id, p.id
         HAVING COALESCE(SUM(u.qty), 0) < ${LOW_STOCK}
         ORDER BY qty, p.sku, v.id
@@ -162,9 +176,12 @@ export async function loadDashboard() {
                COUNT(m.id) FILTER (WHERE m.reason = 'PICK')::int AS picked,
                COUNT(m.id) FILTER (WHERE m.reason = 'MOVE' AND m.delta > 0)::int AS moved,
                COUNT(m.id) FILTER (WHERE m.reason = 'ADJUST')::int AS adjusted,
-               COUNT(m.id) FILTER (WHERE m.reason = 'RECEIPT_REVERSAL')::int AS reversed
+               COUNT(m.id) FILTER (WHERE m.reason = 'RECEIPT_REVERSAL')::int AS reversed,
+               COUNT(m.id) FILTER (WHERE m.reason IN ('TRANSFER_OUT', 'TRANSFER_IN'))::int AS transferred
         FROM weeks w
-        LEFT JOIN "Movement" m
+        LEFT JOIN ("Movement" m
+                   JOIN "Unit" mu ON mu.id = m."unitId"
+                   JOIN "Cell" c ON c.id = mu."cellId" ${inScope})
           ON date_trunc('week', (m."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${TIME_ZONE})::date = w.week
         GROUP BY w.week
         ORDER BY w.week`,
@@ -172,22 +189,24 @@ export async function loadDashboard() {
     // sell first, return to the supplier, or move to quarantine.
     prisma.$queryRaw<ExpiringItem[]>`
         SELECT u.id AS "unitId", p.id AS "productId", p.sku, p.uom, v.attributes,
-               l.number AS lot, l."expiresAt", c.code AS cell, u.qty
+               l.number AS lot, l."expiresAt", c.code AS cell, w.code AS warehouse, u.qty
         FROM "Unit" u
         JOIN "Lot" l ON l.id = u."lotId"
         JOIN "Variant" v ON v.id = u."variantId"
         JOIN "Product" p ON p.id = v."productId"
         JOIN "Cell" c ON c.id = u."cellId"
-        WHERE u.qty > 0 AND l."expiresAt" <= ${soonUntil}::date
+        JOIN "Warehouse" w ON w.id = c."warehouseId"
+        WHERE u.qty > 0 AND l."expiresAt" <= ${soonUntil}::date ${inScope}
         ORDER BY l."expiresAt", p.sku, c.code
         LIMIT 10`,
     prisma.$queryRaw<{ expired: number; soon: number; rows: number }[]>`
         SELECT COUNT(*)::int AS rows,
                COUNT(DISTINCT l.id) FILTER (WHERE l."expiresAt" < ${now}::date)::int AS expired,
                COUNT(DISTINCT l.id) FILTER (WHERE l."expiresAt" >= ${now}::date)::int AS soon
-        FROM "Unit" u JOIN "Lot" l ON l.id = u."lotId"
-        WHERE u.qty > 0 AND l."expiresAt" <= ${soonUntil}::date`,
+        FROM "Unit" u JOIN "Lot" l ON l.id = u."lotId" JOIN "Cell" c ON c.id = u."cellId"
+        WHERE u.qty > 0 AND l."expiresAt" <= ${soonUntil}::date ${inScope}`,
     prisma.movement.findMany({
+      where: { unit: { cell: { warehouseId } } },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       // Enough rows for 8 operations even when they're all moves (2 rows each).
       take: 16,
@@ -200,7 +219,7 @@ export async function loadDashboard() {
         receipt: { select: { id: true, number: true } },
         unit: {
           select: {
-            cell: { select: { code: true } },
+            cell: { select: { code: true, warehouse: { select: { code: true } } } },
             variant: {
               select: {
                 attributes: true,
@@ -211,11 +230,40 @@ export async function loadDashboard() {
         },
       },
     }),
+    // Shipped, not yet received: going to or coming from this warehouse.
+    prisma.transferLine.aggregate({
+      where: {
+        transfer: {
+          status: 'SHIPPED',
+          ...(warehouseId && {
+            OR: [{ fromWarehouseId: warehouseId }, { toWarehouseId: warehouseId }],
+          }),
+        },
+      },
+      _sum: { qty: true },
+      _count: { transferId: true },
+    }),
+    // Stock and expired lots per warehouse, for the "all warehouses" breakdown.
+    prisma.$queryRaw<{ warehouseId: number; uom: UnitOfMeasure; qty: number; expired: number }[]>`
+        SELECT c."warehouseId", p.uom, COALESCE(SUM(u.qty), 0)::int AS qty,
+               COUNT(DISTINCT l.id) FILTER (WHERE l."expiresAt" < ${now}::date)::int AS expired
+        FROM "Unit" u
+        JOIN "Cell" c ON c.id = u."cellId"
+        JOIN "Lot" l ON l.id = u."lotId"
+        JOIN "Variant" v ON v.id = u."variantId"
+        JOIN "Product" p ON p.id = v."productId"
+        WHERE u.qty > 0
+        GROUP BY c."warehouseId", p.uom`,
   ]);
 
-  const aisles = [...new Set(cells.map((c) => parseCellCode(c.code).aisle))].sort().map((aisle) => {
-    const inAisle = cells.filter((c) => c.aisle === aisle);
+  // Aisles per warehouse, in warehouse order (aisle letters repeat across warehouses).
+  const keys = [...new Set(cells.map((c) => `${c.warehouse}/${parseCellCode(c.code).aisle}`))];
+  const aisles = keys.map((key) => {
+    const [warehouse = '', aisle = ''] = key.split('/');
+    const inAisle = cells.filter((c) => c.warehouse === warehouse && c.aisle === aisle);
     return {
+      key,
+      warehouse,
       aisle,
       cells: inAisle.length,
       fill: averageFill(inAisle),
@@ -247,7 +295,7 @@ export async function loadDashboard() {
     activity: activity.map((w) => ({
       ...w,
       week: w.week.toISOString().slice(0, 10),
-      total: w.received + w.picked + w.moved + w.adjusted + w.reversed,
+      total: w.received + w.picked + w.moved + w.adjusted + w.reversed + w.transferred,
     })) satisfies WeekActivity[],
     latest: toOperations(latest).slice(0, 8),
     expiring,
@@ -255,6 +303,27 @@ export async function loadDashboard() {
     soonCount: expiryCounts[0]?.soon ?? 0,
     /** Stock records (lot × cell) in the expiry list, of which `expiring` shows the first 10. */
     expiringRows: expiryCounts[0]?.rows ?? 0,
+    inTransit: { qty: transit._sum.qty ?? 0, lines: transit._count.transferId },
+    shipped: await prisma.transfer.count({
+      where: {
+        status: 'SHIPPED',
+        ...(warehouseId && {
+          OR: [{ fromWarehouseId: warehouseId }, { toWarehouseId: warehouseId }],
+        }),
+      },
+    }),
+    /** One row per warehouse (shown when looking at all of them). */
+    warehouses: scope.warehouses.map((w) => {
+      const own = cells.filter((c) => c.warehouse === w.code);
+      const rows = perWarehouse.filter((r) => r.warehouseId === w.id);
+      return {
+        ...w,
+        cells: own.length,
+        fill: averageFill(own),
+        stock: rows.map((r) => ({ uom: r.uom, qty: r.qty })),
+        expired: rows.reduce((s, r) => s + r.expired, 0),
+      };
+    }),
   };
 }
 

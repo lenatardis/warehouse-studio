@@ -119,7 +119,8 @@
     "movements": "Movements",
     "label": "Main",
     "open": "Open the menu",
-    "close": "Close the menu"
+    "close": "Close the menu",
+    "transfers": "Transfers"
   },
   "Units": {
     "PCS": "pcs",
@@ -150,7 +151,8 @@
     "hasExpired": "{qty} expired",
     "expiredShort": "Expired",
     "coldAisle": "Pharmaceutical fridges, 2–8 °C: only cold-chain products go here.",
-    "colStorage": "Storage"
+    "colStorage": "Storage",
+    "allWarehouses": "All warehouses"
   },
   "CellPage": {
     "title": "Cell <mono>{code}</mono>",
@@ -178,7 +180,9 @@
     "PICK": "Pick",
     "MOVE": "Move",
     "ADJUST": "Adjustment",
-    "other": "Other"
+    "other": "Other",
+    "TRANSFER_OUT": "Transfer out",
+    "TRANSFER_IN": "Transfer in"
   },
   "Status": {
     "DRAFT": "Draft",
@@ -327,7 +331,9 @@
       "storageLines": "Can’t post: wrong storage condition — {lines}.",
       "storageLine": "line {n} into {cell} needs {storage, select, COLD {a 2–8 °C cell} other {a room-temperature cell}}",
       "lotExpiryMismatch": "Can’t post: one lot number, one expiry date — {lines}.",
-      "lotExpiryLine": "line {n}: lot {lot} is on record until {date}"
+      "lotExpiryLine": "line {n}: lot {lot} is on record until {date}",
+      "warehouseRequired": "Choose the warehouse receiving the goods",
+      "wrongWarehouse": "Can’t post: lines {lines} go into cells of another warehouse."
     },
     "enteredBy": "Entered by",
     "nbuUse": "use the NBU rate for this date",
@@ -365,7 +371,9 @@
     "cellOptionCold": "{code} · 2–8 °C · {free} free",
     "wrongStorage": "{storage, select, COLD {A cold-chain product: choose a 2–8 °C cell} other {Choose a room-temperature cell}}",
     "lineExpired": "Already expired: it can’t be received",
-    "lotKnown": "This lot is on record with expiry {date}"
+    "lotKnown": "This lot is on record with expiry {date}",
+    "warehouse": "Deliver to",
+    "cellOtherWarehouse": "This cell is in another warehouse"
   },
   "Stock": {
     "pick": "Pick",
@@ -402,7 +410,8 @@
       "failed": "Something went wrong, nothing was changed",
       "expired": "This lot expired on {date}. Expired stock can’t be picked: move it to quarantine or write it off.",
       "fefo": "Pick lot {lot} in {cell} first: it expires earlier ({date}).",
-      "storageMismatch": "{cell} isn’t {storage, select, COLD {a cold-chain (2–8 °C) cell} other {a room-temperature cell}}: this product can’t go there."
+      "storageMismatch": "{cell} isn’t {storage, select, COLD {a cold-chain (2–8 °C) cell} other {a room-temperature cell}}: this product can’t go there.",
+      "otherWarehouse": "{cell} is in another warehouse. Between warehouses, stock travels on a transfer."
     },
     "suggestions": {
       "add": {
@@ -444,7 +453,8 @@
     "emptyNone": "No movements yet",
     "emptyNoneText": "Every change of stock appears here: posted receipts, picks, moves and adjustments.",
     "colBy": "By",
-    "lot": "lot {lot}"
+    "lot": "lot {lot}",
+    "transfer": "Transfer {number}"
   },
   "Variants": {
     "add": "Add variant",
@@ -499,7 +509,8 @@
       "picked": "Picked",
       "moved": "Moved",
       "adjusted": "Adjusted",
-      "reversed": "Reversed"
+      "reversed": "Reversed",
+      "transferred": "Transferred"
     },
     "showTable": "Show as a table",
     "colWeek": "Week",
@@ -521,7 +532,13 @@
     "expiryEmpty": "Nothing expires in the next months.",
     "expiryMore": "and {count} more",
     "colLot": "Lot",
-    "colQty": "Quantity"
+    "colQty": "Quantity",
+    "allWarehouses": "All warehouses",
+    "inTransit": "In transit",
+    "transfersCount": "{count, plural, =0 {nothing shipped} one {on # transfer} other {on # transfers}}",
+    "byWarehouse": "By warehouse",
+    "colWarehouse": "Warehouse",
+    "lotsCount": "{count, plural, =0 {none} one {# lot} other {# lots}}"
   },
   "PageNotFound": {
     "title": "Page not found",
@@ -611,7 +628,10 @@
       "paymentDeleted": "{who} removed a payment from {number}",
       "productChanged": "{who} changed the product catalogue",
       "supplierChanged": "{who} changed supplier {name}",
-      "other": "{who} changed something"
+      "other": "{who} changed something",
+      "transferSaved": "{who} saved transfer {number}",
+      "transferShipped": "{who} shipped transfer {number} to {to}",
+      "transferReceived": "{who} received transfer {number}"
     }
   },
   "Animals": {
@@ -653,5 +673,94 @@
     "until": "exp. {date}",
     "expired": "Expired",
     "daysLeft": "{days, plural, =0 {last day} one {# day left} other {# days left}}"
+  },
+  "Warehouses": {
+    "switch": "Warehouse",
+    "all": "All warehouses"
+  },
+  "Transfers": {
+    "title": "Transfer {number}",
+    "titleNew": "New transfer",
+    "back": "← Transfers",
+    "subtitle": "Stock moving between warehouses: shipped, in transit, received.",
+    "new": "New transfer",
+    "filter": "Status",
+    "all": "All",
+    "empty": "No transfers here yet",
+    "emptyText": "A transfer ships lots from one warehouse’s cells and puts them into another’s.",
+    "colNumber": "No.",
+    "colRoute": "Route",
+    "colStatus": "Status",
+    "colQty": "Quantity",
+    "colDate": "Last change",
+    "colProduct": "Product",
+    "colLot": "Lot",
+    "colFrom": "From ({warehouse})",
+    "colTo": "To ({warehouse})",
+    "colStock": "Stock to send: product · lot · cell",
+    "linesQty": "{lines, plural, one {# line} other {# lines}} · {qty}",
+    "status": {
+      "DRAFT": "Draft",
+      "SHIPPED": "In transit",
+      "RECEIVED": "Received"
+    },
+    "from": "From",
+    "to": "To",
+    "comment": "Comment",
+    "lines": "Lines",
+    "linesHint": "Only stock that hasn’t expired can be sent. Lots keep their numbers and expiry dates.",
+    "chooseStock": "Choose stock…",
+    "stockOption": "{sku} · {variant} · lot {lot} (exp. {date}) · {cell} · {qty}",
+    "overAvailable": "Only {qty} in this cell",
+    "addLine": "+ Add line",
+    "removeLine": "Remove line {n}",
+    "save": "Save draft",
+    "saving": "Saving…",
+    "saved": "Transfer saved",
+    "noChanges": "Nothing has changed",
+    "unsaved": "Save the draft first",
+    "ship": "Ship",
+    "shipping": "Shipping…",
+    "confirmShip": "Ship this transfer to {to}? The stock leaves its cells now and is in transit until received.",
+    "shipped": "Shipped: the stock is in transit",
+    "deleteDraft": "Delete draft",
+    "confirmDelete": "Delete this draft?",
+    "receiveTitle": "Receive in {to}",
+    "receiveHint": "Choose where each line goes. Suggested: next to the same lot or product, with room and the right storage.",
+    "toCellN": "Destination cell for line {n}",
+    "chooseCell": "Cell…",
+    "cellOption": "{code} · {free} free",
+    "cellOptionCold": "{code} · 2–8 °C · {free} free",
+    "receive": "Receive",
+    "receiving": "Receiving…",
+    "received": "Received: the stock is in its cells",
+    "confirmReceive": "Put these goods into the chosen cells in {to}?",
+    "inTransit": "in transit",
+    "createdBy": "created {date} by {who}",
+    "shippedOn": "shipped {date}",
+    "receivedOn": "received {date}",
+    "notAllowed": "Your role can’t create transfers.",
+    "errors": {
+      "notFound": "Transfer not found",
+      "notDraft": "This transfer is no longer a draft",
+      "notShipped": "This transfer isn’t in transit",
+      "sameWarehouse": "Choose two different warehouses",
+      "noLines": "Add at least one line before shipping",
+      "invalidQty": "Lines {lines}: the quantity must be a whole number above 0",
+      "wrongSource": "Lines {lines}: that stock is in another warehouse",
+      "insufficient": "Can’t ship: not enough stock — {lines}.",
+      "insufficientLine": "line {n}: lot {lot} in {cell} has {available}",
+      "expired": "Can’t ship expired goods — {lines}.",
+      "expiredLine": "line {n}: lot {lot} expired {date}",
+      "cellRequired": "Lines {lines}: choose a destination cell",
+      "wrongDestination": "Lines {lines}: the cell isn’t in the destination warehouse",
+      "storageMismatch": "Wrong storage condition — {lines}.",
+      "storageLine": "line {n} into {cell} needs {storage, select, COLD {a 2–8 °C cell} other {a room-temperature cell}}",
+      "overCapacity": "Not enough room in {cells}.",
+      "overCapacityCell": "{code} (free {free}, incoming {incoming})",
+      "incomplete": "Fill in every line: stock and quantity",
+      "failed": "Something went wrong, nothing was changed"
+    },
+    "listTitle": "Transfers"
   }
 }

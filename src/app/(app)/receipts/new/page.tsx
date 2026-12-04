@@ -3,13 +3,17 @@ import { getTranslations } from 'next-intl/server';
 import { userCan } from '@/lib/auth';
 import { loadEditorOptions, todayInKyiv } from '../data';
 import { ReceiptEditor } from '../ReceiptEditor';
+import { getScope } from '@/lib/warehouses';
 
 export default async function NewReceiptPage() {
-  const [t, options, allowed] = await Promise.all([
+  const [t, options, allowed, scope] = await Promise.all([
     getTranslations('Receipt'),
     loadEditorOptions(),
     userCan('receipts'),
+    getScope(),
   ]);
+  // Delivered to the warehouse being shown (the main one when showing all).
+  const warehouseId = String((scope.current ?? scope.warehouses[0])?.id ?? '');
   return (
     <div className="container space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -28,6 +32,7 @@ export default async function NewReceiptPage() {
           options={options}
           initial={{
             supplierId: '',
+            warehouseId,
             number: '',
             date: todayInKyiv(),
             currency: 'UAH',

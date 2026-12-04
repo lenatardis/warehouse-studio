@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { CircleAlert, Snowflake, TriangleAlert } from 'lucide-react';
-import { FILL_STEP_CLASS, FILL_STEP_MAX, type FillStatus } from '@/lib/cells';
+import { cellHref, FILL_STEP_CLASS, FILL_STEP_MAX, type FillStatus } from '@/lib/cells';
 import { cn } from '@/lib/utils';
 import type { CellView } from './data';
 
@@ -43,7 +43,7 @@ export async function CellTile({ cell }: { cell: CellView }) {
 
   return (
     <Link
-      href={`/cells/${cell.code}`}
+      href={cellHref(cell.warehouse, cell.code)}
       aria-label={full}
       title={full}
       className={cn(

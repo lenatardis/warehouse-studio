@@ -14,6 +14,9 @@ export type ActivityKind =
   | 'draftDeleted'
   | 'paymentAdded'
   | 'paymentDeleted'
+  | 'transferSaved'
+  | 'transferShipped'
+  | 'transferReceived'
   | 'productChanged'
   | 'supplierChanged';
 

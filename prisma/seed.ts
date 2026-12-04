@@ -61,31 +61,74 @@ function pick<T>(items: readonly T[]): T {
 }
 
 // ---------------------------------------------------------------------------
-// Warehouse layout: aisle-rack-shelf codes, one zone per kind of goods
+// Warehouses: aisle-rack-shelf codes, one zone per kind of goods
 // ---------------------------------------------------------------------------
 
 type Zone = 'A' | 'B' | 'C' | 'D' | 'K';
+type ZoneDef = { racks: number; shelves: number; capacity: number; storage: Storage };
 
-const ZONES: Record<Zone, { racks: number; shelves: number; capacity: number; storage: Storage }> =
+/** Each kind of goods lives in its own aisle; K is the cold chain. */
+const STORAGE: Record<Zone, Storage> = { A: 'ROOM', B: 'ROOM', C: 'ROOM', D: 'ROOM', K: 'COLD' };
+
+type WarehouseDef = {
+  code: string;
+  name: string;
+  city: string;
+  zones: Partial<Record<Zone, ZoneDef>>;
+  /** Share of the catalogue it stocks, and its delivery/order sizes relative to the main one. */
+  share: number;
+  scale: number;
+};
+
+const WAREHOUSES: WarehouseDef[] = [
   {
-    A: { racks: 4, shelves: 3, capacity: 1200, storage: 'ROOM' }, // medicines, OTC
-    B: { racks: 4, shelves: 3, capacity: 900, storage: 'ROOM' }, // medicines, Rx + vitamins
-    C: { racks: 3, shelves: 3, capacity: 1200, storage: 'ROOM' }, // consumables, antiseptics
-    D: { racks: 3, shelves: 3, capacity: 400, storage: 'ROOM' }, // devices, baby, cosmetics, ortho
-    K: { racks: 2, shelves: 3, capacity: 300, storage: 'COLD' }, // pharmaceutical fridges, 2–8 °C
-  };
+    code: 'KYIV',
+    name: 'Kyiv main warehouse',
+    city: 'Kyiv',
+    share: 1,
+    scale: 1,
+    zones: {
+      A: { racks: 4, shelves: 3, capacity: 1200, storage: 'ROOM' }, // medicines, OTC
+      B: { racks: 4, shelves: 3, capacity: 900, storage: 'ROOM' }, // medicines, Rx + vitamins
+      C: { racks: 3, shelves: 3, capacity: 1200, storage: 'ROOM' }, // consumables, antiseptics
+      D: { racks: 3, shelves: 3, capacity: 400, storage: 'ROOM' }, // devices, baby, cosmetics, ortho
+      K: { racks: 2, shelves: 3, capacity: 300, storage: 'COLD' }, // pharmaceutical fridges
+    },
+  },
+  {
+    // A regional branch: a part of the range, smaller lots, restocked partly
+    // by transfers from Kyiv.
+    code: 'LVIV',
+    name: 'Lviv branch',
+    city: 'Lviv',
+    share: 0.45,
+    scale: 0.35,
+    zones: {
+      A: { racks: 3, shelves: 3, capacity: 500, storage: 'ROOM' }, // all medicines and vitamins
+      C: { racks: 2, shelves: 3, capacity: 500, storage: 'ROOM' },
+      D: { racks: 2, shelves: 2, capacity: 250, storage: 'ROOM' },
+      K: { racks: 1, shelves: 3, capacity: 150, storage: 'COLD' },
+    },
+  },
+];
+
+/** The aisle a kind of goods uses in a warehouse (the branch keeps Rx medicines in A too). */
+const zoneIn = (wh: number, zone: Zone): Zone => (WAREHOUSES[wh]!.zones[zone] ? zone : 'A');
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-const cellDefs = (Object.keys(ZONES) as Zone[]).flatMap((zone) => {
-  const { racks, shelves, capacity, storage } = ZONES[zone];
-  return Array.from({ length: racks * shelves }, (_, i) => ({
-    zone,
-    code: `${zone}-${pad(Math.floor(i / shelves) + 1)}-${pad((i % shelves) + 1)}`,
-    capacity,
-    storage,
-  }));
-});
+const cellDefs = WAREHOUSES.flatMap((w, wh) =>
+  (Object.keys(w.zones) as Zone[]).flatMap((zone) => {
+    const { racks, shelves, capacity, storage } = w.zones[zone]!;
+    return Array.from({ length: racks * shelves }, (_, i) => ({
+      wh,
+      zone,
+      code: `${zone}-${pad(Math.floor(i / shelves) + 1)}-${pad((i % shelves) + 1)}`,
+      capacity,
+      storage,
+    }));
+  }),
+);
 
 // ---------------------------------------------------------------------------
 // Catalogue
@@ -895,7 +938,8 @@ const at = (daysAgo: number) =>
 /** A calendar date `days` from today in Kyiv (UTC midnight, as @db.Date stores it). */
 const dateIn = (days: number) => new Date(kyivToday().getTime() + days * DAY);
 
-type Reason = 'RECEIPT' | 'RECEIPT_REVERSAL' | 'PICK' | 'MOVE' | 'ADJUST';
+type Reason =
+  'RECEIPT' | 'RECEIPT_REVERSAL' | 'PICK' | 'MOVE' | 'ADJUST' | 'TRANSFER_OUT' | 'TRANSFER_IN';
 type SimMovement = {
   delta: number;
   reason: Reason;
@@ -903,6 +947,8 @@ type SimMovement = {
   doc?: number;
   /** Shared by the two halves of a MOVE. */
   batch?: number;
+  /** The transfer document (TRANSFER_OUT / TRANSFER_IN). */
+  transfer?: number;
   note?: string;
 };
 let moveBatches = 0;
@@ -934,11 +980,17 @@ function newLot(variantKey: number, sku: string, daysAgo: number, expiresIn: num
   return lots.length - 1;
 }
 
-function placeReceipt(zone: Zone, wanted: number, exclude?: number) {
+/** A cell in warehouse `wh` for goods of `zone` with room for at least a quarter of `wanted`. */
+function placeReceipt(wh: number, zone: Zone, wanted: number, exclude?: number) {
+  const aisle = zoneIn(wh, zone);
   const candidates = cellDefs
     .map((c, i) => ({ c, i }))
     .filter(
-      ({ c, i }) => c.zone === zone && i !== exclude && c.capacity - (fill[i] ?? 0) >= wanted / 4,
+      ({ c, i }) =>
+        c.wh === wh &&
+        c.zone === aisle &&
+        i !== exclude &&
+        c.capacity - (fill[i] ?? 0) >= wanted / 4,
     );
   if (candidates.length === 0) return null;
   const { c, i } = pick(candidates);
@@ -956,99 +1008,108 @@ function book(u: SimUnit, delta: number, reason: Reason, daysAgo: number) {
 const freshLife = (p: ProductDef) => int(...p.life) * 30 - int(0, 60);
 
 const variantProduct: ProductDef[] = [];
-let variantKey = 0;
-for (const product of CATALOGUE) {
-  for (let v = 0; v < product.variants.length; v++, variantKey++) {
-    variantProduct[variantKey] = product;
-    const placed = placeReceipt(product.zone, int(...product.lot));
-    if (!placed) continue;
+for (const [wh, warehouse] of WAREHOUSES.entries()) {
+  let variantKey = 0;
+  const scaled = ([min, max]: [number, number]): [number, number] => [
+    Math.max(1, Math.round(min * warehouse.scale)),
+    Math.max(1, Math.round(max * warehouse.scale)),
+  ];
+  for (const product of CATALOGUE) {
+    for (let v = 0; v < product.variants.length; v++, variantKey++) {
+      variantProduct[variantKey] = product;
+      if (wh > 0 && !chance(warehouse.share)) continue;
+      const lotSize = scaled(product.lot);
+      const pickSize = scaled(product.pickSize);
+      const placed = placeReceipt(wh, product.zone, int(...lotSize));
+      if (!placed) continue;
 
-    // A few lots are about to expire, and a few already have (slow movers
-    // nobody picked in time): the dashboard's expiry list needs them.
-    const start = int(60, 90);
-    const fate = chance(0.05) ? 'expired' : chance(0.12) ? 'soon' : 'normal';
-    const firstExpiry =
-      fate === 'expired'
-        ? -int(3, 30)
-        : fate === 'soon'
-          ? int(10, 85)
-          : Math.max(150, freshLife(product) - start);
-    const first: SimUnit = {
-      variantKey,
-      lotIdx: newLot(variantKey, product.sku, start, firstExpiry),
-      cellIdx: placed.cellIdx,
-      qty: 0,
-      moves: [],
-    };
-    units.push(first);
-    book(first, placed.qty, 'RECEIPT', start);
-    const mine = [first];
+      // A few lots are about to expire, and a few already have (slow movers
+      // nobody picked in time): the dashboard's expiry list needs them.
+      const start = int(60, 90);
+      const fate = chance(0.05) ? 'expired' : chance(0.12) ? 'soon' : 'normal';
+      const firstExpiry =
+        fate === 'expired'
+          ? -int(3, 30)
+          : fate === 'soon'
+            ? int(10, 85)
+            : Math.max(150, freshLife(product) - start);
+      const first: SimUnit = {
+        variantKey,
+        lotIdx: newLot(variantKey, product.sku, start, firstExpiry),
+        cellIdx: placed.cellIdx,
+        qty: 0,
+        moves: [],
+      };
+      units.push(first);
+      book(first, placed.qty, 'RECEIPT', start);
+      const mine = [first];
 
-    /** FEFO: the unit whose lot expires first, among lots not expired on that day. */
-    const fefo = (day: number) =>
-      mine
-        .filter((u) => u.qty > 0 && lots[u.lotIdx]!.expiresIn >= -day)
-        .sort((a, b) => lots[a.lotIdx]!.expiresIn - lots[b.lotIdx]!.expiresIn)[0];
+      /** FEFO: the unit whose lot expires first, among lots not expired on that day. */
+      const fefo = (day: number) =>
+        mine
+          .filter((u) => u.qty > 0 && lots[u.lotIdx]!.expiresIn >= -day)
+          .sort((a, b) => lots[a.lotIdx]!.expiresIn - lots[b.lotIdx]!.expiresIn)[0];
 
-    // Events up to yesterday, spread evenly, so recent weeks are as busy as older ones.
-    const days = Array.from({ length: int(3, 8) }, () => int(1, start - 1)).sort((a, b) => b - a);
-    const expiredAgo = -firstExpiry;
-    let day = start;
-    for (const eventDay of days) {
-      day = eventDay;
-      // A slow mover: nothing happened to it until its first lot expired.
-      if (fate === 'expired' && eventDay >= expiredAgo) continue;
-      const current = fefo(day);
-      const sellable = mine
-        .filter((u) => lots[u.lotIdx]!.expiresIn >= -day)
-        .reduce((s, u) => s + u.qty, 0);
+      // Events up to yesterday, spread evenly, so recent weeks are as busy as older ones.
+      const days = Array.from({ length: int(3, 8) }, () => int(1, start - 1)).sort((a, b) => b - a);
+      const expiredAgo = -firstExpiry;
+      let day = start;
+      for (const eventDay of days) {
+        day = eventDay;
+        // A slow mover: nothing happened to it until its first lot expired.
+        if (fate === 'expired' && eventDay >= expiredAgo) continue;
+        const current = fefo(day);
+        const sellable = mine
+          .filter((u) => lots[u.lotIdx]!.expiresIn >= -day)
+          .reduce((s, u) => s + u.qty, 0);
 
-      if (!current || (chance(0.2) && sellable < placed.qty / 2)) {
-        // Restock: a new lot, into the current cell if it fits, else another one.
-        const wanted = int(...product.lot);
-        const near = current ?? first;
-        const room = cellDefs[near.cellIdx]!.capacity - (fill[near.cellIdx] ?? 0);
-        const target =
-          room >= wanted
-            ? { cellIdx: near.cellIdx, qty: wanted }
-            : placeReceipt(product.zone, wanted);
-        if (!target) continue;
-        const unit: SimUnit = {
-          variantKey,
-          lotIdx: newLot(variantKey, product.sku, day, freshLife(product) - day),
-          cellIdx: target.cellIdx,
-          qty: 0,
-          moves: [],
-        };
-        units.push(unit);
-        mine.push(unit);
-        book(unit, target.qty, 'RECEIPT', day);
-      } else if (chance(0.1)) {
-        const delta = chance(0.6) ? -int(1, 4) : int(1, 2);
-        if (current.qty + delta >= 0) book(current, delta, 'ADJUST', day);
-      } else {
-        const qty = Math.min(int(...product.pickSize), current.qty);
-        if (qty > 0) book(current, -qty, 'PICK', day);
+        if (!current || (chance(0.2) && sellable < placed.qty / 2)) {
+          // Restock: a new lot, into the current cell if it fits, else another one.
+          const wanted = int(...lotSize);
+          const near = current ?? first;
+          const room = cellDefs[near.cellIdx]!.capacity - (fill[near.cellIdx] ?? 0);
+          const target =
+            room >= wanted
+              ? { cellIdx: near.cellIdx, qty: wanted }
+              : placeReceipt(wh, product.zone, wanted);
+          if (!target) continue;
+          const unit: SimUnit = {
+            variantKey,
+            lotIdx: newLot(variantKey, product.sku, day, freshLife(product) - day),
+            cellIdx: target.cellIdx,
+            qty: 0,
+            moves: [],
+          };
+          units.push(unit);
+          mine.push(unit);
+          book(unit, target.qty, 'RECEIPT', day);
+        } else if (chance(0.1)) {
+          const delta = chance(0.6) ? -int(1, 4) : int(1, 2);
+          if (current.qty + delta >= 0) book(current, delta, 'ADJUST', day);
+        } else {
+          const qty = Math.min(int(...pickSize), current.qty);
+          if (qty > 0) book(current, -qty, 'PICK', day);
+        }
       }
-    }
 
-    // Some stock gets split across two cells: a MOVE is two movements at once.
-    const biggest = [...mine].sort((a, b) => b.qty - a.qty)[0]!;
-    if (chance(0.15) && biggest.qty > 20 && day > 1) {
-      const target = placeReceipt(product.zone, Math.floor(biggest.qty / 3), biggest.cellIdx);
-      if (target) {
-        const second: SimUnit = {
-          variantKey,
-          lotIdx: biggest.lotIdx,
-          cellIdx: target.cellIdx,
-          qty: 0,
-          moves: [],
-        };
-        units.push(second);
-        const moveDay = int(1, day - 1);
-        book(biggest, -target.qty, 'MOVE', moveDay);
-        book(second, target.qty, 'MOVE', moveDay);
-        biggest.moves.at(-1)!.batch = second.moves.at(-1)!.batch = moveBatches++;
+      // Some stock gets split across two cells: a MOVE is two movements at once.
+      const biggest = [...mine].sort((a, b) => b.qty - a.qty)[0]!;
+      if (chance(0.15) && biggest.qty > 20 && day > 1) {
+        const target = placeReceipt(wh, product.zone, Math.floor(biggest.qty / 3), biggest.cellIdx);
+        if (target) {
+          const second: SimUnit = {
+            variantKey,
+            lotIdx: biggest.lotIdx,
+            cellIdx: target.cellIdx,
+            qty: 0,
+            moves: [],
+          };
+          units.push(second);
+          const moveDay = int(1, day - 1);
+          book(biggest, -target.qty, 'MOVE', moveDay);
+          book(second, target.qty, 'MOVE', moveDay);
+          biggest.moves.at(-1)!.batch = second.moves.at(-1)!.batch = moveBatches++;
+        }
       }
     }
   }
@@ -1127,6 +1188,8 @@ type SimLine = {
   newLot?: { number: string; expiresIn: number };
 };
 type SimDoc = {
+  /** The warehouse it delivers to. */
+  wh: number;
   supplier: number;
   number: string;
   daysAgo: number;
@@ -1137,10 +1200,11 @@ type SimDoc = {
 };
 const docs: SimDoc[] = [];
 const docSeq = SUPPLIERS.map(() => int(1200, 4800));
-const newDoc = (supplier: number, daysAgo: number, status: SimDoc['status']): SimDoc => {
+const newDoc = (supplier: number, daysAgo: number, status: SimDoc['status'], wh = 0): SimDoc => {
   const s = SUPPLIERS[supplier]!;
   docSeq[supplier]! += int(3, 40);
   return {
+    wh,
     supplier,
     number: `${s.prefix}-${docSeq[supplier]}`,
     daysAgo,
@@ -1150,23 +1214,26 @@ const newDoc = (supplier: number, daysAgo: number, status: SimDoc['status']): Si
   };
 };
 
-// Deliveries arrive weekly: receipts in the same week and zone share one
-// document, dated on the week's first delivery day.
-const byWeek = new Map<string, { zone: Zone; refs: { unitIdx: number; move: SimMovement }[] }>();
+// Deliveries arrive weekly: receipts in the same week, warehouse and zone
+// share one document, dated on the week's first delivery day.
+const byWeek = new Map<
+  string,
+  { wh: number; zone: Zone; refs: { unitIdx: number; move: SimMovement }[] }
+>();
 units.forEach((u, unitIdx) => {
-  const zone = cellDefs[u.cellIdx]!.zone;
+  const { wh, zone } = cellDefs[u.cellIdx]!;
   for (const move of u.moves) {
     if (move.reason !== 'RECEIPT') continue;
-    const key = `${zone}/${Math.ceil(move.daysAgo / 7)}`;
-    const group = byWeek.get(key) ?? { zone, refs: [] };
+    const key = `${wh}/${zone}/${Math.ceil(move.daysAgo / 7)}`;
+    const group = byWeek.get(key) ?? { wh, zone, refs: [] };
     group.refs.push({ unitIdx, move });
     byWeek.set(key, group);
   }
 });
-for (const { zone, refs } of [...byWeek.values()]) {
+for (const { wh, zone, refs } of [...byWeek.values()]) {
   const day = Math.max(...refs.map((r) => r.move.daysAgo));
   const candidates = SUPPLIERS.map((s, i) => ({ s, i })).filter(({ s }) => s.zones.includes(zone));
-  const doc = newDoc(pick(candidates).i, day, 'POSTED');
+  const doc = newDoc(pick(candidates).i, day, 'POSTED', wh);
   const currency = SUPPLIERS[doc.supplier]!.currency;
   for (const { unitIdx, move } of refs) {
     move.daysAgo = day; // the stock arrives when the document is posted
@@ -1183,7 +1250,11 @@ for (const doc of docs) doc.docTotal = total(doc.lines);
 // A cancelled receipt: posted by mistake, reversed the next day (net zero stock).
 {
   const unitIdx = units.findIndex(
-    (u) => cellDefs[u.cellIdx]!.zone === 'A' && u.qty > 0 && lots[u.lotIdx]!.expiresIn > 200,
+    (u) =>
+      cellDefs[u.cellIdx]!.wh === 0 &&
+      cellDefs[u.cellIdx]!.zone === 'A' &&
+      u.qty > 0 &&
+      lots[u.lotIdx]!.expiresIn > 200,
   );
   const doc = newDoc(0, 40, 'CANCELLED');
   const qty = 100;
@@ -1223,7 +1294,9 @@ const batchUuid = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padSt
 const draftLines = (zone: Zone, count: number, currency: Currency): SimLine[] =>
   units
     .map((u, unitIdx) => ({ u, unitIdx }))
-    .filter(({ u }) => cellDefs[u.cellIdx]!.zone === zone && u.qty > 0)
+    .filter(
+      ({ u }) => cellDefs[u.cellIdx]!.wh === 0 && cellDefs[u.cellIdx]!.zone === zone && u.qty > 0,
+    )
     .filter(({ u }, i, all) => all.findIndex((x) => x.u.variantKey === u.variantKey) === i)
     .slice(0, count)
     .map(({ u, unitIdx }) => {
@@ -1254,6 +1327,84 @@ const draftLines = (zone: Zone, count: number, currency: Currency): SimLine[] =>
   for (const line of [...ready.lines, ...typo.lines])
     line.newLot!.number = lotNumber(variantProduct[units[line.unitIdx]!.variantKey]!.sku, 0);
 }
+// ---------------------------------------------------------------------------
+// Transfers from Kyiv to the Lviv branch: received ones in the history, one
+// in transit, one draft
+// ---------------------------------------------------------------------------
+
+type SimTransfer = {
+  status: 'DRAFT' | 'SHIPPED' | 'RECEIVED';
+  /** Days ago: created / shipped / received. */
+  created: number;
+  shipped?: number;
+  received?: number;
+  lines: { from: number; to?: number; qty: number }[];
+  comment?: string;
+};
+const transfers: SimTransfer[] = [];
+{
+  // Kyiv stock with a long shelf life left, in aisles the branch has room in.
+  const sendable = units
+    .map((u, i) => ({ u, i }))
+    .filter(
+      ({ u }) => cellDefs[u.cellIdx]!.wh === 0 && u.qty >= 40 && lots[u.lotIdx]!.expiresIn > 180,
+    );
+  const plan: [SimTransfer['status'], number][] = [
+    ['RECEIVED', int(40, 55)],
+    ['RECEIVED', int(25, 35)],
+    ['RECEIVED', int(10, 18)],
+    ['SHIPPED', 1],
+    ['DRAFT', 0],
+  ];
+  for (const [status, day] of plan) {
+    const tr: SimTransfer = { status, created: day + 1, lines: [] };
+    if (status !== 'DRAFT') tr.shipped = day;
+    if (status === 'RECEIVED') tr.received = Math.max(1, day - 1);
+    if (status === 'SHIPPED') tr.comment = 'Weekly restock of the branch';
+    for (let n = int(2, 3); n > 0 && sendable.length > 0; n--) {
+      const { u, i } = sendable.splice(int(0, sendable.length - 1), 1)[0]!;
+      const qty = Math.min(60, Math.floor(u.qty / 4));
+      const line: SimTransfer['lines'][number] = { from: i, qty };
+
+      // Where it lands in Lviv: next to the same lot if the branch has it,
+      // else a cell with room. No room: the line isn't sent.
+      let dest: SimUnit | undefined;
+      if (status === 'RECEIVED') {
+        dest = units.find(
+          (x) =>
+            x.lotIdx === u.lotIdx &&
+            cellDefs[x.cellIdx]!.wh === 1 &&
+            cellDefs[x.cellIdx]!.capacity - (fill[x.cellIdx] ?? 0) >= qty,
+        );
+        if (!dest) {
+          const place = placeReceipt(1, cellDefs[u.cellIdx]!.zone, qty * 4);
+          if (!place || place.qty < qty) continue;
+          dest = {
+            variantKey: u.variantKey,
+            lotIdx: u.lotIdx,
+            cellIdx: place.cellIdx,
+            qty: 0,
+            moves: [],
+          };
+          units.push(dest);
+        }
+      }
+
+      if (status !== 'DRAFT') {
+        book(u, -qty, 'TRANSFER_OUT', tr.shipped!);
+        u.moves.at(-1)!.transfer = transfers.length;
+      }
+      if (dest) {
+        book(dest, qty, 'TRANSFER_IN', tr.received!);
+        dest.moves.at(-1)!.transfer = transfers.length;
+        line.to = units.indexOf(dest);
+      }
+      tr.lines.push(line);
+    }
+    transfers.push(tr);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Write to the database
 // ---------------------------------------------------------------------------
@@ -1323,7 +1474,7 @@ async function main() {
   const ownerId = await seedUsers();
 
   await prisma.$executeRawUnsafe(
-    'TRUNCATE "Activity", "Presence", "Payment", "Movement", "ReceiptLine", "Receipt", "Supplier", "Unit", "Lot", "Cell", "Variant", "Product" RESTART IDENTITY CASCADE',
+    'TRUNCATE "Activity", "Presence", "Payment", "Movement", "TransferLine", "Transfer", "ReceiptLine", "Receipt", "Supplier", "Unit", "Lot", "Cell", "Warehouse", "Variant", "Product" RESTART IDENTITY CASCADE',
   );
 
   const products = await prisma.product.createManyAndReturn({
@@ -1332,7 +1483,7 @@ async function main() {
       name,
       category,
       rx: rx ?? false,
-      storage: ZONES[zone].storage,
+      storage: STORAGE[zone],
       uom: uom ?? 'PACK',
     })),
     select: { id: true, sku: true },
@@ -1347,8 +1498,17 @@ async function main() {
     select: { id: true },
   });
 
+  const warehouses = await prisma.warehouse.createManyAndReturn({
+    data: WAREHOUSES.map(({ code, name, city }) => ({ code, name, city })),
+    select: { id: true },
+  });
   const cells = await prisma.cell.createManyAndReturn({
-    data: cellDefs.map(({ code, capacity, storage }) => ({ code, capacity, storage })),
+    data: cellDefs.map(({ wh, code, capacity, storage }) => ({
+      warehouseId: warehouses[wh]!.id,
+      code,
+      capacity,
+      storage,
+    })),
     select: { id: true },
   });
 
@@ -1388,6 +1548,7 @@ async function main() {
         number: d.number,
         date: new Date(Date.UTC(when.getFullYear(), when.getMonth(), when.getDate())),
         supplierId: suppliers[d.supplier]!.id,
+        warehouseId: warehouses[d.wh]!.id,
         currency,
         exchangeRate: rateOn(currency, d.daysAgo).toString(),
         docTotal: d.docTotal,
@@ -1457,6 +1618,45 @@ async function main() {
   });
   await prisma.payment.createMany({ data: payments });
 
+  // Transfers, numbered in the order they were created.
+  const transferOrder = transfers
+    .map((_, i) => i)
+    .sort((a, b) => transfers[b]!.created - transfers[a]!.created);
+  const transferId = new Map<number, number>();
+  // One moment per step, shared by the document and its movements.
+  const transferTime = transfers.map((tr) => ({
+    created: at(tr.created),
+    shipped: tr.shipped === undefined ? null : at(tr.shipped),
+    received: tr.received === undefined ? null : at(tr.received),
+  }));
+  for (const [k, i] of transferOrder.entries()) {
+    const tr = transfers[i]!;
+    const created = await prisma.transfer.create({
+      data: {
+        number: `TR-${String(k + 1).padStart(4, '0')}`,
+        fromWarehouseId: warehouses[0]!.id,
+        toWarehouseId: warehouses[1]!.id,
+        status: tr.status,
+        comment: tr.comment ?? null,
+        createdAt: transferTime[i]!.created,
+        shippedAt: transferTime[i]!.shipped,
+        receivedAt: transferTime[i]!.received,
+        createdById: ownerId,
+        lines: {
+          create: tr.lines.map((l, position) => ({
+            position: position + 1,
+            lotId: lotRows[units[l.from]!.lotIdx]!.id,
+            fromCellId: cells[units[l.from]!.cellIdx]!.id,
+            toCellId: l.to === undefined ? null : cells[units[l.to]!.cellIdx]!.id,
+            qty: l.qty,
+          })),
+        },
+      },
+      select: { id: true },
+    });
+    transferId.set(i, created.id);
+  }
+
   // Both halves of a move happen at the same moment.
   const batchTime = new Map<number, Date>();
   const timeOf = (m: SimMovement) => {
@@ -1472,14 +1672,19 @@ async function main() {
       note: m.note ?? null,
       batchId: m.batch === undefined ? null : batchUuid(m.batch),
       receiptId: m.doc === undefined ? null : receiptId.get(m.doc)!,
+      transferId: m.transfer === undefined ? null : transferId.get(m.transfer)!,
       createdById: ownerId,
       // Receipt movements happen when their document is posted (or cancelled).
       createdAt:
-        m.doc === undefined
-          ? timeOf(m)
-          : m.reason === 'RECEIPT_REVERSAL'
-            ? at(m.daysAgo)
-            : postedAt[m.doc]!,
+        m.transfer !== undefined
+          ? (m.reason === 'TRANSFER_OUT'
+              ? transferTime[m.transfer]!.shipped
+              : transferTime[m.transfer]!.received)!
+          : m.doc === undefined
+            ? timeOf(m)
+            : m.reason === 'RECEIPT_REVERSAL'
+              ? at(m.daysAgo)
+              : postedAt[m.doc]!,
     })),
   );
   // Insert in time order, so ids follow the history.
@@ -1494,8 +1699,13 @@ async function main() {
     `✓ ${products.length} products, ${variants.length} variants, ${cells.length} cells ` +
       `(${full} ≥85% full, ${empty} empty), ${lotRows.length} lots, ${unitRows.length} stock units, ` +
       `${movements.length} movements, ${suppliers.length} suppliers, ${receipts.length} receipts, ` +
-      `${payments.length} payments`,
+      `${payments.length} payments, ${transfers.length} transfers`,
   );
+  for (const [wh, w] of WAREHOUSES.entries())
+    console.log(
+      `  ${w.code}: ${cellDefs.filter((c) => c.wh === wh).length} cells, ` +
+        `${units.filter((u) => cellDefs[u.cellIdx]!.wh === wh && u.qty > 0).length} stock records`,
+    );
   console.log(
     `  lots in stock: ${inStock((l) => l.expiresIn < 0)} expired, ` +
       `${inStock((l) => l.expiresIn >= 0 && l.expiresIn <= 90)} expiring within 90 days`,

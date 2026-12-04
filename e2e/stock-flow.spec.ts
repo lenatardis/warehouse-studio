@@ -7,7 +7,7 @@ async function stockAction(
   op: 'Pick' | 'Move',
   fill: (d: ReturnType<Page['locator']>) => Promise<void>,
 ) {
-  await page.goto(`/cells/${cell}`);
+  await page.goto(`/cells/MAIN/${cell}`);
   await page.getByRole('button', { name: `${op}: E2E-PARA in ${cell}` }).click();
   const dialog = page.locator('dialog[open]');
   await fill(dialog);
@@ -95,7 +95,7 @@ test('an accountant pays the receipt but cannot touch stock', async ({ page }) =
   ).toBeVisible();
 
   // No stock operations for this role.
-  await page.goto('/cells/E-01-01');
+  await page.goto('/cells/MAIN/E-01-01');
   await expect(page.getByRole('button', { name: /^Pick:/ })).toHaveCount(0);
 
   // The receipt from the first test is unpaid; pay it in full.
@@ -107,4 +107,31 @@ test('an accountant pays the receipt but cannot touch stock', async ({ page }) =
   await page.getByRole('button', { name: 'Record payment' }).click();
   await expect(page.locator('#payments-title + span')).toHaveText('Paid');
   await expect(page.getByRole('button', { name: 'Record payment' })).toHaveCount(0);
+});
+
+test('a transfer ships a lot to the branch and is received there', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Try the demo' }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  // After the first test, E-01-01 in MAIN holds 30 packs of lot E2E-LOT-1.
+  await page.goto('/transfers/new');
+  await page.getByLabel('Stock to send: product · lot · cell 1').selectOption({ index: 1 });
+  await page.getByLabel('Quantity 1').fill('10');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page).toHaveURL(/\/transfers\/\d+$/);
+  await expect(page.getByRole('heading', { name: /Transfer TR-0001/ })).toBeVisible();
+
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Ship', exact: true }).click();
+  await expect(page.getByText('In transit').first()).toBeVisible();
+
+  // The suggested cell is the branch's only one; receive into it.
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Receive', exact: true }).click();
+  await expect(page.getByText('Received', { exact: true }).first()).toBeVisible();
+
+  await page.goto('/cells/BRANCH/E-01-01');
+  await expect(page.locator('main table').first()).toContainText('E2E-LOT-1');
+  await expect(page.locator('main table').first()).toContainText('10 packs');
 });

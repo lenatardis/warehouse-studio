@@ -12,7 +12,7 @@ function niceMax(max: number): number {
   return step * pow;
 }
 
-const KINDS = ['received', 'picked', 'moved', 'adjusted', 'reversed'] as const;
+const KINDS = ['received', 'picked', 'moved', 'transferred', 'adjusted', 'reversed'] as const;
 
 /**
  * Operations per week, as columns (one series, so one hue and no legend).

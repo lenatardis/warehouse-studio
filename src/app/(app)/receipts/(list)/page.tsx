@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { PackagePlus, SearchX } from 'lucide-react';
 import { EmptyState } from '@/components/EmptyState';
 import { z } from 'zod';
+import { getScope } from '@/lib/warehouses';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
 import { ReceiptStatus } from '@/generated/prisma/enums';
@@ -31,7 +32,9 @@ export default async function ReceiptsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const f = FiltersSchema.parse(await searchParams);
+  const scope = await getScope();
   const where: Prisma.ReceiptWhereInput = {
+    warehouseId: scope.current?.id,
     supplierId: f.supplier,
     status: f.status,
     date: {

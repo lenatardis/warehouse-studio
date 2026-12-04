@@ -3,6 +3,8 @@ import { getFormatter, getTranslations } from 'next-intl/server';
 import { CircleAlert, Clock, TriangleAlert } from 'lucide-react';
 import { EXPIRING_SOON_DAYS } from '@/lib/lots';
 import { LotLabel } from '@/components/Badges';
+import { cellHref } from '@/lib/cells';
+import { getScope } from '@/lib/warehouses';
 import { FILL_STEP_CLASS, fillStep } from '@/lib/cells';
 import { cn } from '@/lib/utils';
 import { centsToNumber } from '@/lib/money';
@@ -75,8 +77,9 @@ function SectionTitle({
 const moreLink = 'text-muted-foreground underline-offset-2 hover:text-foreground hover:underline';
 
 export default async function Dashboard() {
+  const scope = await getScope();
   const [d, t, tu, tr, format] = await Promise.all([
-    loadDashboard(),
+    loadDashboard(scope),
     getTranslations('Dashboard'),
     getTranslations('Units'),
     getTranslations('Reason'),
@@ -86,7 +89,13 @@ export default async function Dashboard() {
 
   return (
     <div className="container space-y-10">
-      <h1 className="text-2xl font-semibold">{t('title')}</h1>
+      <h1 className="text-2xl font-semibold">
+        {t('title')}
+        <span className="text-muted-foreground">
+          {' · '}
+          {scope.current ? scope.current.name : t('allWarehouses')}
+        </span>
+      </h1>
 
       {/* Headline + KPI row */}
       <section
@@ -115,10 +124,10 @@ export default async function Dashboard() {
         </Link>
 
         <div className="grid grid-cols-2 gap-4">
-          <Tile label={t('products')} href="/products">
-            {n(d.products)}{' '}
+          <Tile label={t('inTransit')} href="/transfers?status=SHIPPED">
+            {n(d.inTransit.qty)}{' '}
             <span className="text-base font-normal text-muted-foreground">
-              {t('variantsCount', { count: d.variants })}
+              {t('transfersCount', { count: d.shipped })}
             </span>
           </Tile>
           <Tile label={t('owed')} href="/suppliers">
@@ -171,6 +180,58 @@ export default async function Dashboard() {
         </div>
       </section>
 
+      {/* All warehouses: one row each */}
+      {!scope.current && (
+        <section aria-labelledby="by-warehouse" className="space-y-3">
+          <SectionTitle id="by-warehouse">{t('byWarehouse')}</SectionTitle>
+          <div className="relative overflow-x-auto">
+            <table className="w-full min-w-[40rem] text-sm">
+              <thead className="text-left text-muted-foreground">
+                <tr className="border-b">
+                  <th className="py-2 pr-4 font-normal">{t('colWarehouse')}</th>
+                  <th className="w-1/3 py-2 pr-4 font-normal">{t('fillLabel')}</th>
+                  <th className="py-2 pr-4 text-right font-normal">{t('inStock')}</th>
+                  <th className="py-2 text-right font-normal">{t('expiredTile')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.warehouses.map((w) => (
+                  <tr key={w.code} className="border-b last:border-0">
+                    <td className="py-2 pr-4">
+                      <span className="font-medium">{w.name}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {w.city} · {t('cells', { count: w.cells })}
+                      </span>
+                    </td>
+                    <td className="py-2 pr-4">
+                      <div className="flex items-center gap-3">
+                        <Meter
+                          pct={w.fill}
+                          label={`${w.name}: ${t('fillLabel')}`}
+                          className="h-2 flex-1"
+                        />
+                        <span className="w-10 text-right tabular-nums">{w.fill}%</span>
+                      </div>
+                    </td>
+                    <td className="py-2 pr-4 text-right whitespace-nowrap tabular-nums">
+                      {w.stock.map((s) => `${n(s.qty)} ${tu(s.uom)}`).join(' · ') || '0'}
+                    </td>
+                    <td
+                      className={cn(
+                        'py-2 text-right tabular-nums',
+                        w.expired > 0 && 'font-medium text-rose-700',
+                      )}
+                    >
+                      {t('lotsCount', { count: w.expired })}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
       {/* Expiry: the pharmacy's first question every morning */}
       <section aria-labelledby="expiry" className="scroll-mt-20 space-y-3">
         <SectionTitle id="expiry">
@@ -208,7 +269,11 @@ export default async function Dashboard() {
                       <LotLabel number={e.lot} expiresAt={e.expiresAt} />
                     </td>
                     <td className="py-2 pr-4">
-                      <Link href={`/cells/${e.cell}`} className="font-mono hover:underline">
+                      <Link
+                        href={cellHref(e.warehouse, e.cell)}
+                        className="font-mono hover:underline"
+                      >
+                        {!scope.current && `${e.warehouse} · `}
                         {e.cell}
                       </Link>
                     </td>
@@ -243,11 +308,9 @@ export default async function Dashboard() {
           </SectionTitle>
           <ul className="space-y-3">
             {d.aisles.map((a) => (
-              <li
-                key={a.aisle}
-                className="grid grid-cols-[6rem_1fr_3rem] items-center gap-3 text-sm"
-              >
+              <li key={a.key} className="grid grid-cols-[6rem_1fr_3rem] items-center gap-3 text-sm">
                 <span>
+                  {!scope.current && `${a.warehouse} · `}
                   {t('aisle', { aisle: a.aisle })}
                   <span className="block text-xs text-muted-foreground">
                     {t('cells', { count: a.cells })}
@@ -326,7 +389,10 @@ export default async function Dashboard() {
             {d.latest.map((m) => {
               const product = m.variant.product;
               const cellLink = (code: string) => (
-                <Link href={`/cells/${code}`} className="font-mono hover:underline">
+                <Link
+                  href={cellHref(m.warehouse ?? '', code)}
+                  className="font-mono hover:underline"
+                >
                   {code}
                 </Link>
               );

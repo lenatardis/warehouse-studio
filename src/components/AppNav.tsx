@@ -10,13 +10,14 @@ import {
   Package,
   PackagePlus,
   Truck,
+  Waypoints,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const LINKS: {
   href: string;
-  key: 'dashboard' | 'products' | 'cells' | 'movements' | 'receipts' | 'suppliers';
+  key: 'dashboard' | 'products' | 'cells' | 'movements' | 'receipts' | 'transfers' | 'suppliers';
   icon: LucideIcon;
 }[] = [
   { href: '/', key: 'dashboard', icon: LayoutDashboard },
@@ -24,6 +25,7 @@ const LINKS: {
   { href: '/cells', key: 'cells', icon: Grid3x3 },
   { href: '/movements', key: 'movements', icon: ArrowLeftRight },
   { href: '/receipts', key: 'receipts', icon: PackagePlus },
+  { href: '/transfers', key: 'transfers', icon: Waypoints },
   { href: '/suppliers', key: 'suppliers', icon: Truck },
 ];
 

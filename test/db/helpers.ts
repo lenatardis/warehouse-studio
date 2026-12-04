@@ -12,12 +12,15 @@ const TABLES = [
   'Presence',
   'Payment',
   'Movement',
+  'TransferLine',
+  'Transfer',
   'ReceiptLine',
   'Receipt',
   'Supplier',
   'Unit',
   'Lot',
   'Cell',
+  'Warehouse',
   'Variant',
   'Product',
   'Session',
@@ -57,11 +60,15 @@ export function inDays(days: number) {
 }
 
 /**
- * A small warehouse: one supplier, one product with two variants, each with
- * one lot ("L1", far from expiring), three room-temperature cells and one
+ * A small warehouse (KYIV): one supplier, one product with two variants, each
+ * with one lot ("L1", far from expiring), three room-temperature cells and one
  * fridge cell.
  */
 export async function makeWarehouse() {
+  const warehouse = await db.warehouse.create({
+    data: { code: 'KYIV', name: 'Main', city: 'Kyiv' },
+  });
+  const warehouseId = warehouse.id;
   const supplier = await db.supplier.create({ data: { name: 'Test Supplier' } });
   const product = await db.product.create({
     data: {
@@ -74,10 +81,10 @@ export async function makeWarehouse() {
     include: { variants: { orderBy: { id: 'asc' } } },
   });
   const [big, other, small, fridge] = await Promise.all([
-    db.cell.create({ data: { code: 'A-01-01', capacity: 100 } }),
-    db.cell.create({ data: { code: 'A-01-02', capacity: 100 } }),
-    db.cell.create({ data: { code: 'A-01-03', capacity: 10 } }),
-    db.cell.create({ data: { code: 'K-01-01', capacity: 100, storage: 'COLD' } }),
+    db.cell.create({ data: { warehouseId, code: 'A-01-01', capacity: 100 } }),
+    db.cell.create({ data: { warehouseId, code: 'A-01-02', capacity: 100 } }),
+    db.cell.create({ data: { warehouseId, code: 'A-01-03', capacity: 10 } }),
+    db.cell.create({ data: { warehouseId, code: 'K-01-01', capacity: 100, storage: 'COLD' } }),
   ]);
   const [v1, v2] = product.variants;
   const [l1, l2] = await Promise.all(
@@ -85,7 +92,33 @@ export async function makeWarehouse() {
       db.lot.create({ data: { variantId: v.id, number: LOT, expiresAt: FAR } }),
     ),
   );
-  return { supplier, product, v1: v1!, v2: v2!, l1: l1!, l2: l2!, big, other, small, fridge };
+  return {
+    warehouse,
+    supplier,
+    product,
+    v1: v1!,
+    v2: v2!,
+    l1: l1!,
+    l2: l2!,
+    big,
+    other,
+    small,
+    fridge,
+  };
+}
+
+/** A second warehouse (LVIV) with a room cell of 20 and a fridge cell. */
+export async function makeBranch() {
+  const branch = await db.warehouse.create({
+    data: { code: 'LVIV', name: 'Branch', city: 'Lviv' },
+  });
+  const [room, cold] = await Promise.all([
+    db.cell.create({ data: { warehouseId: branch.id, code: 'A-01-01', capacity: 20 } }),
+    db.cell.create({
+      data: { warehouseId: branch.id, code: 'K-01-01', capacity: 20, storage: 'COLD' },
+    }),
+  ]);
+  return { branch, room, cold };
 }
 
 /** Another lot of a variant. */
@@ -115,12 +148,16 @@ type Line = {
 
 /** A draft receipt; `docTotal` defaults to the sum of its lines. */
 export async function makeDraft(supplierId: number, lines: Line[], docTotal?: string) {
+  // The receipt's warehouse: the one its first line's cell is in.
+  const first = lines[0] ? await db.cell.findUnique({ where: { id: lines[0].cellId } }) : null;
+  const warehouseId = first?.warehouseId ?? (await db.warehouse.findFirstOrThrow()).id;
   const total = docTotal ?? lines.reduce((s, l) => s + l.qty * Number(l.unitPrice), 0).toFixed(2);
   return db.receipt.create({
     data: {
       number: `T-${Math.random().toString(36).slice(2, 8)}`,
       date: new Date(),
       supplierId,
+      warehouseId,
       docTotal: total,
       lines: {
         create: lines.map((l, i) => ({

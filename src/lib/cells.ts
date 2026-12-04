@@ -1,3 +1,6 @@
+/** A cell's page: cell codes are unique within a warehouse, so the URL names both. */
+export const cellHref = (warehouse: string, code: string) => `/cells/${warehouse}/${code}`;
+
 /** Cell codes look like `A-01-03`: aisle, rack, shelf. */
 export function parseCellCode(code: string) {
   const [aisle = '?', rack = '0', shelf = '0'] = code.split('-');

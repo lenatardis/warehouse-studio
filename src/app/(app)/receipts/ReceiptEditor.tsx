@@ -113,6 +113,8 @@ export function ReceiptEditor({
     if (l.cellId && validQty(l.qty))
       incoming.set(l.cellId, (incoming.get(l.cellId) ?? 0) + Number(l.qty));
   const cellById = new Map(options.cells.map((c) => [String(c.id), c]));
+  // Only the receiving warehouse's cells can take this delivery.
+  const warehouseCells = options.cells.filter((c) => String(c.warehouseId) === value.warehouseId);
   const overBy = (cellId: string) => {
     const c = cellById.get(cellId);
     return c ? c.used + (incoming.get(cellId) ?? 0) - c.capacity : 0;
@@ -303,6 +305,21 @@ export function ReceiptEditor({
       {/* ----- header ----- */}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="grid gap-2">
+          <Label htmlFor={field('warehouse')}>{t('warehouse')}</Label>
+          <select
+            id={field('warehouse')}
+            className={FIELD}
+            value={value.warehouseId}
+            onChange={(e) => setHeader('warehouseId', e.target.value)}
+          >
+            {options.warehouses.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="grid gap-2">
           <Label htmlFor={field('supplier')}>{t('supplier')}</Label>
           <select
             id={field('supplier')}
@@ -428,7 +445,7 @@ export function ReceiptEditor({
                   const suggestions =
                     over > 0 && cellById.get(l.cellId)
                       ? suggestCells(
-                          options.cells.map((c) => ({
+                          warehouseCells.map((c) => ({
                             id: c.id,
                             code: c.code,
                             free: c.capacity - c.used - (incoming.get(String(c.id)) ?? 0),
@@ -441,6 +458,9 @@ export function ReceiptEditor({
                   const storage = storageOf.get(l.variantId);
                   const cellStorage = cellById.get(l.cellId)?.storage;
                   const wrongStorage = !!storage && !!cellStorage && storage !== cellStorage;
+                  const lineCell = cellById.get(l.cellId);
+                  const otherWarehouse =
+                    !!lineCell && String(lineCell.warehouseId) !== value.warehouseId;
                   const known = knownExpiry(l);
                   const expiryConflict = !!known && !!l.expiresAt && known !== l.expiresAt;
                   const expired = !!l.expiresAt && l.expiresAt < today;
@@ -470,17 +490,24 @@ export function ReceiptEditor({
                       <td className="py-2 pr-2">
                         <select
                           aria-label={`${t('colCell')} ${n}`}
-                          aria-invalid={over > 0 || wrongStorage}
-                          className={cn(FIELD, (over > 0 || wrongStorage) && 'border-rose-500')}
+                          aria-invalid={over > 0 || wrongStorage || otherWarehouse}
+                          className={cn(
+                            FIELD,
+                            (over > 0 || wrongStorage || otherWarehouse) && 'border-rose-500',
+                          )}
                           value={l.cellId}
                           onChange={(e) => setLine(l.key, { cellId: e.target.value })}
                         >
                           <option value="">{t('chooseCell')}</option>
                           {options.cells
-                            // Only cells with the product's storage condition (and the one
-                            // already chosen, so a wrong choice stays visible and flagged).
+                            // Only this warehouse's cells with the product's storage condition
+                            // (and the one already chosen, so a wrong choice stays visible and
+                            // flagged).
                             .filter(
-                              (c) => !storage || c.storage === storage || String(c.id) === l.cellId,
+                              (c) =>
+                                String(c.id) === l.cellId ||
+                                (String(c.warehouseId) === value.warehouseId &&
+                                  (!storage || c.storage === storage)),
                             )
                             .map((c) => (
                               <option key={c.id} value={c.id}>
@@ -491,6 +518,9 @@ export function ReceiptEditor({
                               </option>
                             ))}
                         </select>
+                        {otherWarehouse && (
+                          <p className="mt-1 text-xs text-rose-600">{t('cellOtherWarehouse')}</p>
+                        )}
                         {wrongStorage && (
                           <p className="mt-1 text-xs text-rose-600">
                             {t('wrongStorage', { storage })}

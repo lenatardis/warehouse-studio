@@ -7,19 +7,25 @@ import { FILL_STEP_CLASS } from '@/lib/cells';
 import { cn } from '@/lib/utils';
 import { formatAttributes } from '@/lib/variants';
 import { LotLabel, StorageBadge } from '@/components/Badges';
-import { StatusBadge } from '../CellParts';
-import { loadCells, toCellView, toUnitRow } from '../data';
-import { StockActions } from '../StockActions';
+import { StatusBadge } from '../../CellParts';
+import { loadCells, toCellView, toUnitRow } from '../../data';
+import { StockActions } from '../../StockActions';
 
-export default async function CellPage({ params }: { params: Promise<{ code: string }> }) {
-  const { code } = await params;
-  if (!/^[A-Z]-\d{2}-\d{2}$/.test(code)) notFound();
+export default async function CellPage({
+  params,
+}: {
+  params: Promise<{ warehouse: string; code: string }>;
+}) {
+  const { warehouse, code } = await params;
+  if (!/^[A-Z]-\d{2}-\d{2}$/.test(code) || !/^[A-Z]+$/.test(warehouse)) notFound();
 
-  const cell = await prisma.cell.findUnique({
-    where: { code },
+  const cell = await prisma.cell.findFirst({
+    where: { code, warehouse: { code: warehouse } },
     select: {
       id: true,
       code: true,
+      warehouseId: true,
+      warehouse: { select: { code: true, name: true } },
       capacity: true,
       storage: true,
       units: {
@@ -58,6 +64,7 @@ export default async function CellPage({ params }: { params: Promise<{ code: str
         note: true,
         createdAt: true,
         receipt: { select: { id: true, number: true } },
+        transfer: { select: { id: true, number: true } },
         unit: {
           select: {
             lot: { select: { number: true } },
@@ -66,7 +73,7 @@ export default async function CellPage({ params }: { params: Promise<{ code: str
         },
       },
     }),
-    loadCells(),
+    loadCells(cell.warehouseId),
     getTranslations('CellPage'),
     getTranslations('Cells'),
     getTranslations('Units'),
@@ -75,7 +82,13 @@ export default async function CellPage({ params }: { params: Promise<{ code: str
     getFormatter(),
   ]);
 
-  const view = toCellView(cell.code, cell.capacity, cell.storage, cell.units.map(toUnitRow));
+  const view = toCellView(
+    cell.warehouse.code,
+    cell.code,
+    cell.capacity,
+    cell.storage,
+    cell.units.map(toUnitRow),
+  );
   const unit = view.uom ? ` ${tu(view.uom)}` : '';
   // Goods may only move into cells with their own storage condition.
   const moveTargets = (storage: string) =>
@@ -98,6 +111,7 @@ export default async function CellPage({ params }: { params: Promise<{ code: str
             <StorageBadge storage={cell.storage} />
           </h1>
           <p className="text-sm text-muted-foreground">
+            {cell.warehouse.name} ·{' '}
             {t('location', { aisle: view.aisle, rack: view.rack, shelf: view.shelf })}
           </p>
         </div>
@@ -227,6 +241,10 @@ export default async function CellPage({ params }: { params: Promise<{ code: str
                       {m.receipt ? (
                         <Link href={`/receipts/${m.receipt.id}`} className="hover:underline">
                           {tm('receipt', { number: m.receipt.number })}
+                        </Link>
+                      ) : m.transfer ? (
+                        <Link href={`/transfers/${m.transfer.id}`} className="hover:underline">
+                          {tm('transfer', { number: m.transfer.number })}
                         </Link>
                       ) : (
                         m.note

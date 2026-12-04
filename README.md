@@ -16,20 +16,27 @@ suppliers are fictional.
 
 ## What it does
 
+- **Two warehouses and transfers.** A main warehouse in Kyiv and a smaller branch in Lviv,
+  each with its own cells. A switch in the sidebar shows one warehouse or all of them, with
+  totals and a per-warehouse breakdown on the dashboard. Stock moves between them on a
+  transfer document: draft → shipped (the stock leaves its cells and is "in transit") →
+  received into cells chosen on arrival, with the same storage and capacity checks. Lots keep
+  their numbers and expiry dates on the way, and expired stock isn't shipped.
 - **Lots and expiry dates.** Stock is kept per lot (the manufacturer's batch) per cell. Every
   receipt line records the lot number and expiry date; one lot number always has one expiry
   date, and goods that have already expired aren't accepted.
 - **FEFO picking.** "First expired, first out": a pick is refused while a lot of the same
   product that expires earlier is in stock, and the message says which lot and cell to take
   instead. Expired stock can't be picked; it can only be moved to quarantine or written off.
-  The dashboard lists what has expired or expires within 90 days.
+  The dashboard lists what has expired or expires within 90 days. FEFO looks at the
+  warehouse being picked from: an older lot in the other city doesn't block a pick.
 - **Cold chain.** Products and cells have a storage condition: room temperature or 2–8 °C.
   Insulin and vaccines only go into the pharmaceutical fridges (aisle K), and room-temperature
   goods never take fridge space, on receipts, moves and adjustments alike.
 - **Recall tracing.** Searching the movement log for a lot number lists everything that
   happened to that batch: where it was received, moved and to which orders it was picked.
-- **Cell map.** 48 cells in five aisles (`A-01-03` = aisle, rack, shelf), coloured by how
-  full they are, with the fridge aisle and cells holding expired stock marked.
+- **Cell map.** 70 cells in two warehouses (`A-01-03` = aisle, rack, shelf), coloured by how
+  full they are, with the fridge aisles and cells holding expired stock marked.
 - **Catalogue.** A pharmacy assortment in nine categories: prescription (Rx) and
   over-the-counter medicines, vitamins, consumables, antiseptics, diagnostics and devices,
   hygiene, mother & baby, dermocosmetics and orthopedics. Counted in packs or pieces.
@@ -77,19 +84,20 @@ suppliers are fictional.
 ## Design decisions
 
 **Stock is a ledger.** Every change of a quantity is a row in `Movement`: an append-only log
-of receipts, reversals, picks, moves and adjustments. `Unit.qty` (stock of one lot in one
+of receipts, reversals, picks, moves, adjustments and transfers. `Unit.qty` (stock of one lot in one
 cell) is a cached total of that log, and it only ever changes in the same transaction that
 writes the movement. A move is two movements, `-n` and `+n`, sharing a batch id. After every
 database test, the suite checks that each quantity still equals the sum of its movements.
 
-**Documents, not edits.** A receipt goes `DRAFT → POSTED → CANCELLED`. A posted receipt is
+**Documents, not edits.** A receipt goes `DRAFT → POSTED → CANCELLED`, a transfer
+`DRAFT → SHIPPED → RECEIVED`. A posted receipt is
 read-only. To correct one you cancel it, which writes `RECEIPT_REVERSAL` movements instead of
 deleting history, and enter it again. Cancelling is refused if some of that stock has
 already been picked.
 
 **Concurrency is handled by the database.** Each operation is one Postgres transaction that
 locks the rows its checks depend on (`SELECT … FOR UPDATE`), always in the same order
-(receipt, then cells by id, then stock units), so concurrent operations queue up instead of
+(the document, then cells by id, then stock units), so concurrent operations queue up instead of
 deadlocking. One detail the tests caught: under Postgres's default isolation level, a
 statement reads the data as it was when the statement started, even if it had to wait for a
 lock. A query that both locked a cell and summed its stock could therefore miss stock that
@@ -127,6 +135,12 @@ calendar days, including the nights the clocks change.
 
 ```mermaid
 erDiagram
+    Warehouse ||--o{ Cell : has
+    Warehouse ||--o{ Receipt : "receives"
+    Warehouse ||--o{ Transfer : "ships or receives"
+    Transfer ||--o{ TransferLine : has
+    Lot ||--o{ TransferLine : "sent as"
+    Transfer |o--o{ Movement : "shipped or received as"
     Product ||--o{ Variant : has
     Variant ||--o{ Lot : "made in"
     Lot ||--o{ Unit : "stocked as"
@@ -156,8 +170,13 @@ erDiagram
         string number "unique per variant"
         date expiresAt
     }
+    Warehouse {
+        string code UK "KYIV, LVIV"
+        string name
+        string city
+    }
     Cell {
-        string code UK "A-01-03"
+        string code "A-01-03, unique per warehouse"
         int capacity
         enum storage "ROOM or COLD"
     }
@@ -166,7 +185,7 @@ erDiagram
     }
     Movement {
         int delta
-        enum reason "RECEIPT, RECEIPT_REVERSAL, PICK, MOVE, ADJUST"
+        enum reason "RECEIPT, RECEIPT_REVERSAL, PICK, MOVE, ADJUST, TRANSFER_OUT, TRANSFER_IN"
         string note
         uuid batchId "pairs the two halves of a move"
     }
@@ -183,6 +202,15 @@ erDiagram
         decimal unitPrice
         string lotNumber
         date expiresAt
+    }
+    Transfer {
+        string number UK "TR-0001"
+        enum status "DRAFT, SHIPPED, RECEIVED"
+    }
+    TransferLine {
+        int qty
+        int fromCellId
+        int toCellId "chosen on arrival"
     }
     Payment {
         date date
@@ -220,10 +248,12 @@ pnpm test:e2e    # builds the app and runs the browser test
 - **Database tests** run the real domain functions against a separate `warehouse_test`
   database. They cover receipts, stock operations and variants, FEFO, expired stock, storage
   conditions and lot numbers, including races where two operations hit the same stock or
-  cell at once.
-- **The end-to-end test** signs in with the demo button, enters and posts a receipt, moves
-  part of the stock and picks some of it, checks that over-picking is refused, and reads the
-  result in the movement log.
+  cell at once, and transfers: shipping, receiving, in-transit stock, and that warehouses
+  keep their stock and FEFO apart.
+- **The end-to-end tests** sign in with the demo button, enter and post a receipt, move part
+  of the stock and pick some of it, check that over-picking is refused and read the result in
+  the movement log; pay the receipt as an accountant; and ship a lot to the branch and
+  receive it there.
 
 CI runs lint, the type check, formatting, both test suites and the end-to-end test on every
 push and pull request.
@@ -251,8 +281,6 @@ Studio).
 
 ## Coming next
 
-- **Several warehouses:** cells grouped by warehouse, a warehouse switch, and stock transfers
-  between warehouses.
 - **Barcode scanning:** printable labels for cells and products, and scanning with a phone
   camera or a handheld scanner to open a cell or fill in a pick or move.
 

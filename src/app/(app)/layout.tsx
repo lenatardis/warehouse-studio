@@ -9,9 +9,14 @@ import { MobileMenu } from '@/components/MobileMenu';
 import { LiveProvider } from '@/components/live/LiveProvider';
 import { HereNow, OnlineNow } from '@/components/live/Presence';
 import { DemoNotice } from '@/components/DemoNotice';
+import { WarehouseSwitch } from '@/components/WarehouseSwitch';
+import { getScope } from '@/lib/warehouses';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const [user, t] = await Promise.all([requireUser(), getTranslations('App')]);
+  const [user, t, scope] = await Promise.all([requireUser(), getTranslations('App'), getScope()]);
+  const warehouseSwitch = (
+    <WarehouseSwitch warehouses={scope.warehouses} current={scope.current?.code ?? 'ALL'} />
+  );
 
   const brand = (
     <Link href="/" className="flex items-center gap-2.5 font-semibold">
@@ -37,7 +42,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {/* Sidebar (lg and up): dark slate, using the .dark theme tokens */}
         <aside className="dark sticky top-0 hidden h-dvh flex-col gap-8 overflow-y-auto bg-sidebar p-4 text-foreground lg:flex print:hidden!">
           {brand}
-          <div className="flex-1">
+          <div className="flex-1 space-y-6">
+            {warehouseSwitch}
             <AppNav />
           </div>
           <div className="space-y-3">
@@ -54,6 +60,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               brand={brand}
               footer={
                 <div className="space-y-3">
+                  {warehouseSwitch}
                   <OnlineNow />
                   <UserMenu user={user} />
                 </div>

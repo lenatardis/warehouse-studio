@@ -23,6 +23,8 @@ export type PostError =
   | { code: 'TOTAL_MISMATCH'; docTotal: string; linesTotal: string; difference: string }
   /** Lines whose lot has already expired: expired goods aren't accepted. */
   | { code: 'EXPIRED'; positions: number[] }
+  /** Lines going into a cell of another warehouse than the receipt's. */
+  | { code: 'WRONG_WAREHOUSE'; positions: number[] }
   /** Lines going into a cell with the wrong storage condition. */
   | { code: 'STORAGE_MISMATCH'; lines: { position: number; cell: string; storage: string }[] }
   /** A lot number already known (or repeated on this receipt) with a different expiry date. */
@@ -168,6 +170,7 @@ async function postInTransaction(
       where: { id: receiptId },
       select: {
         docTotal: true,
+        warehouseId: true,
         lines: {
           orderBy: { position: 'asc' },
           select: {
@@ -178,7 +181,7 @@ async function postInTransaction(
             unitPrice: true,
             lotNumber: true,
             expiresAt: true,
-            cell: { select: { code: true, storage: true } },
+            cell: { select: { code: true, storage: true, warehouseId: true } },
             variant: { select: { product: { select: { storage: true } } } },
           },
         },
@@ -191,6 +194,12 @@ async function postInTransaction(
       const { docTotal, linesTotal, difference } = totals;
       return { ok: false, error: { code: 'TOTAL_MISMATCH', docTotal, linesTotal, difference } };
     }
+
+    const elsewhere = receipt.lines
+      .filter((l) => l.cell.warehouseId !== receipt.warehouseId)
+      .map((l) => l.position);
+    if (elsewhere.length > 0)
+      return { ok: false, error: { code: 'WRONG_WAREHOUSE', positions: elsewhere } };
 
     const now = today();
     const expired = receipt.lines.filter((l) => l.expiresAt < now).map((l) => l.position);

@@ -5,6 +5,7 @@ import type { Storage, UnitOfMeasure } from '@/generated/prisma/enums';
 import { formatAttributes } from '@/lib/variants';
 
 export type EditorOptions = {
+  warehouses: { id: number; name: string }[];
   suppliers: { id: number; name: string; currency: Currency | null }[];
   products: {
     sku: string;
@@ -14,7 +15,14 @@ export type EditorOptions = {
     variants: { id: number; label: string }[];
   }[];
   /** `used` = stock already in the cell (drafts don't count: they haven't moved anything). */
-  cells: { id: number; code: string; capacity: number; storage: Storage; used: number }[];
+  cells: {
+    id: number;
+    code: string;
+    warehouseId: number;
+    capacity: number;
+    storage: Storage;
+    used: number;
+  }[];
   /** Known lots per variant (number → expiry `YYYY-MM-DD`), to fill in the expiry date. */
   lots: Record<number, Record<string, string>>;
   /** Last exchange rate used per foreign currency, to prefill new documents. */
@@ -22,7 +30,8 @@ export type EditorOptions = {
 };
 
 export async function loadEditorOptions(): Promise<EditorOptions> {
-  const [suppliers, products, cells, used, rates, lots] = await Promise.all([
+  const [warehouses, suppliers, products, cells, used, rates, lots] = await Promise.all([
+    prisma.warehouse.findMany({ orderBy: { id: 'asc' }, select: { id: true, name: true } }),
     prisma.supplier.findMany({
       orderBy: { name: 'asc' },
       select: {
@@ -42,8 +51,8 @@ export async function loadEditorOptions(): Promise<EditorOptions> {
       },
     }),
     prisma.cell.findMany({
-      orderBy: { code: 'asc' },
-      select: { id: true, code: true, capacity: true, storage: true },
+      orderBy: [{ warehouseId: 'asc' }, { code: 'asc' }],
+      select: { id: true, code: true, warehouseId: true, capacity: true, storage: true },
     }),
     prisma.unit.groupBy({ by: ['cellId'], _sum: { qty: true } }),
     Promise.all(
@@ -66,6 +75,7 @@ export async function loadEditorOptions(): Promise<EditorOptions> {
 
   const usedByCell = new Map(used.map((u) => [u.cellId, u._sum.qty ?? 0]));
   return {
+    warehouses,
     suppliers: suppliers.map((s) => ({
       id: s.id,
       name: s.name,

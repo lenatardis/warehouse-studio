@@ -1,5 +1,6 @@
 import { getByName } from '@/lib/by-name';
 import Link from 'next/link';
+import { cellHref } from '@/lib/cells';
 import { notFound } from 'next/navigation';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
@@ -33,6 +34,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
     where: { id },
     include: {
       supplier: { select: { id: true, name: true } },
+      warehouse: { select: { code: true, name: true } },
       createdBy: { select: { name: true } },
       payments: {
         orderBy: [{ date: 'asc' }, { id: 'asc' }],
@@ -108,6 +110,8 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           <Link href={`/suppliers/${receipt.supplier.id}`} className="hover:underline">
             {receipt.supplier.name}
           </Link>
+          {' → '}
+          {receipt.warehouse.name}
           {' · '}
           {format.dateTime(receipt.date, { dateStyle: 'long', timeZone: 'UTC' })}
         </p>
@@ -137,6 +141,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           options={options}
           initial={{
             supplierId: String(receipt.supplierId),
+            warehouseId: String(receipt.warehouseId),
             number: receipt.number,
             date: receipt.date.toISOString().slice(0, 10),
             currency: receipt.currency,
@@ -256,7 +261,10 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
                     </span>
                   </td>
                   <td className="py-2 pr-4 whitespace-nowrap">
-                    <Link href={`/cells/${l.cell.code}`} className="font-mono hover:underline">
+                    <Link
+                      href={cellHref(receipt.warehouse.code, l.cell.code)}
+                      className="font-mono hover:underline"
+                    >
                       {l.cell.code}
                     </Link>
                   </td>
@@ -361,7 +369,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
                   <td className="py-2 pr-4">
                     {m.unit.cell && (
                       <Link
-                        href={`/cells/${m.unit.cell.code}`}
+                        href={cellHref(receipt.warehouse.code, m.unit.cell.code)}
                         className="font-mono hover:underline"
                       >
                         {m.unit.cell.code}

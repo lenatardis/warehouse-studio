@@ -100,6 +100,8 @@ export async function stockAction(input: StockInput): Promise<ActionState> {
         };
       case 'STORAGE_MISMATCH':
         return { ok: false, message: t('storageMismatch', { cell: e.cell, storage: e.storage }) };
+      case 'OTHER_WAREHOUSE':
+        return { ok: false, message: t('otherWarehouse', { cell: e.cell }) };
     }
   }
 

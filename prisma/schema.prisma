@@ -65,15 +65,16 @@ model Variant {
 /// A manufacturer's batch (series) of one variant, with its expiry date.
 /// Created when a receipt line with a new lot number is posted.
 model Lot {
-  id        Int      @id @default(autoincrement())
-  variant   Variant  @relation(fields: [variantId], references: [id], onDelete: Cascade)
-  variantId Int
+  id            Int            @id @default(autoincrement())
+  variant       Variant        @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  variantId     Int
   /// The lot number printed on the pack.
-  number    String
+  number        String
   /// Last day the goods may be sold.
-  expiresAt DateTime @db.Date
-  createdAt DateTime @default(now())
-  units     Unit[]
+  expiresAt     DateTime       @db.Date
+  createdAt     DateTime       @default(now())
+  units         Unit[]
+  transferLines TransferLine[]
 
   @@unique([variantId, number])
   /// Target of Unit's composite key, so a stock record can't point at another variant's lot.
@@ -81,13 +82,33 @@ model Lot {
   @@index([expiresAt])
 }
 
+/// A building with its own cells. Stock moves between warehouses only with a transfer document.
+model Warehouse {
+  id           Int        @id @default(autoincrement())
+  /// Short code used in URLs and labels, e.g. "KYIV".
+  code         String     @unique
+  name         String
+  city         String
+  cells        Cell[]
+  receipts     Receipt[]
+  transfersOut Transfer[] @relation("TransferFrom")
+  transfersIn  Transfer[] @relation("TransferTo")
+}
+
 model Cell {
-  id           Int           @id @default(autoincrement())
-  code         String        @unique
-  capacity     Int           @default(100)
-  storage      Storage       @default(ROOM)
+  id           Int            @id @default(autoincrement())
+  warehouse    Warehouse      @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  warehouseId  Int
+  /// Aisle-rack-shelf, unique within its warehouse.
+  code         String
+  capacity     Int            @default(100)
+  storage      Storage        @default(ROOM)
   units        Unit[]
   receiptLines ReceiptLine[]
+  transferFrom TransferLine[] @relation("TransferLineFrom")
+  transferTo   TransferLine[] @relation("TransferLineTo")
+
+  @@unique([warehouseId, code])
 }
 
 model Unit {
@@ -113,6 +134,10 @@ enum MovementReason {
   PICK
   MOVE
   ADJUST
+  /// Shipped out on a transfer (the stock is in transit until received).
+  TRANSFER_OUT
+  /// Received from a transfer into a cell of the destination warehouse.
+  TRANSFER_IN
 }
 
 /// Append-only stock ledger: every change of Unit.qty is one row here.
@@ -125,6 +150,9 @@ model Movement {
   /// The receipt that caused this movement (RECEIPT / RECEIPT_REVERSAL).
   receipt     Receipt?       @relation(fields: [receiptId], references: [id], onDelete: Restrict)
   receiptId   Int?
+  /// The transfer that caused this movement (TRANSFER_OUT / TRANSFER_IN).
+  transfer    Transfer?      @relation(fields: [transferId], references: [id], onDelete: Restrict)
+  transferId  Int?
   /// Why: required for ADJUST (e.g. "Cycle count"), optional for PICK (e.g. an order number).
   note        String?
   /// Movements written by one operation share it: the two halves of a MOVE.
@@ -138,6 +166,7 @@ model Movement {
 
   @@index([unitId])
   @@index([receiptId])
+  @@index([transferId])
   @@index([createdAt])
   @@index([batchId])
 }
@@ -174,6 +203,9 @@ model Receipt {
   date         DateTime      @db.Date
   supplier     Supplier      @relation(fields: [supplierId], references: [id], onDelete: Restrict)
   supplierId   Int
+  /// The warehouse the goods are delivered to; every line's cell is in it.
+  warehouse    Warehouse     @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  warehouseId  Int
   currency     Currency      @default(UAH)
   /// UAH per 1 unit of `currency` (1 for UAH). Stored, so history never changes.
   exchangeRate Decimal       @default(1) @db.Decimal(12, 6)
@@ -195,6 +227,7 @@ model Receipt {
   payments     Payment[]
 
   @@unique([supplierId, number])
+  @@index([warehouseId])
   @@index([status])
   @@index([date])
 }
@@ -298,6 +331,7 @@ model User {
   movements     Movement[]
   receipts      Receipt[]
   payments      Payment[]
+  transfers     Transfer[]
 }
 
 model Session {
@@ -343,4 +377,58 @@ model Verification {
   updatedAt  DateTime @default(now()) @updatedAt
 
   @@index([identifier])
+}
+
+// ---------------------------------------------------------------------------
+// Transfers between warehouses
+// ---------------------------------------------------------------------------
+
+enum TransferStatus {
+  DRAFT
+  /// Stock has left the source cells and is in transit.
+  SHIPPED
+  /// Stock is in the destination's cells.
+  RECEIVED
+}
+
+model Transfer {
+  id              Int            @id @default(autoincrement())
+  /// "TR-0001", assigned in order.
+  number          String         @unique
+  from            Warehouse      @relation("TransferFrom", fields: [fromWarehouseId], references: [id], onDelete: Restrict)
+  fromWarehouseId Int
+  to              Warehouse      @relation("TransferTo", fields: [toWarehouseId], references: [id], onDelete: Restrict)
+  toWarehouseId   Int
+  status          TransferStatus @default(DRAFT)
+  comment         String?
+  shippedAt       DateTime?
+  receivedAt      DateTime?
+  createdBy       User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdById     String?
+  /// Which demo visitor created it (see Movement.actor).
+  actor           String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  lines           TransferLine[]
+  movements       Movement[]
+
+  @@index([status])
+}
+
+/// One lot from one source cell. The destination cell is chosen when the goods arrive.
+model TransferLine {
+  id         Int      @id @default(autoincrement())
+  transfer   Transfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+  transferId Int
+  position   Int
+  lot        Lot      @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  lotId      Int
+  fromCell   Cell     @relation("TransferLineFrom", fields: [fromCellId], references: [id], onDelete: Restrict)
+  fromCellId Int
+  toCell     Cell?    @relation("TransferLineTo", fields: [toCellId], references: [id], onDelete: Restrict)
+  toCellId   Int?
+  qty        Int
+
+  @@unique([transferId, position])
+  @@index([lotId])
 }

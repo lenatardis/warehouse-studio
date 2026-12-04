@@ -6,6 +6,8 @@ import { today } from '@/lib/lots';
 
 export type CellView = {
   code: string;
+  /** The warehouse's code, e.g. "KYIV" (cell codes repeat across warehouses). */
+  warehouse: string;
   aisle: string;
   rack: number;
   shelf: number;
@@ -27,6 +29,7 @@ export type CellView = {
 type UnitRow = { qty: number; variantId: number; uom: UnitOfMeasure; expiresAt: Date };
 
 export function toCellView(
+  warehouse: string,
   code: string,
   capacity: number,
   storage: Storage,
@@ -36,6 +39,7 @@ export function toCellView(
   const qty = units.reduce((sum, u) => sum + u.qty, 0);
   return {
     code,
+    warehouse,
     ...parseCellCode(code),
     capacity,
     qty,
@@ -49,12 +53,15 @@ export function toCellView(
   };
 }
 
-export async function loadCells(): Promise<(CellView & { id: number })[]> {
+/** Cells of one warehouse (or of all, without an id), with their fill and contents. */
+export async function loadCells(warehouseId?: number): Promise<(CellView & { id: number })[]> {
   const cells = await prisma.cell.findMany({
-    orderBy: { code: 'asc' },
+    where: warehouseId ? { warehouseId } : {},
+    orderBy: [{ warehouseId: 'asc' }, { code: 'asc' }],
     select: {
       id: true,
       code: true,
+      warehouse: { select: { code: true } },
       capacity: true,
       storage: true,
       units: {
@@ -72,7 +79,7 @@ export async function loadCells(): Promise<(CellView & { id: number })[]> {
   const now = today();
   return cells.map((c) => ({
     id: c.id,
-    ...toCellView(c.code, c.capacity, c.storage, c.units.map(toUnitRow), now),
+    ...toCellView(c.warehouse.code, c.code, c.capacity, c.storage, c.units.map(toUnitRow), now),
   }));
 }
 

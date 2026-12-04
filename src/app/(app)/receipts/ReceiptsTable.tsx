@@ -15,6 +15,7 @@ export type ReceiptRow = {
   exchangeRate: DecimalLike;
   docTotal: DecimalLike;
   supplier: { id: number; name: string };
+  warehouse: { code: string };
   _count: { lines: number };
   payments: { amount: DecimalLike }[];
 };
@@ -29,6 +30,7 @@ export const receiptRowSelect = {
   exchangeRate: true,
   docTotal: true,
   supplier: { select: { id: true, name: true } },
+  warehouse: { select: { code: true } },
   _count: { select: { lines: true } },
   payments: { select: { amount: true } },
 } as const;
@@ -80,6 +82,9 @@ export async function ReceiptsTable({
                     <Link href={`/suppliers/${r.supplier.id}`} className="hover:underline">
                       {r.supplier.name}
                     </Link>
+                    <span className="ml-1.5 text-xs text-muted-foreground">
+                      → {r.warehouse.code}
+                    </span>
                   </td>
                 )}
                 <td className="py-2 pr-4">
