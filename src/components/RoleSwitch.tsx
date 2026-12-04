@@ -34,7 +34,7 @@ export function RoleSwitch({ current }: { current: string }) {
                 'flex-1 rounded px-2 py-1 font-medium transition-colors disabled:opacity-60',
                 active
                   ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:bg-white/10',
+                  : 'text-muted-foreground hover:bg-white/10 hover:text-foreground',
               )}
             >
               {t(role)}

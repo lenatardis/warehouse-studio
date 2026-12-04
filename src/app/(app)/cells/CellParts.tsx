@@ -17,7 +17,8 @@ export async function StatusBadge({ status }: { status: FillStatus }) {
   );
 }
 
-export async function CellTile({ cell }: { cell: CellView }) {
+/** One cell of the map. `index` staggers its load-in. */
+export async function CellTile({ cell, index = 0 }: { cell: CellView; index?: number }) {
   const [t, tu, format] = await Promise.all([
     getTranslations('Cells'),
     getTranslations('Units'),
@@ -46,8 +47,9 @@ export async function CellTile({ cell }: { cell: CellView }) {
       href={cellHref(cell.warehouse, cell.code)}
       aria-label={full}
       title={full}
+      style={{ '--i': index } as React.CSSProperties}
       className={cn(
-        'flex min-h-24 flex-col justify-between gap-2 rounded-md border border-black/10 p-2.5 transition-shadow',
+        'flex min-h-24 anim-pop flex-col justify-between gap-2 rounded-md border border-black/10 p-2.5 transition-shadow',
         'hover:ring-2 hover:ring-foreground/50 focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none',
         FILL_STEP_CLASS[cell.step],
       )}

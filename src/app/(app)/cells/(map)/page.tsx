@@ -27,7 +27,7 @@ async function Aisle({ aisle, cells }: { aisle: string; cells: CellView[] }) {
   const pad = (n: number) => String(n).padStart(2, '0');
 
   return (
-    <section aria-labelledby={`aisle-${id}`} className="space-y-3 panel">
+    <section aria-labelledby={`aisle-${id}`} className="panel space-y-3">
       <h2 id={`aisle-${id}`} className="flex items-baseline gap-3">
         <span className="text-lg font-semibold">{t('aisle', { aisle })}</span>
         <span className="text-sm text-muted-foreground">{t('aisleStats', { avg })}</span>
@@ -56,14 +56,18 @@ async function Aisle({ aisle, cells }: { aisle: string; cells: CellView[] }) {
               {t('rack', { rack: pad(rack) })}
             </span>
           ))}
-          {shelves.map((shelf) => (
+          {shelves.map((shelf, si) => (
             <Row key={shelf}>
               <span className="self-center pr-1 text-xs whitespace-nowrap text-muted-foreground">
                 {t('shelf', { shelf: pad(shelf) })}
               </span>
-              {racks.map((rack) => {
+              {racks.map((rack, ri) => {
                 const cell = byPosition.get(`${rack}/${shelf}`);
-                return cell ? <CellTile key={rack} cell={cell} /> : <span key={rack} />;
+                return cell ? (
+                  <CellTile key={rack} cell={cell} index={si * racks.length + ri} />
+                ) : (
+                  <span key={rack} />
+                );
               })}
             </Row>
           ))}

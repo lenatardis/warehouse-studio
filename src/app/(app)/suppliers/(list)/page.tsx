@@ -55,7 +55,7 @@ export default async function SuppliersPage() {
       {suppliers.length === 0 ? (
         <EmptyState icon={Truck} title={t('empty')} text={t('emptyText')} />
       ) : (
-        <div className="relative overflow-x-auto panel">
+        <div className="relative panel overflow-x-auto">
           <table className="w-full min-w-[32rem] text-sm">
             <thead className="text-left text-muted-foreground">
               <tr className="border-b">

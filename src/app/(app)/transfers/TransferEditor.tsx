@@ -168,7 +168,7 @@ export function TransferEditor({
 
   return (
     <div className="space-y-8">
-      <section className="grid gap-4 panel sm:grid-cols-2 lg:grid-cols-3">
+      <section className="grid panel gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="grid gap-2">
           <Label htmlFor={field('from')}>{t('from')}</Label>
           <select
@@ -212,7 +212,7 @@ export function TransferEditor({
         </div>
       </section>
 
-      <section className="space-y-3 panel">
+      <section className="panel space-y-3">
         <h2 className="text-lg font-semibold">{t('lines')}</h2>
         <p className="text-sm text-muted-foreground">{t('linesHint')}</p>
         <div className="relative overflow-x-auto">

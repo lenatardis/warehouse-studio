@@ -15,7 +15,7 @@ export function TransferStatusBadge({ status }: { status: TransferStatus }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-xs font-medium whitespace-nowrap',
+        'inline-flex min-w-[6.5rem] items-center justify-center gap-1 rounded border px-1.5 py-0.5 text-xs font-medium whitespace-nowrap',
         STYLE[status],
       )}
     >

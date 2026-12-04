@@ -14,7 +14,7 @@ export function ReceiptStatusBadge({ status }: { status: ReceiptStatus }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded border px-1.5 py-0.5 text-xs font-medium whitespace-nowrap',
+        'inline-flex min-w-[5.75rem] items-center justify-center rounded border px-1.5 py-0.5 text-xs font-medium whitespace-nowrap',
         STYLE[status],
       )}
     >

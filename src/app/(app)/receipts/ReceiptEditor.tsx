@@ -354,7 +354,7 @@ export function ReceiptEditor({
         </p>
       )}
       {/* ----- header ----- */}
-      <section className="grid gap-4 panel sm:grid-cols-2 lg:grid-cols-3">
+      <section className="grid panel gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="grid gap-2">
           <Label htmlFor={field('warehouse')}>{t('warehouse')}</Label>
           <select
@@ -470,7 +470,7 @@ export function ReceiptEditor({
       </section>
 
       {/* ----- lines ----- */}
-      <section className="space-y-3 panel">
+      <section className="panel space-y-3">
         <h2 className="text-lg font-semibold">{t('lines')}</h2>
         {value.lines.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('noLines')}</p>

@@ -6,7 +6,6 @@ import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { localName } from '@/lib/localized';
 import { localNote } from '@/lib/notes';
 import { prisma } from '@/lib/prisma';
-import { FILL_STEP_CLASS } from '@/lib/cells';
 import { cn } from '@/lib/utils';
 import { formatAttributes } from '@/lib/variants';
 import { LotLabel, StorageBadge } from '@/components/Badges';
@@ -160,16 +159,16 @@ export default async function CellPage({
           aria-valuemax={100}
           aria-valuenow={Math.min(view.pct, 100)}
           aria-label={tc('legendTitle')}
-          className="h-3 overflow-hidden rounded-full border bg-muted"
+          className="h-3 overflow-hidden rounded-full bg-primary/15"
         >
           <div
-            className={cn('h-full rounded-full', FILL_STEP_CLASS[view.step])}
+            className="h-full anim-grow-x rounded-full bg-primary"
             style={{ width: `${Math.min(view.pct, 100)}%` }}
           />
         </div>
       </div>
 
-      <section className="space-y-3 panel">
+      <section className="panel space-y-3">
         <h2 className="text-lg font-semibold">{t('contents')}</h2>
         {cell.units.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('emptyCell')}</p>
@@ -230,7 +229,7 @@ export default async function CellPage({
         )}
       </section>
 
-      <section className="space-y-3 panel">
+      <section className="panel space-y-3">
         <h2 className="text-lg font-semibold">{t('recent')}</h2>
         {movements.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('noMovements')}</p>

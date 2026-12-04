@@ -43,6 +43,7 @@
 /* === Variable values (OKLCH) === */
 :root {
   --radius: 0.625rem;
+  --ease-out-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
   --sidebar: oklch(0.28 0.05 200);
   --canvas: oklch(0.9 0.045 175);
   --hover: oklch(0.85 0.085 180);
@@ -69,8 +70,9 @@
   --ring: oklch(0.708 0 0);
 }
 
-/* Dark theme (not switched on yet) */
+/* Dark theme: used by the sidebar, the top bar and the login side panel */
 .dark {
+  --hover: oklch(1 0 0 / 12%);
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -94,6 +96,67 @@
 /* A content block on the tinted page (see components/Panel.tsx). Plain on paper. */
 @utility panel {
   @apply rounded-xl border bg-card p-4 shadow-sm sm:p-5 print:rounded-none print:border-0 print:p-0 print:shadow-none;
+  animation: rise 0.45s var(--ease-out-soft) backwards;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+
+/*
+ * Load-in motion. Short, eased, played once when an element first appears
+ * (router.refresh keeps the DOM, so live updates don't replay it). Stagger
+ * with style={{ '--i': n }}. `backwards` fill: after the animation the
+ * element's own transform and hover styles apply again.
+ */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+@utility anim-rise {
+  animation: rise 0.45s var(--ease-out-soft) backwards;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+@utility anim-pop {
+  animation: pop 0.4s var(--ease-out-soft) backwards;
+  animation-delay: calc(var(--i, 0) * 25ms + 100ms);
+}
+@utility anim-grow-x {
+  transform-origin: left;
+  animation: grow-x 1s var(--ease-out-soft) backwards;
+  animation-delay: calc(var(--i, 0) * 80ms + 250ms);
+}
+@utility anim-grow-y {
+  transform-origin: bottom;
+  animation: grow-y 0.7s var(--ease-out-soft) backwards;
+  animation-delay: calc(var(--i, 0) * 45ms + 200ms);
+}
+/* A tile that lifts a little under the pointer */
+@utility lift {
+  @apply transition-[background-color,box-shadow,translate] duration-200 hover:-translate-y-0.5 hover:shadow-md;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /*
@@ -202,6 +265,9 @@
 
 /* Printed documents: plain black on white, no link styling. */
 @media print {
+  * {
+    animation: none !important;
+  }
   @page {
     margin: 15mm;
   }

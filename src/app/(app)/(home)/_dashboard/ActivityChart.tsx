@@ -85,8 +85,9 @@ export async function ActivityChart({ weeks }: { weeks: WeekActivity[] }) {
                       }}
                     >
                       <div
+                        style={{ '--i': i } as React.CSSProperties}
                         className={cn(
-                          'h-full w-full rounded-t bg-primary transition-opacity group-hover:opacity-80 group-focus-visible:ring-2 group-focus-visible:ring-ring',
+                          'h-full w-full anim-grow-y rounded-t bg-primary transition-opacity group-hover:opacity-80 group-focus-visible:ring-2 group-focus-visible:ring-ring',
                           i === last && 'bg-primary/60',
                         )}
                       />
