@@ -30,7 +30,10 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
     }),
   ]);
   if (!supplier) notFound();
-  const owed = outstanding(supplier.receipts.filter((r) => r.status === 'POSTED'));
+  // The form is a client component: give it only its own fields, not the
+  // receipts (their Decimal amounts can't be passed to the browser).
+  const { receipts, ...details } = supplier;
+  const owed = outstanding(receipts.filter((r) => r.status === 'POSTED'));
   const owedText = [...owed.byCurrency]
     .map(([currency, cents]) =>
       format.number(centsToNumber(cents), { style: 'currency', currency }),
@@ -41,7 +44,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
     <div className="container space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold">{localName(supplier, locale)}</h1>
+          <h1 className="text-2xl font-semibold">{localName(details, locale)}</h1>
           <p className="text-sm text-muted-foreground tabular-nums">
             {owedText ? t('owedLine', { amount: owedText }) : t('nothingOwed')}
           </p>
@@ -56,15 +59,15 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
 
       <section className={(await userCan('suppliers')) ? 'panel space-y-3' : 'hidden'}>
         <h2 className="text-lg font-semibold">{t('edit')}</h2>
-        <SupplierForm supplier={supplier} />
+        <SupplierForm supplier={details} />
       </section>
 
       <section className="panel space-y-3">
         <h2 className="text-lg font-semibold">{t('itsReceipts')}</h2>
-        {supplier.receipts.length === 0 ? (
+        {receipts.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('noReceipts')}</p>
         ) : (
-          <ReceiptsTable receipts={supplier.receipts} showSupplier={false} />
+          <ReceiptsTable receipts={receipts} showSupplier={false} />
         )}
       </section>
     </div>
