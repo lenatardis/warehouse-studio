@@ -146,6 +146,15 @@
   animation: grow-y 0.7s var(--ease-out-soft) backwards;
   animation-delay: calc(var(--i, 0) * 45ms + 200ms);
 }
+/* CountUp: the server-rendered number stays hidden until the count starts (or 0.7 s) */
+@keyframes hold {
+  from {
+    opacity: 0;
+  }
+}
+.count-hold {
+  animation: hold 0s 0.7s backwards;
+}
 /* A tile that lifts a little under the pointer */
 @utility lift {
   @apply transition-[background-color,box-shadow,translate] duration-200 hover:-translate-y-0.5 hover:shadow-md;

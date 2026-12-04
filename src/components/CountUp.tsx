@@ -12,9 +12,10 @@ let firstMountAt = 0;
 /**
  * A whole number that counts up to its value when it first appears, and from
  * the old value to the new one when it changes (live updates). The server
- * renders the final value, so the page reads right without JavaScript; the
- * animation writes to the DOM directly (no re-render per frame). Screen
- * readers get the final value only.
+ * renders the final value, held invisible by CSS for up to LATE_HYDRATION_MS
+ * (.count-hold) so it never shows and then resets to 0; without JavaScript it
+ * simply appears after that. The animation writes to the DOM directly (no
+ * re-render per frame). Screen readers get the final value only.
  */
 export function CountUp({ value }: { value: number }) {
   const locale = useLocale();
@@ -37,10 +38,15 @@ export function CountUp({ value }: { value: number }) {
       lateHydration ||
       matchMedia('(prefers-reduced-motion: reduce)').matches
     ) {
-      if (el) el.textContent = format.format(value);
+      if (el) {
+        el.textContent = format.format(value);
+        el.style.animation = 'none';
+      }
       shown.current = value;
       return;
     }
+    el.textContent = format.format(from);
+    el.style.animation = 'none'; // end the CSS hold: the count starts now
     const start = performance.now();
     let frame = 0;
     const tick = (now: number) => {
@@ -57,7 +63,7 @@ export function CountUp({ value }: { value: number }) {
   const final = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(value);
   return (
     <>
-      <span ref={ref} aria-hidden className="tabular-nums">
+      <span ref={ref} aria-hidden className="count-hold tabular-nums">
         {final}
       </span>
       <span className="sr-only">{final}</span>
