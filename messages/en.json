@@ -6,6 +6,12 @@
     "skip": "Skip to content",
     "demoNotice": "Demo data. Medicine names are used for illustration only; stock, lots, prices and suppliers are fictional. Not medical or commercial information."
   },
+  "Pagination": {
+    "label": "Pages",
+    "prev": "Previous page",
+    "next": "Next page",
+    "page": "Page {page}"
+  },
   "Common": {
     "sku": "SKU",
     "name": "Name",

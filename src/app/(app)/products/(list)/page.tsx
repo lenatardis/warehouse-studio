@@ -1,5 +1,6 @@
 import { userCan } from '@/lib/auth';
 import Link from 'next/link';
+import { Pagination } from '@/components/Pagination';
 import { Package, SearchX } from 'lucide-react';
 import { EmptyState } from '@/components/EmptyState';
 import { getLocale, getTranslations } from 'next-intl/server';
@@ -143,31 +144,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Q> 
         )}
 
         {total > 0 && (
-          <div className="flex items-center justify-between pt-2">
-            <span className="text-sm text-muted-foreground">
-              {t('pageInfo', { page, totalPages, total })}
-            </span>
-            <div className="flex gap-2">
-              <Link
-                href={page > 1 ? qs(page - 1) : '#'}
-                aria-disabled={page <= 1}
-                data-disabled={page <= 1}
-                tabIndex={page <= 1 ? -1 : 0}
-                className="flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-hover hover:text-primary data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
-              >
-                <span>{t('prev')}</span>
-              </Link>
-              <Link
-                href={page < totalPages ? qs(page + 1) : '#'}
-                aria-disabled={page >= totalPages}
-                data-disabled={page >= totalPages}
-                tabIndex={page >= totalPages ? -1 : 0}
-                className="flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-hover hover:text-primary data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
-              >
-                <span>{t('next')}</span>
-              </Link>
-            </div>
-          </div>
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            href={(p) => qs(p)}
+            info={t('pageInfo', { page, totalPages, total })}
+          />
         )}
       </Panel>
     </div>

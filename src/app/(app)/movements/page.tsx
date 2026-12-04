@@ -1,5 +1,6 @@
 import { getByName } from '@/lib/by-name';
 import Link from 'next/link';
+import { Pagination } from '@/components/Pagination';
 import { ArrowLeftRight, SearchX } from 'lucide-react';
 import { EmptyState } from '@/components/EmptyState';
 import { z } from 'zod';
@@ -31,9 +32,6 @@ const FiltersSchema = z.object({
   to: isoDate,
   page: z.coerce.number().int().min(1).default(1).catch(1),
 });
-
-const linkClass =
-  'flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-hover hover:text-primary data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50';
 
 export default async function MovementsPage({
   searchParams,
@@ -236,31 +234,12 @@ export default async function MovementsPage({
         </div>
       )}
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between">
-          <span className="text-sm text-muted-foreground">
-            {t('pageInfo', { page: f.page, totalPages })}
-          </span>
-          <div className="flex gap-2">
-            <Link
-              href={f.page > 1 ? pageHref(f.page - 1) : '#'}
-              aria-disabled={f.page <= 1}
-              data-disabled={f.page <= 1}
-              className={linkClass}
-            >
-              {t('prev')}
-            </Link>
-            <Link
-              href={f.page < totalPages ? pageHref(f.page + 1) : '#'}
-              aria-disabled={f.page >= totalPages}
-              data-disabled={f.page >= totalPages}
-              className={linkClass}
-            >
-              {t('next')}
-            </Link>
-          </div>
-        </div>
-      )}
+      <Pagination
+        page={f.page}
+        totalPages={totalPages}
+        href={pageHref}
+        info={totalPages > 1 && t('pageInfo', { page: f.page, totalPages })}
+      />
     </div>
   );
 }

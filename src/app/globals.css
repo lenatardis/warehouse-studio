@@ -47,6 +47,10 @@
   --sidebar: oklch(0.28 0.05 200);
   --canvas: oklch(0.9 0.045 175);
   --hover: oklch(0.85 0.085 180);
+  /* Highlighted option in an open dropdown */
+  --select-highlight: oklch(0.88 0.07 240);
+  --select-highlight-foreground: oklch(0.25 0.06 255);
+  --select-check: oklch(0.5 0.15 255);
 
   /* Mint scheme. No bare white anywhere: panels are pale mint, fields a shade lighter. */
   --background: oklch(0.985 0.01 170);
@@ -73,6 +77,9 @@
 /* Dark theme: used by the sidebar, the top bar and the login side panel */
 .dark {
   --hover: oklch(1 0 0 / 12%);
+  --select-highlight: oklch(0.45 0.12 250);
+  --select-highlight-foreground: oklch(0.985 0 0);
+  --select-check: oklch(0.8 0.1 240);
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -189,6 +196,64 @@ html.reveal :is(.panel, .anim-rise, .anim-pop, .anim-grow-x, .anim-grow-y, .coun
 }
 @utility row-above {
   @apply relative z-10;
+}
+
+/*
+ * Dropdowns: opt in to the customizable <select> (Chrome) so the open list
+ * matches the app, with a blue highlight instead of the system accent colour.
+ * Browsers without it keep their native dropdown; the select itself is styled
+ * by its utility classes either way.
+ */
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+  select {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  /* A thin chevron, like the app's other icons (lucide chevron-down) */
+  select::picker-icon {
+    content: '';
+    width: 1rem;
+    height: 1rem;
+    background: var(--muted-foreground);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    transition: rotate 0.2s;
+  }
+  select:open::picker-icon {
+    rotate: 180deg;
+  }
+  ::picker(select) {
+    margin-block: 0.25rem;
+    padding: 0.25rem;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) - 2px);
+    background: var(--popover);
+    color: var(--popover-foreground);
+    box-shadow: 0 10px 24px -8px rgb(0 0 0 / 0.25);
+  }
+  option {
+    padding: 0.375rem 0.5rem;
+    border-radius: calc(var(--radius) - 4px);
+    font-size: 0.875rem;
+  }
+  option:hover,
+  option:focus-visible {
+    background: var(--select-highlight);
+    color: var(--select-highlight-foreground);
+    outline: none;
+  }
+  option:checked {
+    font-weight: 600;
+  }
+  option::checkmark {
+    color: var(--select-check);
+  }
 }
 
 /* === Global styles, in the base layer so utilities still win === */
