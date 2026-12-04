@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
-import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { ConfirmDialog, useConfirm } from '@/components/ConfirmDialog';
 import type { TransferOptions } from './data';
 import {
   deleteTransferAction,
@@ -151,8 +151,9 @@ export function TransferEditor({
     });
   };
 
-  const remove = () => {
-    if (id === undefined || !confirm(t('confirmDelete'))) return;
+  const [confirmDialog, ask] = useConfirm();
+  const remove = async () => {
+    if (id === undefined || !(await ask({ title: t('confirmDelete'), danger: true }))) return;
     setBusy('delete');
     startTransition(async () => {
       const r = await deleteTransferAction(id); // redirects on success
@@ -333,6 +334,7 @@ export function TransferEditor({
           )}
         </div>
       </div>
+      {confirmDialog}
       <ConfirmDialog
         open={confirming}
         onCancel={() => setConfirming(false)}

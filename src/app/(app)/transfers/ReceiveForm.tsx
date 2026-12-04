@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import type { Storage } from '@/generated/prisma/enums';
 import type { DestinationCell } from './data';
 import { receiveTransferAction } from './actions';
@@ -56,8 +57,19 @@ export function ReceiveForm({
   const [notice, setNotice] = useState('');
   const [pending, startTransition] = useTransition();
 
+  const [confirming, setConfirming] = useState(false);
+
+  /** Every line needs a cell before asking; then the dialog says what receiving does. */
   const receive = () => {
-    if (!confirm(t('confirmReceive', { to }))) return;
+    const missing = lines.filter((l) => !choice[l.id]).map((l) => l.position);
+    if (missing.length > 0)
+      return setNotice(t('errors.cellRequired', { lines: missing.join(', ') }));
+    setNotice('');
+    setConfirming(true);
+  };
+
+  const confirmReceive = () => {
+    setConfirming(false);
     startTransition(async () => {
       const picked = Object.fromEntries(
         Object.entries(choice)
@@ -114,6 +126,22 @@ export function ReceiveForm({
       <Button type="button" onClick={receive} disabled={pending} aria-busy={pending}>
         {pending ? t('receiving') : t('receive')}
       </Button>
+      <ConfirmDialog
+        open={confirming}
+        onCancel={() => setConfirming(false)}
+        onConfirm={confirmReceive}
+        title={t('receiveDialog.title')}
+        summary={t('receiveDialog.summary', {
+          to,
+          lines: lines.length,
+          cells: [...new Set(Object.values(choice).filter(Boolean))]
+            .map((id) => cells.find((c) => String(c.id) === id)?.code ?? '')
+            .join(', '),
+        })}
+        points={(['stock', 'lots', 'closed'] as const).map((k) => t(`receiveDialog.${k}`))}
+        confirmLabel={t('receiveDialog.confirm')}
+        backLabel={t('receiveDialog.back')}
+      />
     </section>
   );
 }

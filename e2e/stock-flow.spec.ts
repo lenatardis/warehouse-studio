@@ -130,8 +130,8 @@ test('a transfer ships a lot to the branch and is received there', async ({ page
   await expect(page.getByText('In transit').first()).toBeVisible();
 
   // The suggested cell is the branch's only one; receive into it.
-  page.once('dialog', (d) => d.accept());
   await page.getByRole('button', { name: 'Receive', exact: true }).click();
+  await page.locator('dialog[open]').getByRole('button', { name: 'Receive', exact: true }).click();
   await expect(page.getByText('Received', { exact: true }).first()).toBeVisible();
 
   await page.goto('/cells/BRANCH/E-01-01');

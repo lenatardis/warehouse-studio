@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { useConfirm } from '@/components/ConfirmDialog';
 import { cancelReceiptAction } from './actions';
 
 export function CancelReceiptButton({ id, number }: { id: number; number: string }) {
@@ -13,8 +14,16 @@ export function CancelReceiptButton({ id, number }: { id: number; number: string
   const [error, setError] = useState('');
   const [pending, startTransition] = useTransition();
 
-  const cancel = () => {
-    if (!confirm(t('confirmCancel', { number }))) return;
+  const [confirmDialog, ask] = useConfirm();
+  const cancel = async () => {
+    const ok = await ask({
+      title: t('cancelDialog.title', { number }),
+      points: (['stock', 'picked', 'payments', 'kept'] as const).map((k) => t(`cancelDialog.${k}`)),
+      danger: true,
+      confirmLabel: t('cancelDialog.confirm'),
+      backLabel: t('cancelDialog.back'),
+    });
+    if (!ok) return;
     setError('');
     startTransition(async () => {
       const result = await cancelReceiptAction(id);
@@ -29,6 +38,7 @@ export function CancelReceiptButton({ id, number }: { id: number; number: string
 
   return (
     <div className="space-y-2">
+      {confirmDialog}
       <Button
         type="button"
         variant="destructive"

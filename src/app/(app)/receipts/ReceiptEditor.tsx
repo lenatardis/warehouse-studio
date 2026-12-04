@@ -14,7 +14,7 @@ import { centsToNumber, isDecimal, lineTotalCents, toBaseCents, toCents } from '
 import { suggestCells } from '@/lib/cells';
 import { CSV_TEMPLATE, importReceiptLines, type CsvProblem } from '@/lib/csv-import';
 import { useLive } from '@/components/live/LiveProvider';
-import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { ConfirmDialog, useConfirm } from '@/components/ConfirmDialog';
 import type { EditorOptions } from './data';
 
 /** Today in Kyiv as YYYY-MM-DD (expiry dates compare as strings). */
@@ -329,8 +329,9 @@ export function ReceiptEditor({
     });
   };
 
-  const remove = () => {
-    if (id === undefined || !confirm(t('confirmDelete'))) return;
+  const [confirmDialog, ask] = useConfirm();
+  const remove = async () => {
+    if (id === undefined || !(await ask({ title: t('confirmDelete'), danger: true }))) return;
     setBusy('delete');
     startTransition(async () => {
       // Redirects to the list on success.
@@ -804,6 +805,7 @@ export function ReceiptEditor({
           )}
         </div>
       </div>
+      {confirmDialog}
       <ConfirmDialog
         open={confirming}
         onCancel={() => setConfirming(false)}

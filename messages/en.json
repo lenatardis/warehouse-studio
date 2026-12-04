@@ -17,7 +17,8 @@
     "back": "← Back",
     "error": "Something went wrong",
     "loading": "Loading…",
-    "print": "Print"
+    "print": "Print",
+    "ok": "OK"
   },
   "Products": {
     "title": "Products",
@@ -297,7 +298,6 @@
     "posted": "Receipt posted: stock added",
     "cancel": "Cancel receipt",
     "cancelling": "Cancelling…",
-    "confirmCancel": "Cancel receipt {number}? Its stock will be taken back out of the cells.",
     "cancelled": "Receipt cancelled: stock reversed",
     "deleteDraft": "Delete draft",
     "confirmDelete": "Delete this draft? It has not affected stock.",
@@ -392,6 +392,15 @@
       "payable": "The document total becomes a debt to the supplier until it’s paid.",
       "back": "Not yet",
       "confirm": "Post"
+    },
+    "cancelDialog": {
+      "title": "Cancel receipt {number}?",
+      "stock": "Its goods are taken back out of their cells (as reversal movements), so the stock is as it was before posting.",
+      "picked": "This only works while all of it is still in the cells: if some has been picked or moved on, cancelling is refused.",
+      "payments": "A receipt with payments can’t be cancelled: remove the payments first.",
+      "kept": "The receipt stays in the list, marked as cancelled; enter a corrected one if needed.",
+      "confirm": "Cancel the receipt",
+      "back": "Keep it"
     }
   },
   "Stock": {
@@ -752,7 +761,6 @@
     "receive": "Receive",
     "receiving": "Receiving…",
     "received": "Received: the stock is in its cells",
-    "confirmReceive": "Put these goods into the chosen cells in {to}?",
     "inTransit": "in transit",
     "createdBy": "created {date} by {who}",
     "shippedOn": "shipped {date}",
@@ -790,7 +798,16 @@
       "back": "Not yet",
       "confirm": "Ship"
     },
-    "fixQuantities": "Some lines ask for more than their cell holds: fix the quantities first."
+    "fixQuantities": "Some lines ask for more than their cell holds: fix the quantities first.",
+    "receiveDialog": {
+      "title": "Receive this transfer?",
+      "summary": "Into {to}: {lines, plural, one {# line} other {# lines}}, into cells {cells}.",
+      "stock": "The goods become stock in the chosen cells now, and the movement log records it.",
+      "lots": "They keep their lot numbers and expiry dates, so FEFO and the expiry list include them here.",
+      "closed": "The transfer is closed: it no longer shows as in transit and can’t be changed.",
+      "back": "Not yet",
+      "confirm": "Receive"
+    }
   },
   "Scan": {
     "button": "Scan",

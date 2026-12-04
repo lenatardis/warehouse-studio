@@ -1,5 +1,6 @@
 'use client';
 
+import { useConfirm } from '@/components/ConfirmDialog';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -90,25 +91,29 @@ export function DeletePaymentButton({
   const t = useTranslations('Payments');
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [confirmDialog, ask] = useConfirm();
   return (
-    <button
-      type="button"
-      disabled={pending}
-      title={t('delete')}
-      aria-label={`${t('delete')}: ${label}`}
-      onClick={() => {
-        if (!confirm(t('confirmDelete', { payment: label }))) return;
-        startTransition(async () => {
-          const result = await deletePaymentAction(receiptId, paymentId);
-          if (result.ok) {
-            toast.success(result.message);
-            router.refresh();
-          } else toast.error(result.message);
-        });
-      }}
-      className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
-    >
-      <Trash2 aria-hidden className="size-4" />
-    </button>
+    <>
+      {confirmDialog}
+      <button
+        type="button"
+        disabled={pending}
+        title={t('delete')}
+        aria-label={`${t('delete')}: ${label}`}
+        onClick={async () => {
+          if (!(await ask({ title: t('confirmDelete', { payment: label }), danger: true }))) return;
+          startTransition(async () => {
+            const result = await deletePaymentAction(receiptId, paymentId);
+            if (result.ok) {
+              toast.success(result.message);
+              router.refresh();
+            } else toast.error(result.message);
+          });
+        }}
+        className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+      >
+        <Trash2 aria-hidden className="size-4" />
+      </button>
+    </>
   );
 }

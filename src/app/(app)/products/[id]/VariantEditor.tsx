@@ -4,6 +4,7 @@ import { useId, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
+import { useConfirm } from '@/components/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { deleteVariantAction, saveVariantAction } from '../actions';
@@ -234,12 +235,13 @@ export function VariantActions({
     dialog.current?.showModal();
   };
 
-  const remove = () => {
+  const [confirmDialog, ask] = useConfirm();
+  const remove = async () => {
     if (blockedReason) {
       toast.error(blockedReason);
       return;
     }
-    if (!confirm(t('confirmDelete', { label }))) return;
+    if (!(await ask({ title: t('confirmDelete', { label }), danger: true }))) return;
     startDelete(async () => {
       const result = await deleteVariantAction(productId, variantId);
       if (result.ok) {
@@ -253,6 +255,7 @@ export function VariantActions({
 
   return (
     <>
+      {confirmDialog}
       <div className="flex justify-end gap-1">
         <Button
           type="button"

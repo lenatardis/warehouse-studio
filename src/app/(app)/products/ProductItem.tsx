@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { useConfirm } from '@/components/ConfirmDialog';
 import { Snowflake } from 'lucide-react';
 
 type P = { id: number; sku: string; name: string; rx: boolean; storage: 'ROOM' | 'COLD' };
@@ -30,6 +31,7 @@ export function ProductItem({
   const t = useTranslations('Common');
   const tp = useTranslations('Products');
   const [editing, setEditing] = useState(false);
+  const [confirmDialog, ask] = useConfirm();
   // React to the result inside the action itself: no effect, no extra render.
   const [, formAction, pending] = useActionState(async (prev: ActionState, formData: FormData) => {
     const result = await updateProduct(prev, formData);
@@ -91,18 +93,18 @@ export function ProductItem({
             <Button variant="outline" onClick={() => setEditing(true)}>
               {t('edit')}
             </Button>
-            <form
-              action={async () => {
+            <Button
+              variant="destructive"
+              onClick={async () => {
+                if (!(await ask({ title: tp('confirmDelete'), danger: true }))) return;
                 const result = await deleteProduct(p.id);
                 if (result.ok) toast.success(result.message);
                 else toast.error(result.message);
               }}
-              onSubmit={(e) => {
-                if (!confirm(tp('confirmDelete'))) e.preventDefault();
-              }}
             >
-              <Button variant="destructive">{t('delete')}</Button>
-            </form>
+              {t('delete')}
+            </Button>
+            {confirmDialog}
           </div>
         </>
       )}

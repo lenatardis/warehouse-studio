@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
+import { useConfirm } from '@/components/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { Category, Storage, UnitOfMeasure } from '@/generated/prisma/enums';
 
@@ -42,8 +43,9 @@ export function EditProductForm({
   const router = useRouter();
   const [deleting, startDelete] = useTransition();
 
-  const remove = () => {
-    if (!confirm(tp('confirmDelete'))) return;
+  const [confirmDialog, ask] = useConfirm();
+  const remove = async () => {
+    if (!(await ask({ title: tp('confirmDelete'), danger: true }))) return;
     startDelete(async () => {
       const result = await deleteProduct(id);
       if (result.ok) {
@@ -63,6 +65,7 @@ export function EditProductForm({
 
   return (
     <div className="space-y-4">
+      {confirmDialog}
       <form action={formAction} className="grid max-w-xl gap-4">
         <input type="hidden" name="id" value={id} />
 
