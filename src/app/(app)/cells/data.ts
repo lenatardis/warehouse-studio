@@ -1,7 +1,8 @@
 import 'server-only';
 import { prisma } from '@/lib/prisma';
 import { fillStatus, fillStep, parseCellCode, type FillStatus } from '@/lib/cells';
-import type { UnitOfMeasure } from '@/generated/prisma/client';
+import type { Storage, UnitOfMeasure } from '@/generated/prisma/client';
+import { today } from '@/lib/lots';
 
 export type CellView = {
   code: string;
@@ -18,12 +19,19 @@ export type CellView = {
   uom: UnitOfMeasure | null;
   status: FillStatus;
   step: ReturnType<typeof fillStep>;
+  storage: Storage;
+  /** Quantity of expired lots still in the cell (to quarantine or write off). */
+  expired: number;
 };
+
+type UnitRow = { qty: number; variantId: number; uom: UnitOfMeasure; expiresAt: Date };
 
 export function toCellView(
   code: string,
   capacity: number,
-  units: { qty: number; variantId: number; uom: UnitOfMeasure }[],
+  storage: Storage,
+  units: UnitRow[],
+  now: Date = today(),
 ): CellView {
   const qty = units.reduce((sum, u) => sum + u.qty, 0);
   return {
@@ -36,6 +44,8 @@ export function toCellView(
     uom: units[0]?.uom ?? null,
     status: fillStatus(qty, capacity),
     step: fillStep(qty, capacity),
+    storage,
+    expired: units.filter((u) => u.expiresAt < now).reduce((sum, u) => sum + u.qty, 0),
   };
 }
 
@@ -46,23 +56,36 @@ export async function loadCells(): Promise<(CellView & { id: number })[]> {
       id: true,
       code: true,
       capacity: true,
+      storage: true,
       units: {
         where: { qty: { gt: 0 } },
         select: {
           qty: true,
           variantId: true,
+          lot: { select: { expiresAt: true } },
           variant: { select: { product: { select: { uom: true } } } },
         },
       },
     },
   });
 
+  const now = today();
   return cells.map((c) => ({
     id: c.id,
-    ...toCellView(
-      c.code,
-      c.capacity,
-      c.units.map((u) => ({ qty: u.qty, variantId: u.variantId, uom: u.variant.product.uom })),
-    ),
+    ...toCellView(c.code, c.capacity, c.storage, c.units.map(toUnitRow), now),
   }));
+}
+
+export function toUnitRow(u: {
+  qty: number;
+  variantId: number;
+  lot: { expiresAt: Date };
+  variant: { product: { uom: UnitOfMeasure } };
+}): UnitRow {
+  return {
+    qty: u.qty,
+    variantId: u.variantId,
+    uom: u.variant.product.uom,
+    expiresAt: u.lot.expiresAt,
+  };
 }

@@ -8,7 +8,7 @@ async function stockAction(
   fill: (d: ReturnType<Page['locator']>) => Promise<void>,
 ) {
   await page.goto(`/cells/${cell}`);
-  await page.getByRole('button', { name: `${op}: E2E-RES in ${cell}` }).click();
+  await page.getByRole('button', { name: `${op}: E2E-PARA in ${cell}` }).click();
   const dialog = page.locator('dialog[open]');
   await fill(dialog);
   await dialog.getByRole('button', { name: op, exact: true }).click();
@@ -22,12 +22,16 @@ test('receive → move → pick, recorded in the movement log', async ({ page })
   await page.getByRole('button', { name: 'Try the demo' }).click();
   await expect(page).toHaveURL(/\/receipts\/new$/);
 
-  // Receive: 50 pcs at 0.50 into E-01-01.
-  await page.getByLabel('Supplier', { exact: true }).selectOption({ label: 'E2E Components' });
+  // Receive: 50 packs of lot E2E-LOT-1 at 0.50 into E-01-01.
+  await page.getByLabel('Supplier', { exact: true }).selectOption({ label: 'E2E Pharma' });
   await page.getByLabel("Supplier's document no.").fill('E2E-001');
   await page.getByLabel(/^Document total/).fill('25.00');
-  await page.getByLabel('Product / variant 1').selectOption({ label: 'E2E-RES · package 0805' });
+  await page
+    .getByLabel('Product / variant 1')
+    .selectOption({ label: 'E2E-PARA · strength 500 mg' });
   await page.getByLabel('Cell 1').selectOption({ label: 'E-01-01 · 100 free' });
+  await page.getByLabel('Lot number 1').fill('e2e-lot-1');
+  await page.getByLabel('Expiry date 1').fill('2030-12-31');
   await page.getByLabel('Qty 1').fill('50');
   await page.getByLabel('Unit price 1').fill('0.50');
   await page.getByRole('button', { name: 'Save draft' }).click();
@@ -48,7 +52,7 @@ test('receive → move → pick, recorded in the movement log', async ({ page })
   });
 
   // Over-picking is refused with a clear message, and changes nothing.
-  await page.getByRole('button', { name: 'Pick: E2E-RES in E-01-02' }).click();
+  await page.getByRole('button', { name: 'Pick: E2E-PARA in E-01-02' }).click();
   const dialog = page.locator('dialog[open]');
   await dialog.getByLabel(/^Quantity/).evaluate((el) => el.removeAttribute('max'));
   await dialog.getByLabel(/^Quantity/).fill('16');
@@ -57,18 +61,19 @@ test('receive → move → pick, recorded in the movement log', async ({ page })
   await dialog.getByRole('button', { name: 'Close' }).click();
 
   // The log tells the whole story, newest first, each line signed by this visitor.
-  await page.goto('/movements?q=E2E-RES');
+  await page.goto('/movements?q=E2E-PARA');
   const rows = page.locator('tbody tr');
   await expect(rows).toHaveCount(4);
   const cells = (i: number) => rows.nth(i).locator('td');
   const expected = [
-    ['Pick', 'E-01-02', '−5 pcs', 'SO-E2E'],
-    ['Move', 'E-01-02', '+20 pcs', 'from E-01-01'],
-    ['Move', 'E-01-01', '−20 pcs', 'to E-01-02'],
-    ['Receipt', 'E-01-01', '+50 pcs', 'Receipt E2E-001'],
+    ['Pick', 'E-01-02', '−5 packs', 'SO-E2E'],
+    ['Move', 'E-01-02', '+20 packs', 'from E-01-01'],
+    ['Move', 'E-01-01', '−20 packs', 'to E-01-02'],
+    ['Receipt', 'E-01-01', '+50 packs', 'Receipt E2E-001'],
   ];
   for (const [i, [reason, cell, change, details]] of expected.entries()) {
     await expect(cells(i).nth(1)).toHaveText(reason!);
+    await expect(cells(i).nth(2)).toContainText('lot E2E-LOT-1');
     await expect(cells(i).nth(3)).toHaveText(cell!);
     await expect(cells(i).nth(4)).toHaveText(change!);
     await expect(cells(i).nth(5)).toContainText(details!);

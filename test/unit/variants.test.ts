@@ -38,6 +38,11 @@ describe('formatting', () => {
     expect(formatAttributes({ package: '0805', max_current: '2 A' })).toBe(
       'package 0805 · max current 2 A',
     );
+    // Strength, form, pack size first, whatever order the database returns them in;
+    // other attributes after them.
+    expect(
+      formatAttributes({ form: 'tablets', pack: 20, coating: 'film', strength: '500 mg' }),
+    ).toBe('strength 500 mg · form tablets · pack 20 · coating film');
     expect(formatAttributes({})).toBe('—');
     expect(formatAttributes(null)).toBe('—');
   });

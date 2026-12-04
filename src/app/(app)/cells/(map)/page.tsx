@@ -1,5 +1,6 @@
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { averageFill } from '@/lib/cells';
+import { StorageBadge } from '@/components/Badges';
 import { CellTile, FillLegend, StatusBadge } from '../CellParts';
 import { loadCells, type CellView } from '../data';
 
@@ -26,7 +27,11 @@ async function Aisle({ aisle, cells }: { aisle: string; cells: CellView[] }) {
       <h2 id={`aisle-${aisle}`} className="flex items-baseline gap-3">
         <span className="text-lg font-semibold">{t('aisle', { aisle })}</span>
         <span className="text-sm text-muted-foreground">{t('aisleStats', { avg })}</span>
+        {cells[0] && <StorageBadge storage={cells[0].storage} className="self-center" />}
       </h2>
+      {cells[0]?.storage === 'COLD' && (
+        <p className="-mt-2 text-sm text-muted-foreground">{t('coldAisle')}</p>
+      )}
       <div className="relative overflow-x-auto pb-1">
         <div
           className="grid min-w-[36rem] gap-2"
@@ -59,9 +64,10 @@ async function Aisle({ aisle, cells }: { aisle: string; cells: CellView[] }) {
 const Row = ({ children }: { children: React.ReactNode }) => <>{children}</>;
 
 async function CellTable({ cells }: { cells: CellView[] }) {
-  const [t, tu, format] = await Promise.all([
+  const [t, tu, tst, format] = await Promise.all([
     getTranslations('Cells'),
     getTranslations('Units'),
+    getTranslations('Storage'),
     getFormatter(),
   ]);
   return (
@@ -72,6 +78,7 @@ async function CellTable({ cells }: { cells: CellView[] }) {
           <thead className="text-left text-muted-foreground">
             <tr className="border-b">
               <th className="py-2 pr-4 font-normal">{t('colCell')}</th>
+              <th className="py-2 pr-4 font-normal">{t('colStorage')}</th>
               <th className="py-2 pr-4 text-right font-normal">{t('colFill')}</th>
               <th className="py-2 pr-4 text-right font-normal">{t('colQty')}</th>
               <th className="py-2 pr-4 text-right font-normal">{t('colCapacity')}</th>
@@ -83,6 +90,7 @@ async function CellTable({ cells }: { cells: CellView[] }) {
             {cells.map((c) => (
               <tr key={c.code} className="border-b last:border-0">
                 <td className="py-1.5 pr-4 font-mono">{c.code}</td>
+                <td className="py-1.5 pr-4">{tst(c.storage)}</td>
                 <td className="py-1.5 pr-4 text-right">{c.pct}%</td>
                 <td className="py-1.5 pr-4 text-right">{format.number(c.qty)}</td>
                 <td className="py-1.5 pr-4 text-right">

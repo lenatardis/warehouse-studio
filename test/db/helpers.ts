@@ -16,6 +16,7 @@ const TABLES = [
   'Receipt',
   'Supplier',
   'Unit',
+  'Lot',
   'Cell',
   'Variant',
   'Product',
@@ -43,40 +44,74 @@ export function withCleanDatabase() {
   afterAll(() => db.$disconnect());
 }
 
-/** A small warehouse: one supplier, one product with two variants, three cells. */
+/** The default lot on test receipt lines: far from expiring. */
+export const LOT = 'L1';
+export const FAR = new Date('2099-12-31T00:00:00Z');
+
+/** A date `days` from today (UTC midnight), for expiry dates. */
+export function inDays(days: number) {
+  const d = new Date();
+  d.setUTCHours(0, 0, 0, 0);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d;
+}
+
+/**
+ * A small warehouse: one supplier, one product with two variants, each with
+ * one lot ("L1", far from expiring), three room-temperature cells and one
+ * fridge cell.
+ */
 export async function makeWarehouse() {
   const supplier = await db.supplier.create({ data: { name: 'Test Supplier' } });
   const product = await db.product.create({
     data: {
-      sku: 'RES-TEST',
-      name: 'Test resistor',
+      sku: 'PARA-TEST',
+      name: 'Test paracetamol',
       variants: {
-        create: [{ attributes: { package: '0805' } }, { attributes: { package: '1206' } }],
+        create: [{ attributes: { strength: '500 mg' } }, { attributes: { strength: '200 mg' } }],
       },
     },
     include: { variants: { orderBy: { id: 'asc' } } },
   });
-  const [big, other, small] = await Promise.all([
+  const [big, other, small, fridge] = await Promise.all([
     db.cell.create({ data: { code: 'A-01-01', capacity: 100 } }),
     db.cell.create({ data: { code: 'A-01-02', capacity: 100 } }),
     db.cell.create({ data: { code: 'A-01-03', capacity: 10 } }),
+    db.cell.create({ data: { code: 'K-01-01', capacity: 100, storage: 'COLD' } }),
   ]);
   const [v1, v2] = product.variants;
-  return { supplier, product, v1: v1!, v2: v2!, big, other, small };
+  const [l1, l2] = await Promise.all(
+    [v1!, v2!].map((v) =>
+      db.lot.create({ data: { variantId: v.id, number: LOT, expiresAt: FAR } }),
+    ),
+  );
+  return { supplier, product, v1: v1!, v2: v2!, l1: l1!, l2: l2!, big, other, small, fridge };
 }
 
-/** Put stock into a cell the way the app does (an ADJUST movement). */
-export async function putStock(variantId: number, cellId: number, qty: number) {
-  const r = await adjustStock(db, { variantId, cellId, delta: qty, note: 'Opening stock' });
+/** Another lot of a variant. */
+export function makeLot(variantId: number, number: string, expiresAt: Date) {
+  return db.lot.create({ data: { variantId, number, expiresAt } });
+}
+
+/** Put stock of a lot into a cell the way the app does (an ADJUST movement). */
+export async function putStock(lotId: number, cellId: number, qty: number) {
+  const r = await adjustStock(db, { lotId, cellId, delta: qty, note: 'Opening stock' });
   if (!r.ok) throw new Error(`putStock failed: ${JSON.stringify(r)}`);
 }
 
-export async function stockOf(variantId: number, cellId: number) {
-  const unit = await db.unit.findUnique({ where: { variantId_cellId: { variantId, cellId } } });
+export async function stockOf(lotId: number, cellId: number) {
+  const unit = await db.unit.findUnique({ where: { lotId_cellId: { lotId, cellId } } });
   return unit?.qty ?? 0;
 }
 
-type Line = { variantId: number; cellId: number; qty: number; unitPrice: string };
+type Line = {
+  variantId: number;
+  cellId: number;
+  qty: number;
+  unitPrice: string;
+  lotNumber?: string;
+  expiresAt?: Date;
+};
 
 /** A draft receipt; `docTotal` defaults to the sum of its lines. */
 export async function makeDraft(supplierId: number, lines: Line[], docTotal?: string) {
@@ -87,7 +122,14 @@ export async function makeDraft(supplierId: number, lines: Line[], docTotal?: st
       date: new Date(),
       supplierId,
       docTotal: total,
-      lines: { create: lines.map((l, i) => ({ ...l, position: i + 1 })) },
+      lines: {
+        create: lines.map((l, i) => ({
+          lotNumber: LOT,
+          expiresAt: FAR,
+          ...l,
+          position: i + 1,
+        })),
+      },
     },
   });
 }

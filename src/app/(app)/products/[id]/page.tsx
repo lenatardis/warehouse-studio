@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
 import { formatAttributes, toPairs } from '@/lib/variants';
+import { LotLabel, RxBadge, StorageBadge } from '@/components/Badges';
 import { EditProductForm } from './EditProductForm';
 import { VariantActions, VariantDialog } from './VariantEditor';
 
@@ -19,6 +20,9 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
       sku: true,
       name: true,
       uom: true,
+      category: true,
+      rx: true,
+      storage: true,
       createdAt: true,
       variants: {
         orderBy: { id: 'asc' },
@@ -27,11 +31,13 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
           attributes: true,
           _count: { select: { receiptLines: true } },
           units: {
-            orderBy: { cell: { code: 'asc' } },
+            // The lot to pick first (FEFO) on top.
+            orderBy: [{ lot: { expiresAt: 'asc' } }, { cell: { code: 'asc' } }],
             select: {
               id: true,
               qty: true,
               cell: { select: { code: true } },
+              lot: { select: { number: true, expiresAt: true } },
               _count: { select: { movements: true } },
             },
           },
@@ -42,10 +48,11 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
   if (!product) notFound();
 
   const editable = await userCan('catalog');
-  const [t, tc, tu, format] = await Promise.all([
+  const [t, tc, tu, tcat, format] = await Promise.all([
     getTranslations('ProductPage'),
     getTranslations('Common'),
     getTranslations('Units'),
+    getTranslations('Category'),
     getFormatter(),
   ]);
   const created = format.dateTime(product.createdAt, { dateStyle: 'medium', timeStyle: 'short' });
@@ -87,8 +94,12 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
             <span className="text-muted-foreground"> — </span>
             {product.name}
           </h1>
-          <p className="text-sm text-muted-foreground">
-            {t('created', { id: product.id, date: created })}
+          <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <span>{tcat(product.category)}</span>
+            <RxBadge rx={product.rx} />
+            <StorageBadge storage={product.storage} />
+            <span aria-hidden>·</span>
+            <span>{t('created', { id: product.id, date: created })}</span>
           </p>
         </div>
         <Link
@@ -133,7 +144,7 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
               <thead className="text-left text-muted-foreground">
                 <tr className="border-b">
                   <th className="py-2 pr-4 font-normal">{t('colVariant')}</th>
-                  <th className="py-2 pr-4 font-normal">{t('colCells')}</th>
+                  <th className="py-2 pr-4 font-normal">{t('colLots')}</th>
                   <th className="py-2 pr-4 text-right font-normal">{t('colTotal')}</th>
                   <th className="py-2 font-normal">
                     <span className="sr-only">{t('colActions')}</span>
@@ -148,9 +159,9 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
                       {v.stocked.length === 0 ? (
                         <span className="text-muted-foreground">{t('notStocked')}</span>
                       ) : (
-                        <ul className="flex flex-wrap gap-1.5">
+                        <ul className="space-y-1.5">
                           {v.stocked.map((u) => (
-                            <li key={u.id}>
+                            <li key={u.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
                               {u.cell ? (
                                 <Link
                                   href={`/cells/${u.cell.code}`}
@@ -169,6 +180,7 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
                                   </span>
                                 </span>
                               )}
+                              <LotLabel number={u.lot.number} expiresAt={u.lot.expiresAt} />
                             </li>
                           ))}
                         </ul>
@@ -202,7 +214,15 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
         <h2 id="details-heading" className="text-lg font-semibold">
           {t('details')}
         </h2>
-        <EditProductForm id={product.id} sku={product.sku} name={product.name} />
+        <EditProductForm
+          id={product.id}
+          sku={product.sku}
+          name={product.name}
+          category={product.category}
+          storage={product.storage}
+          uom={product.uom}
+          rx={product.rx}
+        />
       </section>
     </div>
   );

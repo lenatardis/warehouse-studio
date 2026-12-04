@@ -8,7 +8,7 @@ withCleanDatabase();
 describe('posting a receipt', () => {
   it('adds every line to stock with one RECEIPT movement each, recording who posted', async () => {
     const w = await makeWarehouse();
-    await putStock(w.v1.id, w.big.id, 10);
+    await putStock(w.l1.id, w.big.id, 10);
     await db.user.create({ data: { id: 'u1', name: 'Keeper', email: 'k@example.com' } });
     const draft = await makeDraft(w.supplier.id, [
       { variantId: w.v1.id, cellId: w.big.id, qty: 30, unitPrice: '0.0125' },
@@ -17,8 +17,8 @@ describe('posting a receipt', () => {
 
     expect(await postReceipt(db, draft.id, 'u1')).toEqual({ ok: true });
 
-    expect(await stockOf(w.v1.id, w.big.id)).toBe(40);
-    expect(await stockOf(w.v2.id, w.other.id)).toBe(40);
+    expect(await stockOf(w.l1.id, w.big.id)).toBe(40);
+    expect(await stockOf(w.l2.id, w.other.id)).toBe(40);
     const moves = await db.movement.findMany({ where: { receiptId: draft.id } });
     expect(moves).toHaveLength(2);
     expect(moves.every((m) => m.reason === 'RECEIPT' && m.createdById === 'u1')).toBe(true);
@@ -65,7 +65,7 @@ describe('posting a receipt', () => {
 
   it('fills a cell exactly, but not one unit over (several lines into one cell count together)', async () => {
     const w = await makeWarehouse();
-    await putStock(w.v1.id, w.small.id, 4); // 6 free
+    await putStock(w.l1.id, w.small.id, 4); // 6 free
     const over = await makeDraft(w.supplier.id, [
       { variantId: w.v1.id, cellId: w.small.id, qty: 4, unitPrice: '1' },
       { variantId: w.v2.id, cellId: w.small.id, qty: 3, unitPrice: '1' },
@@ -107,7 +107,7 @@ describe('posting a receipt', () => {
 describe('cancelling a receipt', () => {
   it('writes reversal movements and takes the stock back out', async () => {
     const w = await makeWarehouse();
-    await putStock(w.v1.id, w.big.id, 10);
+    await putStock(w.l1.id, w.big.id, 10);
     const draft = await makeDraft(w.supplier.id, [
       { variantId: w.v1.id, cellId: w.big.id, qty: 25, unitPrice: '2' },
     ]);
@@ -115,7 +115,7 @@ describe('cancelling a receipt', () => {
 
     expect(await cancelReceipt(db, draft.id, null)).toEqual({ ok: true });
 
-    expect(await stockOf(w.v1.id, w.big.id)).toBe(10);
+    expect(await stockOf(w.l1.id, w.big.id)).toBe(10);
     expect(
       await db.movement.count({ where: { receiptId: draft.id, reason: 'RECEIPT_REVERSAL' } }),
     ).toBe(1);
@@ -134,7 +134,7 @@ describe('cancelling a receipt', () => {
       { variantId: w.v1.id, cellId: w.big.id, qty: 25, unitPrice: '2' },
     ]);
     await postReceipt(db, draft.id);
-    await pickStock(db, { variantId: w.v1.id, cellId: w.big.id, qty: 5 });
+    await pickStock(db, { lotId: w.l1.id, cellId: w.big.id, qty: 5 });
     const before = await db.movement.count();
 
     const r = await cancelReceipt(db, draft.id);
@@ -165,7 +165,17 @@ describe('editing a draft', () => {
         id: draft.id,
         version,
         header: { comment, docTotal: qty.toFixed(2) },
-        lines: [{ position: 1, variantId: w.v1.id, cellId: w.big.id, qty, unitPrice: '1' }],
+        lines: [
+          {
+            position: 1,
+            variantId: w.v1.id,
+            cellId: w.big.id,
+            qty,
+            unitPrice: '1',
+            lotNumber: 'L1',
+            expiresAt: new Date('2099-12-31T00:00:00Z'),
+          },
+        ],
       });
     return { draft: loaded, edit };
   }

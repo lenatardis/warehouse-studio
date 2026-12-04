@@ -1,9 +1,15 @@
 /**
- * Demo data for an electronics components distributor.
+ * Demo data for a pharmacy distributor's warehouse: medicines (prescription
+ * and over the counter), vitamins, consumables, antiseptics, diagnostics,
+ * hygiene, mother & baby, dermocosmetics and orthopedics.
+ *
+ * Medicine names are real products sold in Ukraine, used for illustration;
+ * suppliers, prices, lot numbers and quantities are made up.
  *
  * Run with `pnpm db:seed`. It WIPES all stock tables and rebuilds them.
  * A seeded random generator makes the content identical on every run;
- * only the dates move, so the history always ends "recently".
+ * only the dates move, so the history always ends "recently" and the same
+ * lots are always about to expire.
  *
  * Accounts are kept (upserted, not wiped), so a reseed doesn't sign anyone out:
  * the demo account, and the owner's account from ADMIN_NAME / ADMIN_EMAIL /
@@ -14,14 +20,17 @@ import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   PrismaClient,
+  type Category,
   type Currency,
   type Role,
+  type Storage,
   type UnitOfMeasure,
 } from '../src/generated/prisma/client';
 import { checkTotals } from '../src/lib/receipts';
 import { centsToString, sumLinesCents, toCents } from '../src/lib/money';
 import { hashPassword } from 'better-auth/crypto';
 import { DEMO_USER } from '../src/lib/demo';
+import { today as kyivToday } from '../src/lib/lots';
 
 const url = process.env.DIRECT_URL;
 if (!url) throw new Error('DIRECT_URL is not set (see .env.example)');
@@ -42,7 +51,7 @@ function mulberry32(seed: number) {
   };
 }
 
-const rand = mulberry32(20261203);
+const rand = mulberry32(20261204);
 const int = (min: number, max: number) => min + Math.floor(rand() * (max - min + 1));
 const chance = (p: number) => rand() < p;
 function pick<T>(items: readonly T[]): T {
@@ -55,22 +64,26 @@ function pick<T>(items: readonly T[]): T {
 // Warehouse layout: aisle-rack-shelf codes, one zone per kind of goods
 // ---------------------------------------------------------------------------
 
-type Zone = 'A' | 'B' | 'C';
+type Zone = 'A' | 'B' | 'C' | 'D' | 'K';
 
-const ZONES: Record<Zone, { racks: number; shelves: number; capacity: number }> = {
-  A: { racks: 4, shelves: 3, capacity: 5000 }, // small parts bins (pcs)
-  B: { racks: 3, shelves: 3, capacity: 400 }, // modules, PSUs, relays (pcs)
-  C: { racks: 3, shelves: 3, capacity: 600 }, // cable reels (metres)
-};
+const ZONES: Record<Zone, { racks: number; shelves: number; capacity: number; storage: Storage }> =
+  {
+    A: { racks: 4, shelves: 3, capacity: 1200, storage: 'ROOM' }, // medicines, OTC
+    B: { racks: 4, shelves: 3, capacity: 900, storage: 'ROOM' }, // medicines, Rx + vitamins
+    C: { racks: 3, shelves: 3, capacity: 1200, storage: 'ROOM' }, // consumables, antiseptics
+    D: { racks: 3, shelves: 3, capacity: 400, storage: 'ROOM' }, // devices, baby, cosmetics, ortho
+    K: { racks: 2, shelves: 3, capacity: 300, storage: 'COLD' }, // pharmaceutical fridges, 2–8 °C
+  };
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
 const cellDefs = (Object.keys(ZONES) as Zone[]).flatMap((zone) => {
-  const { racks, shelves, capacity } = ZONES[zone];
+  const { racks, shelves, capacity, storage } = ZONES[zone];
   return Array.from({ length: racks * shelves }, (_, i) => ({
     zone,
     code: `${zone}-${pad(Math.floor(i / shelves) + 1)}-${pad((i % shelves) + 1)}`,
     capacity,
+    storage,
   }));
 });
 
@@ -82,378 +95,795 @@ type Attrs = Record<string, string | number>;
 type ProductDef = {
   sku: string;
   name: string;
+  category: Category;
   zone: Zone;
+  rx?: boolean;
   uom?: UnitOfMeasure;
-  /** Typical receipt size and pick size for this item. */
+  /** Typical delivery size and order (pick) size, in packs or pieces. */
   lot: [number, number];
   pickSize: [number, number];
+  /** Shelf life on arrival, in months. */
+  life: [number, number];
+  /** Purchase price per pack/piece, UAH. */
+  price: [number, number];
   variants: Attrs[];
 };
 
-const smd = (packages: string[], extra: Attrs = {}) =>
-  packages.map((p) => ({ package: p, ...extra }));
+const tabs = (strength: string, packs: number[], form = 'tablets') =>
+  packs.map((pack) => ({ strength, form, pack }));
 
 const CATALOGUE: ProductDef[] = [
-  // --- Zone A: passives, discretes, connectors ---
+  // --- Zone A: over-the-counter medicines ---
   {
-    sku: 'RES-TF-10K',
-    name: 'Thick film resistor 10 kΩ',
+    sku: 'PARACETAMOL',
+    name: 'Paracetamol',
+    category: 'MEDICINES',
     zone: 'A',
-    lot: [1000, 2500],
-    pickSize: [50, 400],
-    variants: smd(['0603', '0805', '1206'], { tolerance: '1%' }),
-  },
-  {
-    sku: 'RES-TF-1K',
-    name: 'Thick film resistor 1 kΩ',
-    zone: 'A',
-    lot: [1000, 2500],
-    pickSize: [50, 400],
-    variants: smd(['0603', '0805'], { tolerance: '1%' }),
-  },
-  {
-    sku: 'RES-TF-4K7',
-    name: 'Thick film resistor 4.7 kΩ',
-    zone: 'A',
-    lot: [800, 2000],
-    pickSize: [50, 300],
-    variants: smd(['0805', '1206'], { tolerance: '1%' }),
-  },
-  {
-    sku: 'RES-TF-100R',
-    name: 'Thick film resistor 100 Ω',
-    zone: 'A',
-    lot: [800, 2000],
-    pickSize: [50, 300],
-    variants: smd(['0805'], { tolerance: '5%' }),
-  },
-  {
-    sku: 'RES-MF-220R',
-    name: 'Metal film resistor 220 Ω, THT',
-    zone: 'A',
-    lot: [300, 1000],
-    pickSize: [20, 150],
-    variants: [{ power: '0.25 W' }, { power: '0.6 W' }],
-  },
-  {
-    sku: 'CAP-MLCC-100N',
-    name: 'MLCC capacitor 100 nF',
-    zone: 'A',
-    lot: [1000, 3000],
-    pickSize: [100, 500],
-    variants: smd(['0603', '0805'], { voltage: '50 V', dielectric: 'X7R' }),
-  },
-  {
-    sku: 'CAP-MLCC-10U',
-    name: 'MLCC capacitor 10 µF',
-    zone: 'A',
-    lot: [500, 1500],
-    pickSize: [50, 300],
+    lot: [300, 700],
+    pickSize: [10, 60],
+    life: [24, 36],
+    price: [9, 22],
     variants: [
-      { package: '0805', voltage: '25 V' },
-      { package: '1206', voltage: '50 V' },
+      ...tabs('500 mg', [10, 20]),
+      { strength: '120 mg/5 ml', form: 'syrup', volume: '100 ml' },
     ],
   },
   {
-    sku: 'CAP-EL-470U',
-    name: 'Electrolytic capacitor 470 µF',
+    sku: 'NUROFEN',
+    name: 'Nurofen (ibuprofen)',
+    category: 'MEDICINES',
     zone: 'A',
-    lot: [200, 600],
-    pickSize: [10, 80],
-    variants: [{ voltage: '16 V' }, { voltage: '25 V' }, { voltage: '35 V' }],
+    lot: [150, 400],
+    pickSize: [6, 40],
+    life: [24, 36],
+    price: [95, 210],
+    variants: [
+      ...tabs('200 mg', [12, 24], 'coated tablets'),
+      { strength: '100 mg/5 ml', form: 'suspension for children', volume: '100 ml' },
+    ],
   },
   {
-    sku: 'CAP-EL-100U',
-    name: 'Electrolytic capacitor 100 µF',
-    zone: 'A',
-    lot: [200, 600],
-    pickSize: [10, 80],
-    variants: [{ voltage: '25 V' }, { voltage: '63 V' }],
-  },
-  {
-    sku: 'LED-SMD-0805',
-    name: 'SMD LED 0805',
-    zone: 'A',
-    lot: [500, 1500],
-    pickSize: [20, 200],
-    variants: [{ wavelength_nm: 625 }, { wavelength_nm: 525 }, { wavelength_nm: 470 }],
-  },
-  {
-    sku: 'LED-THT-5MM',
-    name: 'LED 5 mm, THT',
-    zone: 'A',
-    lot: [300, 1000],
-    pickSize: [20, 150],
-    variants: [{ wavelength_nm: 625 }, { wavelength_nm: 590 }],
-  },
-  {
-    sku: 'FUSE-5X20',
-    name: 'Glass fuse 5×20 mm, fast-blow',
-    zone: 'A',
-    lot: [200, 500],
-    pickSize: [10, 60],
-    variants: [{ current: '1 A' }, { current: '2 A' }, { current: '5 A' }],
-  },
-  {
-    sku: 'FUSE-PTC-1206',
-    name: 'Resettable PTC fuse 1206',
+    sku: 'CITRAMON',
+    name: 'Citramon',
+    category: 'MEDICINES',
     zone: 'A',
     lot: [300, 800],
-    pickSize: [20, 100],
-    variants: [{ hold_current: '0.5 A' }, { hold_current: '1.1 A' }],
+    pickSize: [20, 80],
+    life: [24, 36],
+    price: [8, 14],
+    variants: [{ form: 'tablets', pack: 10 }],
   },
   {
-    sku: 'DIO-1N4007',
-    name: 'Rectifier diode 1N4007',
+    sku: 'NO-SPA',
+    name: 'No-Spa (drotaverine)',
+    category: 'MEDICINES',
     zone: 'A',
-    lot: [500, 1500],
-    pickSize: [20, 200],
-    variants: [{ package: 'DO-41' }],
+    lot: [150, 400],
+    pickSize: [5, 30],
+    life: [36, 48],
+    price: [95, 290],
+    variants: tabs('40 mg', [24, 64]),
   },
   {
-    sku: 'DIO-SS34',
-    name: 'Schottky diode SS34',
+    sku: 'ANALGIN',
+    name: 'Analgin (metamizole)',
+    category: 'MEDICINES',
     zone: 'A',
-    lot: [500, 1500],
-    pickSize: [20, 200],
-    variants: [{ package: 'SMA' }],
+    lot: [200, 600],
+    pickSize: [10, 50],
+    life: [36, 48],
+    price: [14, 24],
+    variants: tabs('500 mg', [10]),
   },
   {
-    sku: 'TR-BC547',
-    name: 'NPN transistor BC547',
-    zone: 'A',
-    lot: [300, 1000],
-    pickSize: [20, 150],
-    variants: [{ package: 'TO-92' }],
-  },
-  {
-    sku: 'FET-IRLZ44N',
-    name: 'N-channel MOSFET IRLZ44N',
+    sku: 'ASPIRIN-CARDIO',
+    name: 'Aspirin Cardio',
+    category: 'MEDICINES',
     zone: 'A',
     lot: [100, 300],
-    pickSize: [5, 40],
-    variants: [{ package: 'TO-220' }],
+    pickSize: [5, 30],
+    life: [36, 48],
+    price: [110, 210],
+    variants: tabs('100 mg', [28, 56], 'enteric tablets'),
   },
   {
-    sku: 'CON-JST-XH',
-    name: 'JST XH connector housing',
-    zone: 'A',
-    lot: [300, 1000],
-    pickSize: [20, 150],
-    variants: [{ pins: 2 }, { pins: 3 }, { pins: 4 }],
-  },
-  {
-    sku: 'CON-PIN-254',
-    name: 'Pin header 2.54 mm',
-    zone: 'A',
-    lot: [200, 600],
-    pickSize: [10, 80],
-    variants: [{ layout: '1×40' }, { layout: '2×40' }],
-  },
-  {
-    sku: 'CON-TB-508',
-    name: 'PCB terminal block 5.08 mm',
-    zone: 'A',
-    lot: [200, 600],
-    pickSize: [10, 80],
-    variants: [{ poles: 2 }, { poles: 3 }],
-  },
-  {
-    sku: 'CON-USBC',
-    name: 'USB-C receptacle, SMD',
+    sku: 'VALIDOL',
+    name: 'Validol',
+    category: 'MEDICINES',
     zone: 'A',
     lot: [200, 500],
+    pickSize: [10, 40],
+    life: [24, 36],
+    price: [12, 20],
+    variants: [{ strength: '60 mg', form: 'sublingual tablets', pack: 10 }],
+  },
+  {
+    sku: 'CORVALOL',
+    name: 'Corvalol',
+    category: 'MEDICINES',
+    zone: 'A',
+    lot: [150, 400],
+    pickSize: [10, 40],
+    life: [24, 30],
+    price: [18, 35],
+    variants: [
+      { form: 'oral drops', volume: '25 ml' },
+      { form: 'oral drops', volume: '50 ml' },
+    ],
+  },
+  {
+    sku: 'LORATADINE',
+    name: 'Loratadine',
+    category: 'MEDICINES',
+    zone: 'A',
+    lot: [150, 400],
+    pickSize: [5, 30],
+    life: [24, 36],
+    price: [25, 45],
+    variants: tabs('10 mg', [10, 30]),
+  },
+  {
+    sku: 'SMECTA',
+    name: 'Smecta (diosmectite)',
+    category: 'MEDICINES',
+    zone: 'A',
+    lot: [100, 300],
+    pickSize: [5, 25],
+    life: [36, 36],
+    price: [140, 380],
+    variants: [
+      { strength: '3 g', form: 'sachets', pack: 10 },
+      { strength: '3 g', form: 'sachets', pack: 30 },
+    ],
+  },
+  {
+    sku: 'ENTEROSGEL',
+    name: 'Enterosgel',
+    category: 'MEDICINES',
+    zone: 'A',
+    lot: [80, 200],
+    pickSize: [4, 20],
+    life: [24, 36],
+    price: [260, 420],
+    variants: [{ form: 'oral paste', weight: '225 g' }],
+  },
+  {
+    sku: 'MEZYM',
+    name: 'Mezym forte (pancreatin)',
+    category: 'MEDICINES',
+    zone: 'A',
+    lot: [150, 400],
+    pickSize: [5, 30],
+    life: [24, 36],
+    price: [65, 230],
+    variants: tabs('10 000 units', [20, 80], 'coated tablets'),
+  },
+  {
+    sku: 'LINEX',
+    name: 'Linex',
+    category: 'MEDICINES',
+    zone: 'A',
+    lot: [100, 250],
+    pickSize: [4, 20],
+    life: [18, 24],
+    price: [190, 360],
+    variants: [
+      { form: 'capsules', pack: 16 },
+      { form: 'capsules', pack: 32 },
+    ],
+  },
+  {
+    sku: 'ACC',
+    name: 'ACC (acetylcysteine)',
+    category: 'MEDICINES',
+    zone: 'A',
+    lot: [100, 300],
+    pickSize: [5, 25],
+    life: [24, 36],
+    price: [150, 260],
+    variants: [
+      { strength: '200 mg', form: 'effervescent tablets', pack: 20 },
+      { strength: '600 mg', form: 'effervescent tablets', pack: 10 },
+    ],
+  },
+  {
+    sku: 'AMBROXOL',
+    name: 'Ambroxol',
+    category: 'MEDICINES',
+    zone: 'A',
+    lot: [120, 300],
+    pickSize: [5, 25],
+    life: [24, 36],
+    price: [45, 80],
+    variants: [{ strength: '15 mg/5 ml', form: 'syrup', volume: '100 ml' }, ...tabs('30 mg', [20])],
+  },
+  {
+    sku: 'ACTIVATED-CHARCOAL',
+    name: 'Activated charcoal',
+    category: 'MEDICINES',
+    zone: 'A',
+    lot: [300, 800],
+    pickSize: [20, 80],
+    life: [36, 48],
+    price: [5, 9],
+    variants: tabs('250 mg', [10]),
+  },
+  {
+    sku: 'DICLOFENAC-GEL',
+    name: 'Diclofenac gel 1%',
+    category: 'MEDICINES',
+    zone: 'A',
+    lot: [100, 300],
+    pickSize: [5, 25],
+    life: [24, 36],
+    price: [45, 85],
+    variants: [
+      { form: 'gel', weight: '40 g' },
+      { form: 'gel', weight: '100 g' },
+    ],
+  },
+
+  // --- Zone B: prescription medicines and vitamins ---
+  {
+    sku: 'AMOXICILLIN',
+    name: 'Amoxicillin',
+    category: 'MEDICINES',
+    zone: 'B',
+    rx: true,
+    lot: [100, 300],
+    pickSize: [5, 25],
+    life: [24, 36],
+    price: [70, 140],
+    variants: [{ strength: '500 mg', form: 'capsules', pack: 16 }],
+  },
+  {
+    sku: 'AUGMENTIN',
+    name: 'Augmentin (amoxicillin/clavulanate)',
+    category: 'MEDICINES',
+    zone: 'B',
+    rx: true,
+    lot: [80, 200],
+    pickSize: [4, 20],
+    life: [24, 24],
+    price: [250, 330],
+    variants: tabs('875/125 mg', [14], 'coated tablets'),
+  },
+  {
+    sku: 'AZITHROMYCIN',
+    name: 'Azithromycin',
+    category: 'MEDICINES',
+    zone: 'B',
+    rx: true,
+    lot: [80, 250],
+    pickSize: [4, 20],
+    life: [24, 36],
+    price: [90, 180],
+    variants: tabs('500 mg', [3]),
+  },
+  {
+    sku: 'CIPROFLOXACIN',
+    name: 'Ciprofloxacin',
+    category: 'MEDICINES',
+    zone: 'B',
+    rx: true,
+    lot: [80, 200],
+    pickSize: [4, 20],
+    life: [36, 48],
+    price: [40, 75],
+    variants: tabs('500 mg', [10], 'coated tablets'),
+  },
+  {
+    sku: 'METFORMIN',
+    name: 'Metformin',
+    category: 'MEDICINES',
+    zone: 'B',
+    rx: true,
+    lot: [150, 400],
+    pickSize: [10, 40],
+    life: [36, 48],
+    price: [65, 140],
+    variants: [...tabs('850 mg', [60]), ...tabs('1000 mg', [60])],
+  },
+  {
+    sku: 'BISOPROLOL',
+    name: 'Bisoprolol',
+    category: 'MEDICINES',
+    zone: 'B',
+    rx: true,
+    lot: [150, 400],
+    pickSize: [10, 40],
+    life: [36, 48],
+    price: [55, 120],
+    variants: [...tabs('5 mg', [30]), ...tabs('10 mg', [30])],
+  },
+  {
+    sku: 'AMLODIPINE',
+    name: 'Amlodipine',
+    category: 'MEDICINES',
+    zone: 'B',
+    rx: true,
+    lot: [150, 400],
+    pickSize: [10, 40],
+    life: [36, 48],
+    price: [40, 95],
+    variants: [...tabs('5 mg', [30]), ...tabs('10 mg', [30])],
+  },
+  {
+    sku: 'ATORVASTATIN',
+    name: 'Atorvastatin',
+    category: 'MEDICINES',
+    zone: 'B',
+    rx: true,
+    lot: [120, 350],
+    pickSize: [10, 40],
+    life: [24, 36],
+    price: [85, 240],
+    variants: [...tabs('20 mg', [30], 'coated tablets'), ...tabs('40 mg', [30], 'coated tablets')],
+  },
+  {
+    sku: 'L-THYROXIN',
+    name: 'L-Thyroxin (levothyroxine)',
+    category: 'MEDICINES',
+    zone: 'B',
+    rx: true,
+    lot: [100, 300],
+    pickSize: [5, 30],
+    life: [24, 36],
+    price: [60, 110],
+    variants: [...tabs('50 mcg', [50]), ...tabs('100 mcg', [50])],
+  },
+  {
+    sku: 'OMEPRAZOLE',
+    name: 'Omeprazole',
+    category: 'MEDICINES',
+    zone: 'B',
+    lot: [150, 400],
+    pickSize: [10, 40],
+    life: [24, 36],
+    price: [35, 90],
+    variants: [{ strength: '20 mg', form: 'capsules', pack: 30 }],
+  },
+  {
+    sku: 'VIT-D3',
+    name: 'Vitamin D3',
+    category: 'VITAMINS',
+    zone: 'B',
+    lot: [100, 300],
+    pickSize: [5, 30],
+    life: [24, 36],
+    price: [140, 380],
+    variants: [
+      { strength: '15 000 IU/ml', form: 'oral drops', volume: '10 ml' },
+      { strength: '2000 IU', form: 'tablets', pack: 60 },
+    ],
+  },
+  {
+    sku: 'MAGNE-B6',
+    name: 'Magne-B6',
+    category: 'VITAMINS',
+    zone: 'B',
+    lot: [100, 300],
+    pickSize: [5, 25],
+    life: [24, 36],
+    price: [230, 420],
+    variants: [{ form: 'coated tablets', pack: 50 }],
+  },
+  {
+    sku: 'OMEGA-3',
+    name: 'Omega-3 fish oil',
+    category: 'VITAMINS',
+    zone: 'B',
+    lot: [80, 250],
+    pickSize: [4, 20],
+    life: [18, 24],
+    price: [180, 450],
+    variants: [
+      { strength: '1000 mg', form: 'capsules', pack: 60 },
+      { strength: '1000 mg', form: 'capsules', pack: 120 },
+    ],
+  },
+  {
+    sku: 'VIT-C',
+    name: 'Vitamin C',
+    category: 'VITAMINS',
+    zone: 'B',
+    lot: [150, 400],
+    pickSize: [10, 40],
+    life: [24, 24],
+    price: [45, 120],
+    variants: [{ strength: '500 mg', form: 'effervescent tablets', pack: 20 }],
+  },
+  {
+    sku: 'SUPRADYN',
+    name: 'Supradyn',
+    category: 'VITAMINS',
+    zone: 'B',
+    lot: [60, 200],
+    pickSize: [3, 15],
+    life: [24, 36],
+    price: [380, 560],
+    variants: [
+      { form: 'effervescent tablets', pack: 10 },
+      { form: 'coated tablets', pack: 30 },
+    ],
+  },
+
+  // --- Zone C: consumables and antiseptics (bulky, counted by the box) ---
+  {
+    sku: 'SYRINGE',
+    name: 'Syringe, single use',
+    category: 'CONSUMABLES',
+    zone: 'C',
+    uom: 'PCS',
+    lot: [500, 1000],
+    pickSize: [50, 200],
+    life: [60, 60],
+    price: [2, 5],
+    variants: [{ volume: '2 ml' }, { volume: '5 ml' }, { volume: '10 ml' }],
+  },
+  {
+    sku: 'GLOVES-NITRILE',
+    name: 'Nitrile examination gloves',
+    category: 'CONSUMABLES',
+    zone: 'C',
+    lot: [80, 200],
+    pickSize: [5, 20],
+    life: [36, 60],
+    price: [190, 320],
+    variants: [
+      { size: 'M', pack: 100 },
+      { size: 'L', pack: 100 },
+    ],
+  },
+  {
+    sku: 'MASK-3PLY',
+    name: 'Medical face mask, 3-ply',
+    category: 'CONSUMABLES',
+    zone: 'C',
+    lot: [100, 300],
+    pickSize: [5, 30],
+    life: [36, 60],
+    price: [45, 90],
+    variants: [{ pack: 50 }],
+  },
+  {
+    sku: 'GAUZE-BANDAGE',
+    name: 'Gauze bandage, sterile',
+    category: 'CONSUMABLES',
+    zone: 'C',
+    uom: 'PCS',
+    lot: [300, 700],
+    pickSize: [20, 80],
+    life: [60, 60],
+    price: [12, 25],
+    variants: [{ size: '5 m × 10 cm' }, { size: '7 m × 14 cm' }],
+  },
+  {
+    sku: 'IV-CATHETER',
+    name: 'IV cannula',
+    category: 'CONSUMABLES',
+    zone: 'C',
+    uom: 'PCS',
+    lot: [300, 600],
+    pickSize: [20, 100],
+    life: [60, 60],
+    price: [9, 18],
+    variants: [{ gauge: '20G' }, { gauge: '22G' }],
+  },
+  {
+    sku: 'CHLORHEXIDINE',
+    name: 'Chlorhexidine 0.05%',
+    category: 'ANTISEPTICS',
+    zone: 'C',
+    lot: [200, 500],
     pickSize: [10, 60],
-    variants: [{ pins: 16 }, { pins: 24 }],
+    life: [24, 36],
+    price: [16, 45],
+    variants: [{ volume: '100 ml' }, { volume: '500 ml' }],
   },
   {
-    sku: 'CON-DC-21',
-    name: 'DC barrel jack 2.1 mm',
-    zone: 'A',
-    lot: [100, 400],
-    pickSize: [5, 50],
-    variants: [{ mounting: 'THT' }, { mounting: 'panel' }],
+    sku: 'HYDROGEN-PEROXIDE',
+    name: 'Hydrogen peroxide 3%',
+    category: 'ANTISEPTICS',
+    zone: 'C',
+    lot: [200, 500],
+    pickSize: [10, 60],
+    life: [24, 24],
+    price: [10, 16],
+    variants: [{ volume: '100 ml' }],
   },
   {
-    sku: 'CON-RJ45-MAG',
-    name: 'RJ45 jack with magnetics',
-    zone: 'A',
+    sku: 'ETHANOL-70',
+    name: 'Ethyl alcohol 70%',
+    category: 'ANTISEPTICS',
+    zone: 'C',
+    lot: [150, 400],
+    pickSize: [10, 50],
+    life: [60, 60],
+    price: [28, 50],
+    variants: [{ volume: '100 ml' }],
+  },
+  {
+    sku: 'IODINE',
+    name: 'Iodine solution 5%',
+    category: 'ANTISEPTICS',
+    zone: 'C',
+    lot: [200, 500],
+    pickSize: [10, 50],
+    life: [36, 60],
+    price: [12, 22],
+    variants: [{ volume: '20 ml' }],
+  },
+  {
+    sku: 'SANITIZER',
+    name: 'Hand sanitizer gel',
+    category: 'ANTISEPTICS',
+    zone: 'C',
     lot: [100, 300],
-    pickSize: [5, 40],
-    variants: [{ shielded: 'yes' }],
+    pickSize: [5, 30],
+    life: [24, 36],
+    price: [60, 140],
+    variants: [{ volume: '100 ml' }, { volume: '500 ml' }],
+  },
+  {
+    sku: 'COTTON-PADS',
+    name: 'Cotton pads',
+    category: 'HYGIENE',
+    zone: 'C',
+    lot: [150, 400],
+    pickSize: [10, 40],
+    life: [60, 60],
+    price: [25, 45],
+    variants: [{ pack: 120 }],
+  },
+  {
+    sku: 'COTTON-WOOL',
+    name: 'Cotton wool, sterile',
+    category: 'HYGIENE',
+    zone: 'C',
+    lot: [150, 400],
+    pickSize: [10, 40],
+    life: [60, 60],
+    price: [30, 55],
+    variants: [{ weight: '100 g' }],
   },
 
-  // --- Zone B: active modules, power, relays ---
+  // --- Zone D: devices and tests, mother & baby, dermocosmetics, orthopedics ---
   {
-    sku: 'MCU-STM32F103',
-    name: 'STM32F103C8T6 microcontroller',
-    zone: 'B',
+    sku: 'ACCU-CHEK-STRIPS',
+    name: 'Accu-Chek Active test strips',
+    category: 'DIAGNOSTICS',
+    zone: 'D',
     lot: [40, 120],
-    pickSize: [2, 20],
-    variants: [{ package: 'LQFP-48' }],
-  },
-  {
-    sku: 'MCU-ESP32-WROOM',
-    name: 'ESP32-WROOM-32E module',
-    zone: 'B',
-    lot: [30, 100],
     pickSize: [2, 15],
-    variants: [{ flash: '4 MB' }, { flash: '8 MB' }, { flash: '16 MB' }],
+    life: [12, 18],
+    price: [560, 720],
+    variants: [{ pack: 50 }],
   },
   {
-    sku: 'MCU-RP2040',
-    name: 'RP2040 microcontroller',
-    zone: 'B',
+    sku: 'THERMOMETER',
+    name: 'Digital thermometer',
+    category: 'DIAGNOSTICS',
+    zone: 'D',
+    uom: 'PCS',
     lot: [40, 120],
-    pickSize: [2, 20],
-    variants: [{ package: 'QFN-56' }],
+    pickSize: [2, 10],
+    life: [60, 60],
+    price: [110, 220],
+    variants: [{ tip: 'rigid' }, { tip: 'flexible' }],
   },
   {
-    sku: 'SEN-BME280',
-    name: 'BME280 environmental sensor module',
-    zone: 'B',
-    lot: [20, 80],
-    pickSize: [1, 10],
-    variants: [{ interface: 'I²C' }, { interface: 'SPI' }],
+    sku: 'OMRON-M2',
+    name: 'Omron M2 blood pressure monitor',
+    category: 'DIAGNOSTICS',
+    zone: 'D',
+    uom: 'PCS',
+    lot: [10, 30],
+    pickSize: [1, 4],
+    life: [60, 60],
+    price: [1300, 1650],
+    variants: [{ cuff: '22–32 cm' }],
   },
   {
-    sku: 'SEN-DS18B20',
-    name: 'DS18B20 temperature sensor',
-    zone: 'B',
-    lot: [30, 100],
-    pickSize: [2, 15],
-    variants: [{ form: 'TO-92' }, { form: 'waterproof probe', lead_m: 1 }],
+    sku: 'PREGNANCY-TEST',
+    name: 'Pregnancy test',
+    category: 'DIAGNOSTICS',
+    zone: 'D',
+    uom: 'PCS',
+    lot: [100, 300],
+    pickSize: [5, 30],
+    life: [18, 24],
+    price: [25, 70],
+    variants: [{ format: 'strip' }, { format: 'midstream' }],
   },
   {
-    sku: 'REL-SPDT-10A',
-    name: 'Relay SPDT, 10 A',
-    zone: 'B',
-    lot: [30, 100],
-    pickSize: [2, 15],
-    variants: [{ coil: '5 V' }, { coil: '12 V' }, { coil: '24 V' }],
+    sku: 'COVID-AG-TEST',
+    name: 'COVID-19 rapid antigen test',
+    category: 'DIAGNOSTICS',
+    zone: 'D',
+    uom: 'PCS',
+    lot: [60, 200],
+    pickSize: [5, 25],
+    life: [12, 18],
+    price: [55, 110],
+    variants: [{ sample: 'nasal swab' }],
   },
   {
-    sku: 'REL-SSR-25A',
-    name: 'Solid state relay 25 A',
-    zone: 'B',
-    lot: [10, 40],
-    pickSize: [1, 6],
-    variants: [{ control: '3–32 V DC' }, { control: '90–280 V AC' }],
+    sku: 'NAN-1',
+    name: 'NAN Optipro 1 infant formula',
+    category: 'MOTHER_BABY',
+    zone: 'D',
+    lot: [40, 120],
+    pickSize: [2, 12],
+    life: [12, 18],
+    price: [430, 560],
+    variants: [{ weight: '400 g' }, { weight: '800 g' }],
   },
   {
-    sku: 'PSU-DIN-24V',
-    name: 'DIN rail power supply 24 V',
-    zone: 'B',
-    lot: [8, 30],
-    pickSize: [1, 5],
-    variants: [{ power: '30 W' }, { power: '60 W' }, { power: '120 W' }],
-  },
-  {
-    sku: 'PSU-DIN-12V',
-    name: 'DIN rail power supply 12 V',
-    zone: 'B',
-    lot: [8, 30],
-    pickSize: [1, 5],
-    variants: [{ power: '30 W' }, { power: '60 W' }],
-  },
-  {
-    sku: 'PSU-ADP-12V',
-    name: 'Plug-in power adapter 12 V',
-    zone: 'B',
-    lot: [20, 60],
-    pickSize: [1, 8],
+    sku: 'PAMPERS-ACTIVE',
+    name: 'Pampers Active Baby diapers',
+    category: 'MOTHER_BABY',
+    zone: 'D',
+    lot: [30, 80],
+    pickSize: [2, 8],
+    life: [36, 60],
+    price: [480, 680],
     variants: [
-      { current: '1 A', plug: 'EU' },
-      { current: '2 A', plug: 'EU' },
+      { size: 3, pack: 66 },
+      { size: 4, pack: 58 },
     ],
   },
   {
-    sku: 'DCDC-BUCK',
-    name: 'Buck converter module',
-    zone: 'B',
-    lot: [30, 100],
-    pickSize: [2, 15],
-    variants: [{ output: '3.3 V' }, { output: '5 V' }, { output: 'adjustable' }],
-  },
-  {
-    sku: 'DISP-OLED-096',
-    name: 'OLED display 0.96″ 128×64',
-    zone: 'B',
-    lot: [20, 60],
-    pickSize: [1, 8],
-    variants: [{ interface: 'I²C' }, { interface: 'SPI' }],
-  },
-  {
-    sku: 'BAT-18650',
-    name: 'Li-ion cell 18650',
-    zone: 'B',
-    lot: [40, 120],
-    pickSize: [2, 20],
-    variants: [{ capacity: '2600 mAh' }, { capacity: '3500 mAh' }],
-  },
-
-  // --- Zone C: cable and tubing, counted in metres ---
-  {
-    sku: 'CAB-CAT6-UTP',
-    name: 'U/UTP Cat 6 cable',
-    zone: 'C',
-    uom: 'M',
-    lot: [305, 610],
-    pickSize: [10, 90],
+    sku: 'BEPANTHEN',
+    name: 'Bepanthen ointment',
+    category: 'MOTHER_BABY',
+    zone: 'D',
+    lot: [60, 200],
+    pickSize: [3, 15],
+    life: [24, 36],
+    price: [180, 320],
     variants: [
-      { jacket: 'PVC', reel_m: 305 },
-      { jacket: 'LSZH', reel_m: 305 },
+      { strength: '5%', weight: '30 g' },
+      { strength: '5%', weight: '100 g' },
     ],
   },
   {
-    sku: 'CAB-SIL-WIRE',
-    name: 'Silicone hook-up wire',
-    zone: 'C',
-    uom: 'M',
-    lot: [100, 300],
-    pickSize: [5, 40],
-    variants: [{ gauge: '18 AWG' }, { gauge: '22 AWG' }, { gauge: '24 AWG' }],
+    sku: 'CICAPLAST-B5',
+    name: 'La Roche-Posay Cicaplast Baume B5',
+    category: 'DERMOCOSMETICS',
+    zone: 'D',
+    lot: [30, 90],
+    pickSize: [2, 8],
+    life: [24, 36],
+    price: [420, 640],
+    variants: [{ volume: '40 ml' }, { volume: '100 ml' }],
   },
   {
-    sku: 'CAB-PWR-3X15',
-    name: 'Power cable 3×1.5 mm²',
-    zone: 'C',
-    uom: 'M',
-    lot: [100, 200],
-    pickSize: [5, 30],
-    variants: [{ type: 'H05VV-F' }, { type: 'H07RN-F' }],
+    sku: 'SENSIBIO-H2O',
+    name: 'Bioderma Sensibio H2O micellar water',
+    category: 'DERMOCOSMETICS',
+    zone: 'D',
+    lot: [30, 90],
+    pickSize: [2, 8],
+    life: [24, 36],
+    price: [380, 720],
+    variants: [{ volume: '250 ml' }, { volume: '500 ml' }],
   },
   {
-    sku: 'CAB-RIBBON-127',
-    name: 'Ribbon cable, 1.27 mm pitch',
-    zone: 'C',
-    uom: 'M',
-    lot: [30, 100],
-    pickSize: [1, 10],
-    variants: [{ wires: 10 }, { wires: 20 }, { wires: 40 }],
+    sku: 'PANTHENOL-SPRAY',
+    name: 'Panthenol spray',
+    category: 'DERMOCOSMETICS',
+    zone: 'D',
+    lot: [60, 160],
+    pickSize: [3, 15],
+    life: [24, 36],
+    price: [150, 230],
+    variants: [{ strength: '5%', weight: '130 g' }],
   },
   {
-    sku: 'CAB-COAX-RG58',
-    name: 'Coaxial cable RG58, 50 Ω',
-    zone: 'C',
-    uom: 'M',
-    lot: [100, 200],
-    pickSize: [5, 30],
-    variants: [{ jacket: 'PVC' }],
+    sku: 'KNEE-SUPPORT',
+    name: 'Elastic knee support',
+    category: 'ORTHOPEDICS',
+    zone: 'D',
+    uom: 'PCS',
+    lot: [20, 60],
+    pickSize: [1, 5],
+    life: [60, 60],
+    price: [260, 420],
+    variants: [{ size: 'M' }, { size: 'L' }],
   },
   {
-    sku: 'HST-2TO1',
-    name: 'Heat-shrink tubing 2:1',
-    zone: 'C',
-    uom: 'M',
+    sku: 'COMPRESSION-STOCKINGS',
+    name: 'Compression stockings, class 1',
+    category: 'ORTHOPEDICS',
+    zone: 'D',
+    uom: 'PCS',
+    lot: [20, 60],
+    pickSize: [1, 5],
+    life: [60, 60],
+    price: [650, 950],
+    variants: [{ size: 2 }, { size: 3 }, { size: 4 }],
+  },
+  {
+    sku: 'ELASTIC-BANDAGE',
+    name: 'Elastic bandage',
+    category: 'ORTHOPEDICS',
+    zone: 'D',
+    uom: 'PCS',
+    lot: [60, 160],
+    pickSize: [3, 15],
+    life: [60, 60],
+    price: [45, 90],
+    variants: [{ size: '1.5 m × 8 cm' }, { size: '3 m × 10 cm' }],
+  },
+
+  // --- Zone K: cold chain, 2–8 °C ---
+  {
+    sku: 'INSULIN-GLARGINE',
+    name: 'Insulin glargine',
+    category: 'MEDICINES',
+    zone: 'K',
+    rx: true,
+    lot: [30, 90],
+    pickSize: [2, 10],
+    life: [18, 30],
+    price: [1500, 2100],
+    variants: [{ strength: '100 U/ml', form: 'pre-filled pens', pack: '5 × 3 ml' }],
+  },
+  {
+    sku: 'INSULIN-ASPART',
+    name: 'Insulin aspart',
+    category: 'MEDICINES',
+    zone: 'K',
+    rx: true,
+    lot: [30, 90],
+    pickSize: [2, 10],
+    life: [18, 30],
+    price: [1100, 1600],
+    variants: [{ strength: '100 U/ml', form: 'pre-filled pens', pack: '5 × 3 ml' }],
+  },
+  {
+    sku: 'VAXIGRIP-TETRA',
+    name: 'Vaxigrip Tetra (influenza vaccine)',
+    category: 'MEDICINES',
+    zone: 'K',
+    rx: true,
+    uom: 'PCS',
+    lot: [40, 120],
+    pickSize: [2, 15],
+    life: [8, 12],
+    price: [420, 560],
+    variants: [{ dose: '0.5 ml', form: 'pre-filled syringe' }],
+  },
+  {
+    sku: 'VIFERON',
+    name: 'Viferon (interferon alfa-2b)',
+    category: 'MEDICINES',
+    zone: 'K',
+    lot: [40, 120],
+    pickSize: [2, 12],
+    life: [18, 24],
+    price: [260, 420],
+    variants: [
+      { strength: '150 000 IU', form: 'suppositories', pack: 10 },
+      { strength: '500 000 IU', form: 'suppositories', pack: 10 },
+    ],
+  },
+  {
+    sku: 'LACTOBACTERIN',
+    name: 'Lactobacterin',
+    category: 'MEDICINES',
+    zone: 'K',
     lot: [50, 150],
-    pickSize: [1, 10],
-    variants: [{ diameter: '3 mm' }, { diameter: '6 mm' }, { diameter: '12 mm' }],
+    pickSize: [3, 15],
+    life: [12, 12],
+    price: [70, 120],
+    variants: [{ form: 'lyophilisate', pack: '10 vials' }],
   },
 ];
 
 // ---------------------------------------------------------------------------
-// Stock history simulation
+// Stock history simulation, per lot
 // ---------------------------------------------------------------------------
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -462,6 +892,8 @@ today.setHours(0, 0, 0, 0);
 /** A working-hours timestamp `daysAgo` days back. */
 const at = (daysAgo: number) =>
   new Date(today.getTime() - daysAgo * DAY + int(8, 17) * 3600_000 + int(0, 59) * 60_000);
+/** A calendar date `days` from today in Kyiv (UTC midnight, as @db.Date stores it). */
+const dateIn = (days: number) => new Date(kyivToday().getTime() + days * DAY);
 
 type Reason = 'RECEIPT' | 'RECEIPT_REVERSAL' | 'PICK' | 'MOVE' | 'ADJUST';
 type SimMovement = {
@@ -474,10 +906,33 @@ type SimMovement = {
   note?: string;
 };
 let moveBatches = 0;
-type SimUnit = { variantKey: number; cellIdx: number; qty: number; moves: SimMovement[] };
+
+/** A manufacturer's lot: `expiresIn` is days from today (negative = expired). */
+type SimLot = { variantKey: number; number: string; expiresIn: number };
+type SimUnit = {
+  variantKey: number;
+  lotIdx: number;
+  cellIdx: number;
+  qty: number;
+  moves: SimMovement[];
+};
 
 const fill = cellDefs.map(() => 0);
+const lots: SimLot[] = [];
 const units: SimUnit[] = [];
+
+/** Lot numbers as manufacturers print them: letters, year+month of production, a serial. */
+let lotSerial = 0;
+function lotNumber(sku: string, daysAgo: number) {
+  const letters = sku.replace(/[^A-Z]/g, '').slice(0, 2);
+  const made = new Date(today.getTime() - (daysAgo + int(30, 150)) * DAY);
+  const serial = 100 + ((lotSerial++ * 37) % 900);
+  return `${letters}${String(made.getFullYear()).slice(2)}${pad(made.getMonth() + 1)}${serial}`;
+}
+function newLot(variantKey: number, sku: string, daysAgo: number, expiresIn: number) {
+  lots.push({ variantKey, number: lotNumber(sku, daysAgo), expiresIn });
+  return lots.length - 1;
+}
 
 function placeReceipt(zone: Zone, wanted: number, exclude?: number) {
   const candidates = cellDefs
@@ -491,6 +946,15 @@ function placeReceipt(zone: Zone, wanted: number, exclude?: number) {
   return { cellIdx: i, qty };
 }
 
+function book(u: SimUnit, delta: number, reason: Reason, daysAgo: number) {
+  u.qty += delta;
+  fill[u.cellIdx] = (fill[u.cellIdx] ?? 0) + delta;
+  u.moves.push({ delta, reason, daysAgo });
+}
+
+/** Remaining shelf life of a fresh delivery, in days. */
+const freshLife = (p: ProductDef) => int(...p.life) * 30 - int(0, 60);
+
 const variantProduct: ProductDef[] = [];
 let variantKey = 0;
 for (const product of CATALOGUE) {
@@ -499,47 +963,92 @@ for (const product of CATALOGUE) {
     const placed = placeReceipt(product.zone, int(...product.lot));
     if (!placed) continue;
 
-    const unit: SimUnit = { variantKey, cellIdx: placed.cellIdx, qty: 0, moves: [] };
-    units.push(unit);
-    const book = (u: SimUnit, delta: number, reason: Reason, daysAgo: number) => {
-      u.qty += delta;
-      fill[u.cellIdx] = (fill[u.cellIdx] ?? 0) + delta;
-      u.moves.push({ delta, reason, daysAgo });
-    };
-
+    // A few lots are about to expire, and a few already have (slow movers
+    // nobody picked in time): the dashboard's expiry list needs them.
     const start = int(60, 90);
-    book(unit, placed.qty, 'RECEIPT', start);
+    const fate = chance(0.05) ? 'expired' : chance(0.12) ? 'soon' : 'normal';
+    const firstExpiry =
+      fate === 'expired'
+        ? -int(3, 30)
+        : fate === 'soon'
+          ? int(10, 85)
+          : Math.max(150, freshLife(product) - start);
+    const first: SimUnit = {
+      variantKey,
+      lotIdx: newLot(variantKey, product.sku, start, firstExpiry),
+      cellIdx: placed.cellIdx,
+      qty: 0,
+      moves: [],
+    };
+    units.push(first);
+    book(first, placed.qty, 'RECEIPT', start);
+    const mine = [first];
 
-    // Picks, with an occasional restock and inventory correction, spread
-    // evenly up to yesterday, so recent weeks are as busy as older ones.
-    const days = Array.from({ length: int(2, 7) }, () => int(1, start - 1)).sort((a, b) => b - a);
+    /** FEFO: the unit whose lot expires first, among lots not expired on that day. */
+    const fefo = (day: number) =>
+      mine
+        .filter((u) => u.qty > 0 && lots[u.lotIdx]!.expiresIn >= -day)
+        .sort((a, b) => lots[a.lotIdx]!.expiresIn - lots[b.lotIdx]!.expiresIn)[0];
+
+    // Events up to yesterday, spread evenly, so recent weeks are as busy as older ones.
+    const days = Array.from({ length: int(3, 8) }, () => int(1, start - 1)).sort((a, b) => b - a);
+    const expiredAgo = -firstExpiry;
     let day = start;
     for (const eventDay of days) {
       day = eventDay;
-      if (chance(0.12)) {
-        const delta = chance(0.5) ? -int(1, 5) : int(1, 3);
-        if (unit.qty + delta >= 0) book(unit, delta, 'ADJUST', day);
-      } else if (chance(0.15) && unit.qty < placed.qty / 2) {
-        const cell = cellDefs[unit.cellIdx];
-        const room = (cell?.capacity ?? 0) - (fill[unit.cellIdx] ?? 0);
-        const qty = Math.min(int(...product.lot), room);
-        if (qty > 0) book(unit, qty, 'RECEIPT', day);
+      // A slow mover: nothing happened to it until its first lot expired.
+      if (fate === 'expired' && eventDay >= expiredAgo) continue;
+      const current = fefo(day);
+      const sellable = mine
+        .filter((u) => lots[u.lotIdx]!.expiresIn >= -day)
+        .reduce((s, u) => s + u.qty, 0);
+
+      if (!current || (chance(0.2) && sellable < placed.qty / 2)) {
+        // Restock: a new lot, into the current cell if it fits, else another one.
+        const wanted = int(...product.lot);
+        const near = current ?? first;
+        const room = cellDefs[near.cellIdx]!.capacity - (fill[near.cellIdx] ?? 0);
+        const target =
+          room >= wanted
+            ? { cellIdx: near.cellIdx, qty: wanted }
+            : placeReceipt(product.zone, wanted);
+        if (!target) continue;
+        const unit: SimUnit = {
+          variantKey,
+          lotIdx: newLot(variantKey, product.sku, day, freshLife(product) - day),
+          cellIdx: target.cellIdx,
+          qty: 0,
+          moves: [],
+        };
+        units.push(unit);
+        mine.push(unit);
+        book(unit, target.qty, 'RECEIPT', day);
+      } else if (chance(0.1)) {
+        const delta = chance(0.6) ? -int(1, 4) : int(1, 2);
+        if (current.qty + delta >= 0) book(current, delta, 'ADJUST', day);
       } else {
-        const qty = Math.min(int(...product.pickSize), unit.qty);
-        if (qty > 0) book(unit, -qty, 'PICK', day);
+        const qty = Math.min(int(...product.pickSize), current.qty);
+        if (qty > 0) book(current, -qty, 'PICK', day);
       }
     }
 
     // Some stock gets split across two cells: a MOVE is two movements at once.
-    if (chance(0.15) && unit.qty > 10 && day > 1) {
-      const target = placeReceipt(product.zone, Math.floor(unit.qty / 3), unit.cellIdx);
+    const biggest = [...mine].sort((a, b) => b.qty - a.qty)[0]!;
+    if (chance(0.15) && biggest.qty > 20 && day > 1) {
+      const target = placeReceipt(product.zone, Math.floor(biggest.qty / 3), biggest.cellIdx);
       if (target) {
-        const second: SimUnit = { variantKey, cellIdx: target.cellIdx, qty: 0, moves: [] };
+        const second: SimUnit = {
+          variantKey,
+          lotIdx: biggest.lotIdx,
+          cellIdx: target.cellIdx,
+          qty: 0,
+          moves: [],
+        };
         units.push(second);
         const moveDay = int(1, day - 1);
-        book(unit, -target.qty, 'MOVE', moveDay);
+        book(biggest, -target.qty, 'MOVE', moveDay);
         book(second, target.qty, 'MOVE', moveDay);
-        unit.moves.at(-1)!.batch = second.moves.at(-1)!.batch = moveBatches++;
+        biggest.moves.at(-1)!.batch = second.moves.at(-1)!.batch = moveBatches++;
       }
     }
   }
@@ -558,92 +1067,65 @@ type SupplierDef = {
   prefix: string;
   zones: Zone[];
 };
+// Fictional companies: no real distributor's name.
 const SUPPLIERS: SupplierDef[] = [
   {
-    name: 'Voltex Components',
-    contact: 'orders@voltex.example',
-    currency: 'EUR',
-    prefix: 'VX',
-    zones: ['A'],
-  },
-  {
-    name: 'Dnipro Electro Supply',
-    contact: '+380 56 000 0000',
+    name: 'Arnica Pharm Trade',
+    contact: 'orders@arnica-pharm.example',
     currency: 'UAH',
-    prefix: 'DES',
+    prefix: 'APT',
     zones: ['A', 'B'],
   },
   {
-    name: 'Pacific Rim Parts',
-    contact: 'sales@pacificrim.example',
-    currency: 'USD',
-    prefix: 'PRP',
-    zones: ['B'],
+    name: 'Polissia Pharma Distribution',
+    contact: '+380 44 000 0000',
+    currency: 'UAH',
+    prefix: 'PPD',
+    zones: ['A', 'B', 'K'],
   },
   {
-    name: 'Reel & Wire Co.',
-    contact: 'reelwire@example.com',
+    name: 'EuroMed Import',
+    contact: 'supply@euromed-import.example',
+    currency: 'EUR',
+    prefix: 'EMI',
+    zones: ['K', 'D'],
+  },
+  {
+    name: 'Kalyna Medical Supply',
+    contact: 'kalyna.medical@example.com',
     currency: 'UAH',
-    prefix: 'RW',
+    prefix: 'KMS',
+    zones: ['C', 'D'],
+  },
+  {
+    name: 'Sterilux Consumables',
+    contact: 'sales@sterilux.example',
+    currency: 'USD',
+    prefix: 'STX',
     zones: ['C'],
   },
 ];
 
-/** Typical USD price per unit (or per metre), by SKU prefix. */
-const PRICE_USD: [prefix: string, min: number, max: number][] = [
-  ['RES-TF', 0.004, 0.01],
-  ['RES-MF', 0.015, 0.03],
-  ['CAP-MLCC', 0.01, 0.05],
-  ['CAP-EL', 0.08, 0.3],
-  ['LED', 0.02, 0.05],
-  ['FUSE', 0.1, 0.4],
-  ['DIO', 0.03, 0.08],
-  ['TR', 0.03, 0.05],
-  ['FET', 0.6, 0.9],
-  ['CON-JST', 0.04, 0.08],
-  ['CON-PIN', 0.2, 0.35],
-  ['CON-TB', 0.15, 0.3],
-  ['CON-USBC', 0.25, 0.4],
-  ['CON-DC', 0.2, 0.35],
-  ['CON-RJ45', 1.0, 1.5],
-  ['MCU-STM32', 2.5, 3.2],
-  ['MCU-ESP32', 3.0, 4.5],
-  ['MCU-RP2040', 0.8, 1.0],
-  ['SEN-BME', 3.5, 4.5],
-  ['SEN-DS18', 1.2, 2.2],
-  ['REL-SPDT', 0.8, 1.1],
-  ['REL-SSR', 5.5, 7.5],
-  ['PSU-DIN-24', 18, 45],
-  ['PSU-DIN-12', 16, 30],
-  ['PSU-ADP', 4, 6],
-  ['DCDC', 1.4, 2.0],
-  ['DISP', 2.6, 3.4],
-  ['BAT', 2.8, 4.0],
-  ['CAB-CAT6', 0.3, 0.45],
-  ['CAB-SIL', 0.2, 0.4],
-  ['CAB-PWR', 0.8, 1.1],
-  ['CAB-RIBBON', 0.5, 0.9],
-  ['CAB-COAX', 0.6, 0.8],
-  ['HST', 0.3, 0.6],
-];
-const usdPrice = variantProduct.map((p) => {
-  const [, min, max] = PRICE_USD.find(([prefix]) => p.sku.startsWith(prefix)) ?? ['', 0.1, 1];
-  return min + rand() * (max - min);
-});
+/** Purchase price per pack in UAH, one per variant. */
+const uahPrice = variantProduct.map((p) => p.price[0] + rand() * (p.price[1] - p.price[0]));
 
 /** UAH per unit of currency on a given day: a gentle, repeatable wobble. */
 const rateOn = (currency: Currency, daysAgo: number) =>
   currency === 'UAH'
     ? 1
-    : Number(((currency === 'USD' ? 41.2 : 47.9) + Math.sin(daysAgo / 9) * 0.35).toFixed(4));
+    : Number(((currency === 'USD' ? 41.4 : 48.3) + Math.sin(daysAgo / 9) * 0.35).toFixed(4));
 
 /** Price per unit in the document's currency: 4 decimals abroad, 2 in UAH. */
-const priceIn = (currency: Currency, usd: number, daysAgo: number) => {
-  const value = currency === 'USD' ? usd : (usd * 41.2) / rateOn(currency, daysAgo);
-  return currency === 'UAH' ? (usd * rateOn('USD', daysAgo)).toFixed(2) : value.toFixed(4);
-};
+const priceIn = (currency: Currency, uah: number, daysAgo: number) =>
+  currency === 'UAH' ? uah.toFixed(2) : (uah / rateOn(currency, daysAgo)).toFixed(4);
 
-type SimLine = { unitIdx: number; qty: number; unitPrice: string };
+type SimLine = {
+  unitIdx: number;
+  qty: number;
+  unitPrice: string;
+  /** For draft lines with a lot that doesn't exist yet. */
+  newLot?: { number: string; expiresIn: number };
+};
 type SimDoc = {
   supplier: number;
   number: string;
@@ -689,8 +1171,8 @@ for (const { zone, refs } of [...byWeek.values()]) {
   for (const { unitIdx, move } of refs) {
     move.daysAgo = day; // the stock arrives when the document is posted
     move.doc = docs.length;
-    const usd = usdPrice[units[unitIdx]!.variantKey]!;
-    doc.lines.push({ unitIdx, qty: move.delta, unitPrice: priceIn(currency, usd, day) });
+    const uah = uahPrice[units[unitIdx]!.variantKey]!;
+    doc.lines.push({ unitIdx, qty: move.delta, unitPrice: priceIn(currency, uah, day) });
   }
   docs.push(doc);
 }
@@ -700,13 +1182,15 @@ for (const doc of docs) doc.docTotal = total(doc.lines);
 
 // A cancelled receipt: posted by mistake, reversed the next day (net zero stock).
 {
-  const unitIdx = units.findIndex((u) => cellDefs[u.cellIdx]!.zone === 'A' && u.qty > 0);
-  const doc = newDoc(1, 40, 'CANCELLED');
-  const qty = 200;
+  const unitIdx = units.findIndex(
+    (u) => cellDefs[u.cellIdx]!.zone === 'A' && u.qty > 0 && lots[u.lotIdx]!.expiresIn > 200,
+  );
+  const doc = newDoc(0, 40, 'CANCELLED');
+  const qty = 100;
   doc.lines.push({
     unitIdx,
     qty,
-    unitPrice: priceIn('UAH', usdPrice[units[unitIdx]!.variantKey]!, 40),
+    unitPrice: priceIn('UAH', uahPrice[units[unitIdx]!.variantKey]!, 40),
   });
   doc.docTotal = total(doc.lines);
   doc.comment = 'Posted twice by mistake — cancelled, see the original document.';
@@ -717,12 +1201,12 @@ for (const doc of docs) doc.docTotal = total(doc.lines);
   docs.push(doc);
 }
 
-// Notes, as people would type them: order numbers on picks, reasons on
-// adjustments and moves.
+// Notes, as people would type them: pharmacy order numbers on picks, reasons
+// on adjustments and moves.
 {
   let order = int(10200, 10900);
-  const down = ['Damaged in handling', 'Stocktake: short', 'Sample for QA'];
-  const up = ['Stocktake: found', 'Miscount at receipt corrected', 'Returned by customer'];
+  const down = ['Stocktake: short', 'Damaged packaging', 'Broken in handling'];
+  const up = ['Stocktake: found', 'Miscount at receipt corrected', 'Returned by pharmacy'];
   for (const u of units)
     for (const m of u.moves) {
       if (m.reason === 'PICK') m.note = `SO-${(order += int(1, 9))}`;
@@ -734,35 +1218,42 @@ for (const doc of docs) doc.docTotal = total(doc.lines);
 /** A stable UUID per move, so reseeds give identical data. */
 const batchUuid = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
 
-// Two drafts to try in the UI: one ready to post, one with a typo in its total.
+// Two drafts to try in the UI: one ready to post (fresh lots into the
+// fridges), one with a typo in its total.
 const draftLines = (zone: Zone, count: number, currency: Currency): SimLine[] =>
   units
     .map((u, unitIdx) => ({ u, unitIdx }))
     .filter(({ u }) => cellDefs[u.cellIdx]!.zone === zone && u.qty > 0)
+    .filter(({ u }, i, all) => all.findIndex((x) => x.u.variantKey === u.variantKey) === i)
     .slice(0, count)
     .map(({ u, unitIdx }) => {
       const p = variantProduct[u.variantKey]!;
       const cell = cellDefs[u.cellIdx]!;
       const room = cell.capacity - (fill[u.cellIdx] ?? 0);
+      const expiresIn = freshLife(p);
       return {
         unitIdx,
         qty: Math.max(1, Math.min(int(...p.lot), Math.floor(room / count))),
-        unitPrice: priceIn(currency, usdPrice[u.variantKey]!, 0),
+        unitPrice: priceIn(currency, uahPrice[u.variantKey]!, 0),
+        newLot: { number: '', expiresIn },
       };
     });
 {
   const ready = newDoc(2, 1, 'DRAFT');
-  ready.lines = draftLines('B', 3, 'USD');
+  ready.lines = draftLines('K', 3, 'EUR');
   ready.docTotal = total(ready.lines);
   docs.push(ready);
 
   const typo = newDoc(0, 0, 'DRAFT');
-  typo.lines = draftLines('A', 2, 'EUR');
+  typo.lines = draftLines('A', 2, 'UAH');
   typo.docTotal = centsToString(toCents(total(typo.lines)) + 120n);
   typo.comment = 'Check the total against the paper invoice.';
   docs.push(typo);
-}
 
+  // New lot numbers for the drafts: they become lots when the draft is posted.
+  for (const line of [...ready.lines, ...typo.lines])
+    line.newLot!.number = lotNumber(variantProduct[units[line.unitIdx]!.variantKey]!.sku, 0);
+}
 // ---------------------------------------------------------------------------
 // Write to the database
 // ---------------------------------------------------------------------------
@@ -832,11 +1323,18 @@ async function main() {
   const ownerId = await seedUsers();
 
   await prisma.$executeRawUnsafe(
-    'TRUNCATE "Activity", "Presence", "Payment", "Movement", "ReceiptLine", "Receipt", "Supplier", "Unit", "Cell", "Variant", "Product" RESTART IDENTITY CASCADE',
+    'TRUNCATE "Activity", "Presence", "Payment", "Movement", "ReceiptLine", "Receipt", "Supplier", "Unit", "Lot", "Cell", "Variant", "Product" RESTART IDENTITY CASCADE',
   );
 
   const products = await prisma.product.createManyAndReturn({
-    data: CATALOGUE.map(({ sku, name, uom }) => ({ sku, name, uom: uom ?? 'PCS' })),
+    data: CATALOGUE.map(({ sku, name, category, rx, uom, zone }) => ({
+      sku,
+      name,
+      category,
+      rx: rx ?? false,
+      storage: ZONES[zone].storage,
+      uom: uom ?? 'PACK',
+    })),
     select: { id: true, sku: true },
   });
   const productId = new Map(products.map((p) => [p.sku, p.id]));
@@ -850,13 +1348,23 @@ async function main() {
   });
 
   const cells = await prisma.cell.createManyAndReturn({
-    data: cellDefs.map(({ code, capacity }) => ({ code, capacity })),
+    data: cellDefs.map(({ code, capacity, storage }) => ({ code, capacity, storage })),
+    select: { id: true },
+  });
+
+  const lotRows = await prisma.lot.createManyAndReturn({
+    data: lots.map((l) => ({
+      variantId: variants[l.variantKey]!.id,
+      number: l.number,
+      expiresAt: dateIn(l.expiresIn),
+    })),
     select: { id: true },
   });
 
   const unitRows = await prisma.unit.createManyAndReturn({
     data: units.map((u) => ({
       variantId: variants[u.variantKey]!.id,
+      lotId: lotRows[u.lotIdx]!.id,
       cellId: cells[u.cellIdx]!.id,
       qty: u.qty,
     })),
@@ -897,14 +1405,20 @@ async function main() {
 
   await prisma.receiptLine.createMany({
     data: docs.flatMap((d, docIdx) =>
-      d.lines.map((l, position) => ({
-        receiptId: receiptId.get(docIdx)!,
-        position: position + 1,
-        variantId: variants[units[l.unitIdx]!.variantKey]!.id,
-        cellId: cells[units[l.unitIdx]!.cellIdx]!.id,
-        qty: l.qty,
-        unitPrice: l.unitPrice,
-      })),
+      d.lines.map((l, position) => {
+        const unit = units[l.unitIdx]!;
+        const lot = l.newLot ?? lots[unit.lotIdx]!;
+        return {
+          receiptId: receiptId.get(docIdx)!,
+          position: position + 1,
+          variantId: variants[unit.variantKey]!.id,
+          cellId: cells[unit.cellIdx]!.id,
+          qty: l.qty,
+          unitPrice: l.unitPrice,
+          lotNumber: lot.number,
+          expiresAt: dateIn(lot.expiresIn),
+        };
+      }),
     ),
   });
 
@@ -974,15 +1488,24 @@ async function main() {
 
   const full = cellDefs.filter((c, i) => (fill[i] ?? 0) / c.capacity >= 0.85).length;
   const empty = fill.filter((f) => f === 0).length;
+  const inStock = (pred: (l: SimLot) => boolean) =>
+    new Set(units.filter((u) => u.qty > 0 && pred(lots[u.lotIdx]!)).map((u) => u.lotIdx)).size;
   console.log(
     `✓ ${products.length} products, ${variants.length} variants, ${cells.length} cells ` +
-      `(${full} ≥85% full, ${empty} empty), ${unitRows.length} stock units, ${movements.length} movements, ` +
-      `${suppliers.length} suppliers, ${receipts.length} receipts, ${payments.length} payments`,
+      `(${full} ≥85% full, ${empty} empty), ${lotRows.length} lots, ${unitRows.length} stock units, ` +
+      `${movements.length} movements, ${suppliers.length} suppliers, ${receipts.length} receipts, ` +
+      `${payments.length} payments`,
+  );
+  console.log(
+    `  lots in stock: ${inStock((l) => l.expiresIn < 0)} expired, ` +
+      `${inStock((l) => l.expiresIn >= 0 && l.expiresIn <= 90)} expiring within 90 days`,
   );
   const mismatched = docs.filter((d) => !checkTotals(d.docTotal, d.lines).ok).length;
   console.log(
     `  receipts whose total doesn't match their lines: ${mismatched} (expected 1, the typo draft)`,
   );
+  const overfull = cellDefs.filter((c, i) => (fill[i] ?? 0) > c.capacity).length;
+  if (overfull > 0) throw new Error(`${overfull} cells are over capacity`);
 }
 
 main()

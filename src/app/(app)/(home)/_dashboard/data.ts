@@ -5,6 +5,7 @@ import { averageFill, parseCellCode } from '@/lib/cells';
 import { TIME_ZONE } from '@/lib/dates';
 import { loadCells } from '@/app/(app)/cells/data';
 import type { MovementReason, UnitOfMeasure } from '@/generated/prisma/client';
+import { EXPIRING_SOON_DAYS, today } from '@/lib/lots';
 
 /** A variant with less than this in stock (in its own unit) counts as low. */
 export const LOW_STOCK = 20;
@@ -30,6 +31,18 @@ export type LowStockItem = {
   name: string;
   uom: UnitOfMeasure;
   attributes: unknown;
+  qty: number;
+};
+
+export type ExpiringItem = {
+  unitId: number;
+  productId: number;
+  sku: string;
+  uom: UnitOfMeasure;
+  attributes: unknown;
+  lot: string;
+  expiresAt: Date;
+  cell: string;
   qty: number;
 };
 
@@ -88,29 +101,42 @@ function toOperations(rows: MovementRow[]): Operation[] {
 }
 
 export async function loadDashboard() {
-  const [cells, products, variants, drafts, unpaid, stockByUom, lowStock, activity, latest] =
-    await Promise.all([
-      loadCells(),
-      prisma.product.count(),
-      prisma.variant.count(),
-      prisma.receipt.count({ where: { status: 'DRAFT' } }),
-      prisma.receipt.findMany({
-        where: { status: 'POSTED' },
-        select: {
-          currency: true,
-          docTotal: true,
-          exchangeRate: true,
-          payments: { select: { amount: true } },
-        },
-      }),
-      prisma.$queryRaw<{ uom: UnitOfMeasure; qty: number }[]>`
+  const now = today();
+  const soonUntil = new Date(now.getTime() + EXPIRING_SOON_DAYS * 24 * 3600 * 1000);
+  const [
+    cells,
+    products,
+    variants,
+    drafts,
+    unpaid,
+    stockByUom,
+    lowStock,
+    activity,
+    expiring,
+    expiryCounts,
+    latest,
+  ] = await Promise.all([
+    loadCells(),
+    prisma.product.count(),
+    prisma.variant.count(),
+    prisma.receipt.count({ where: { status: 'DRAFT' } }),
+    prisma.receipt.findMany({
+      where: { status: 'POSTED' },
+      select: {
+        currency: true,
+        docTotal: true,
+        exchangeRate: true,
+        payments: { select: { amount: true } },
+      },
+    }),
+    prisma.$queryRaw<{ uom: UnitOfMeasure; qty: number }[]>`
         SELECT p.uom, COALESCE(SUM(u.qty), 0)::int AS qty
         FROM "Unit" u
         JOIN "Variant" v ON v.id = u."variantId"
         JOIN "Product" p ON p.id = v."productId"
         GROUP BY p.uom
         ORDER BY p.uom`,
-      prisma.$queryRaw<(LowStockItem & { matches: number })[]>`
+    prisma.$queryRaw<(LowStockItem & { matches: number })[]>`
         SELECT v.id AS "variantId", p.id AS "productId", p.sku, p.name, p.uom, v.attributes,
                COALESCE(SUM(u.qty), 0)::int AS qty,
                (COUNT(*) OVER ())::int AS matches
@@ -121,9 +147,9 @@ export async function loadDashboard() {
         HAVING COALESCE(SUM(u.qty), 0) < ${LOW_STOCK}
         ORDER BY qty, p.sku, v.id
         LIMIT 8`,
-      // createdAt is stored as UTC without a zone: convert to Kyiv time before
-      // cutting it into weeks, so a Monday 01:00 move lands in the right week.
-      prisma.$queryRaw<(Omit<WeekActivity, 'week' | 'total'> & { week: Date })[]>`
+    // createdAt is stored as UTC without a zone: convert to Kyiv time before
+    // cutting it into weeks, so a Monday 01:00 move lands in the right week.
+    prisma.$queryRaw<(Omit<WeekActivity, 'week' | 'total'> & { week: Date })[]>`
         WITH weeks AS (
           SELECT generate_series(
                    date_trunc('week', now() AT TIME ZONE ${TIME_ZONE}) - ${ACTIVITY_WEEKS - 1} * interval '1 week',
@@ -142,31 +168,50 @@ export async function loadDashboard() {
           ON date_trunc('week', (m."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${TIME_ZONE})::date = w.week
         GROUP BY w.week
         ORDER BY w.week`,
-      prisma.movement.findMany({
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        // Enough rows for 8 operations even when they're all moves (2 rows each).
-        take: 16,
-        select: {
-          id: true,
-          batchId: true,
-          delta: true,
-          reason: true,
-          createdAt: true,
-          receipt: { select: { id: true, number: true } },
-          unit: {
-            select: {
-              cell: { select: { code: true } },
-              variant: {
-                select: {
-                  attributes: true,
-                  product: { select: { id: true, sku: true, uom: true } },
-                },
+    // Stock that has expired or expires soon, the earliest first: what to
+    // sell first, return to the supplier, or move to quarantine.
+    prisma.$queryRaw<ExpiringItem[]>`
+        SELECT u.id AS "unitId", p.id AS "productId", p.sku, p.uom, v.attributes,
+               l.number AS lot, l."expiresAt", c.code AS cell, u.qty
+        FROM "Unit" u
+        JOIN "Lot" l ON l.id = u."lotId"
+        JOIN "Variant" v ON v.id = u."variantId"
+        JOIN "Product" p ON p.id = v."productId"
+        JOIN "Cell" c ON c.id = u."cellId"
+        WHERE u.qty > 0 AND l."expiresAt" <= ${soonUntil}::date
+        ORDER BY l."expiresAt", p.sku, c.code
+        LIMIT 10`,
+    prisma.$queryRaw<{ expired: number; soon: number; rows: number }[]>`
+        SELECT COUNT(*)::int AS rows,
+               COUNT(DISTINCT l.id) FILTER (WHERE l."expiresAt" < ${now}::date)::int AS expired,
+               COUNT(DISTINCT l.id) FILTER (WHERE l."expiresAt" >= ${now}::date)::int AS soon
+        FROM "Unit" u JOIN "Lot" l ON l.id = u."lotId"
+        WHERE u.qty > 0 AND l."expiresAt" <= ${soonUntil}::date`,
+    prisma.movement.findMany({
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      // Enough rows for 8 operations even when they're all moves (2 rows each).
+      take: 16,
+      select: {
+        id: true,
+        batchId: true,
+        delta: true,
+        reason: true,
+        createdAt: true,
+        receipt: { select: { id: true, number: true } },
+        unit: {
+          select: {
+            cell: { select: { code: true } },
+            variant: {
+              select: {
+                attributes: true,
+                product: { select: { id: true, sku: true, uom: true } },
               },
             },
           },
         },
-      }),
-    ]);
+      },
+    }),
+  ]);
 
   const aisles = [...new Set(cells.map((c) => parseCellCode(c.code).aisle))].sort().map((aisle) => {
     const inAisle = cells.filter((c) => c.aisle === aisle);
@@ -205,6 +250,11 @@ export async function loadDashboard() {
       total: w.received + w.picked + w.moved + w.adjusted + w.reversed,
     })) satisfies WeekActivity[],
     latest: toOperations(latest).slice(0, 8),
+    expiring,
+    expiredCount: expiryCounts[0]?.expired ?? 0,
+    soonCount: expiryCounts[0]?.soon ?? 0,
+    /** Stock records (lot × cell) in the expiry list, of which `expiring` shows the first 10. */
+    expiringRows: expiryCounts[0]?.rows ?? 0,
   };
 }
 

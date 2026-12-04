@@ -69,6 +69,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           unit: {
             select: {
               cell: { select: { code: true } },
+              lot: { select: { number: true } },
               variant: { select: { product: { select: { sku: true, uom: true } } } },
             },
           },
@@ -148,6 +149,8 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
               cellId: String(l.cellId),
               qty: String(l.qty),
               unitPrice: l.unitPrice.toString(),
+              lotNumber: l.lotNumber,
+              expiresAt: l.expiresAt.toISOString().slice(0, 10),
             })),
           }}
         />
@@ -227,12 +230,13 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">{t('lines')}</h2>
         <div className="relative overflow-x-auto">
-          <table className="w-full min-w-[40rem] text-sm">
+          <table className="w-full min-w-[48rem] text-sm">
             <thead className="text-left text-muted-foreground">
               <tr className="border-b">
                 <th className="py-2 pr-4 font-normal">#</th>
                 <th className="py-2 pr-4 font-normal">{t('colVariant')}</th>
                 <th className="py-2 pr-4 font-normal">{t('colCell')}</th>
+                <th className="py-2 pr-4 font-normal">{t('colLot')}</th>
                 <th className="py-2 pr-4 text-right font-normal">{t('colQty')}</th>
                 <th className="py-2 pr-4 text-right font-normal">{t('colPrice')}</th>
                 <th className="py-2 text-right font-normal">{t('colAmount')}</th>
@@ -256,6 +260,13 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
                       {l.cell.code}
                     </Link>
                   </td>
+                  <td className="py-2 pr-4 whitespace-nowrap">
+                    <span className="font-mono text-xs">{l.lotNumber}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {' '}
+                      · {format.dateTime(l.expiresAt, { dateStyle: 'medium', timeZone: 'UTC' })}
+                    </span>
+                  </td>
                   <td className="py-2 pr-4 text-right whitespace-nowrap">
                     {format.number(l.qty)} {tu(l.variant.product.uom)}
                   </td>
@@ -268,7 +279,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
             </tbody>
             <tfoot>
               <tr className="border-t font-medium">
-                <td colSpan={5} className="py-2 pr-4 text-right">
+                <td colSpan={6} className="py-2 pr-4 text-right">
                   {t('linesTotal')}
                 </td>
                 <td className="py-2 text-right whitespace-nowrap tabular-nums">
@@ -346,6 +357,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
                   <td className="py-2 pr-4 whitespace-nowrap">{when(m.createdAt)}</td>
                   <td className="py-2 pr-4">{tr(m.reason)}</td>
                   <td className="py-2 pr-4 font-mono">{m.unit.variant.product.sku}</td>
+                  <td className="py-2 pr-4 font-mono text-xs">{m.unit.lot.number}</td>
                   <td className="py-2 pr-4">
                     {m.unit.cell && (
                       <Link

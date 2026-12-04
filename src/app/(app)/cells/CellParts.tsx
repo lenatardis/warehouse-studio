@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
-import { TriangleAlert } from 'lucide-react';
+import { CircleAlert, Snowflake, TriangleAlert } from 'lucide-react';
 import { FILL_STEP_CLASS, FILL_STEP_MAX, type FillStatus } from '@/lib/cells';
 import { cn } from '@/lib/utils';
 import type { CellView } from './data';
@@ -33,12 +33,19 @@ export async function CellTile({ cell }: { cell: CellView }) {
     capacity,
     items: t('items', { count: cell.items }),
   });
+  const extra = [
+    cell.storage === 'COLD' ? t('coldCell') : '',
+    cell.expired > 0 ? t('hasExpired', { qty: format.number(cell.expired) }) : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const full = extra ? `${label} · ${extra}` : label;
 
   return (
     <Link
       href={`/cells/${cell.code}`}
-      aria-label={label}
-      title={label}
+      aria-label={full}
+      title={full}
       className={cn(
         'flex min-h-24 flex-col justify-between gap-2 rounded-md border border-black/10 p-2.5 transition-shadow',
         'hover:ring-2 hover:ring-foreground/50 focus-visible:ring-2 focus-visible:ring-foreground focus-visible:outline-none',
@@ -46,8 +53,19 @@ export async function CellTile({ cell }: { cell: CellView }) {
       )}
     >
       <div className="flex flex-wrap items-start justify-between gap-1">
-        <span className="font-mono text-xs">{cell.code}</span>
-        <StatusBadge status={cell.status} />
+        <span className="inline-flex items-center gap-1 font-mono text-xs">
+          {cell.storage === 'COLD' && <Snowflake aria-hidden className="size-3" />}
+          {cell.code}
+        </span>
+        <span className="flex flex-wrap gap-1">
+          {cell.expired > 0 && (
+            <span className="inline-flex items-center gap-1 rounded bg-rose-100 px-1.5 py-0.5 text-[11px] leading-none font-semibold text-rose-900">
+              <CircleAlert aria-hidden className="size-3" />
+              {t('expiredShort')}
+            </span>
+          )}
+          <StatusBadge status={cell.status} />
+        </span>
       </div>
       <div>
         <div className="text-2xl leading-none font-semibold tabular-nums">{cell.pct}%</div>

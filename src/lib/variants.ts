@@ -15,10 +15,23 @@ export const MAX_ATTRIBUTES = 8;
 export const MAX_KEY = 30;
 export const MAX_VALUE = 60;
 
-/** `{ package: "0805", tolerance: "1%" }` → `package 0805 · tolerance 1%` */
+/**
+ * The order a pharmacist reads a variant in: strength, then form, then pack
+ * size. The database (jsonb) keeps keys sorted alphabetically, so without
+ * this "500 mg tablets ×20" would read "form · pack · strength".
+ */
+const KEY_ORDER = ['strength', 'dose', 'form', 'volume', 'weight', 'size', 'pack'];
+const rank = (key: string) => {
+  const i = KEY_ORDER.indexOf(key);
+  return i < 0 ? KEY_ORDER.length : i;
+};
+const ordered = (attributes: object) =>
+  Object.entries(attributes).sort(([a], [b]) => rank(a) - rank(b));
+
+/** `{ strength: "500 mg", form: "tablets", pack: "20" }` → `strength 500 mg · form tablets · pack 20` */
 export function formatAttributes(attributes: unknown): string {
   if (!attributes || typeof attributes !== 'object' || Array.isArray(attributes)) return '—';
-  const parts = Object.entries(attributes).map(
+  const parts = ordered(attributes).map(
     ([key, value]) => `${key.replace(/_/g, ' ')} ${String(value)}`,
   );
   return parts.length ? parts.join(' · ') : '—';
@@ -27,7 +40,7 @@ export function formatAttributes(attributes: unknown): string {
 /** Attributes from the database as editable key/value pairs. */
 export function toPairs(attributes: unknown): { key: string; value: string }[] {
   if (!attributes || typeof attributes !== 'object' || Array.isArray(attributes)) return [];
-  return Object.entries(attributes).map(([key, value]) => ({
+  return ordered(attributes).map(([key, value]) => ({
     key: key.replace(/_/g, ' '),
     value: String(value),
   }));

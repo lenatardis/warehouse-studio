@@ -8,11 +8,22 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { Snowflake } from 'lucide-react';
 
-type P = { id: number; sku: string; name: string };
+type P = { id: number; sku: string; name: string; rx: boolean; storage: 'ROOM' | 'COLD' };
 const initial: ActionState = { ok: false, message: '' };
 
-export function ProductItem({ p, editable }: { p: P; editable: boolean }) {
+export function ProductItem({
+  p,
+  category,
+  editable,
+}: {
+  p: P;
+  /** Translated category name. */
+  category: string;
+  editable: boolean;
+}) {
+  const ts = useTranslations('Storage');
   const t = useTranslations('Common');
   const tp = useTranslations('Products');
   const [editing, setEditing] = useState(false);
@@ -50,10 +61,28 @@ export function ProductItem({ p, editable }: { p: P; editable: boolean }) {
         </form>
       ) : (
         <>
-          <div className="flex-1">
+          <div className="flex flex-1 flex-wrap items-center gap-x-2 gap-y-1">
             <Link href={`/products/${p.id}`} className="hover:underline">
               <span className="font-mono">{p.sku}</span> — {p.name}
             </Link>
+            <span className="text-xs text-muted-foreground">{category}</span>
+            {p.rx && (
+              <span
+                title={tp('rxLong')}
+                className="rounded bg-violet-100 px-1.5 py-0.5 text-[11px] leading-none font-semibold text-violet-900"
+              >
+                Rx
+              </span>
+            )}
+            {p.storage === 'COLD' && (
+              <span
+                title={ts('COLD_long')}
+                className="inline-flex items-center gap-1 rounded bg-sky-100 px-1.5 py-0.5 text-[11px] leading-none font-semibold text-sky-900"
+              >
+                <Snowflake aria-hidden className="size-3" />
+                {ts('COLD')}
+              </span>
+            )}
           </div>
           <div className={editable ? 'flex gap-2' : 'hidden'}>
             <Button variant="outline" onClick={() => setEditing(true)}>

@@ -34,7 +34,17 @@ export default async function NewReceiptPage() {
             exchangeRate: '1',
             docTotal: '',
             comment: '',
-            lines: [{ key: 'first', variantId: '', cellId: '', qty: '', unitPrice: '' }],
+            lines: [
+              {
+                key: 'first',
+                variantId: '',
+                cellId: '',
+                qty: '',
+                unitPrice: '',
+                lotNumber: '',
+                expiresAt: '',
+              },
+            ],
           }}
         />
       )}

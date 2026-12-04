@@ -46,7 +46,14 @@ export default async function MovementsPage({
     },
     unit: {
       ...(f.cell && { cell: { code: f.cell } }),
-      ...(f.q && { variant: { product: { sku: { contains: f.q, mode: 'insensitive' } } } }),
+      // SKU or lot number: a lot search lists everything that happened to one
+      // batch, which is how a recall is traced.
+      ...(f.q && {
+        OR: [
+          { variant: { product: { sku: { contains: f.q, mode: 'insensitive' } } } },
+          { lot: { number: { contains: f.q, mode: 'insensitive' } } },
+        ],
+      }),
     },
   };
 
@@ -75,6 +82,7 @@ export default async function MovementsPage({
         unit: {
           select: {
             cell: { select: { code: true } },
+            lot: { select: { number: true } },
             variant: {
               select: {
                 attributes: true,
@@ -156,6 +164,9 @@ export default async function MovementsPage({
                       <span className="text-muted-foreground">
                         {' '}
                         · {formatAttributes(m.unit.variant.attributes)}
+                      </span>
+                      <span className="block font-mono text-xs text-muted-foreground">
+                        {t('lot', { lot: m.unit.lot.number })}
                       </span>
                     </td>
                     <td className="py-2 pr-4 whitespace-nowrap">

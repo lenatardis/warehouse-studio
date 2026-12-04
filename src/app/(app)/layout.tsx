@@ -8,6 +8,7 @@ import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { MobileMenu } from '@/components/MobileMenu';
 import { LiveProvider } from '@/components/live/LiveProvider';
 import { HereNow, OnlineNow } from '@/components/live/Presence';
+import { DemoNotice } from '@/components/DemoNotice';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const [user, t] = await Promise.all([requireUser(), getTranslations('App')]);
@@ -66,6 +67,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </header>
 
         <main id="main" tabIndex={-1} className="min-w-0 pt-2 pb-16 outline-none lg:pt-4">
+          <DemoNotice className="container mb-4" />
           {children}
         </main>
       </div>

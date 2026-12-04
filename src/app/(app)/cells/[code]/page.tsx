@@ -6,8 +6,9 @@ import { prisma } from '@/lib/prisma';
 import { FILL_STEP_CLASS } from '@/lib/cells';
 import { cn } from '@/lib/utils';
 import { formatAttributes } from '@/lib/variants';
+import { LotLabel, StorageBadge } from '@/components/Badges';
 import { StatusBadge } from '../CellParts';
-import { loadCells, toCellView } from '../data';
+import { loadCells, toCellView, toUnitRow } from '../data';
 import { StockActions } from '../StockActions';
 
 export default async function CellPage({ params }: { params: Promise<{ code: string }> }) {
@@ -20,17 +21,22 @@ export default async function CellPage({ params }: { params: Promise<{ code: str
       id: true,
       code: true,
       capacity: true,
+      storage: true,
       units: {
         where: { qty: { gt: 0 } },
-        orderBy: { qty: 'desc' },
+        // Grouped by product, the lot that expires first on top (the one to pick).
+        orderBy: [{ variantId: 'asc' }, { lot: { expiresAt: 'asc' } }],
         select: {
           id: true,
           qty: true,
           variantId: true,
+          lot: { select: { id: true, number: true, expiresAt: true } },
           variant: {
             select: {
               attributes: true,
-              product: { select: { id: true, sku: true, name: true, uom: true } },
+              product: {
+                select: { id: true, sku: true, name: true, uom: true, storage: true },
+              },
             },
           },
         },
@@ -53,7 +59,10 @@ export default async function CellPage({ params }: { params: Promise<{ code: str
         createdAt: true,
         receipt: { select: { id: true, number: true } },
         unit: {
-          select: { variant: { select: { product: { select: { sku: true, uom: true } } } } },
+          select: {
+            lot: { select: { number: true } },
+            variant: { select: { product: { select: { sku: true, uom: true } } } },
+          },
         },
       },
     }),
@@ -66,15 +75,13 @@ export default async function CellPage({ params }: { params: Promise<{ code: str
     getFormatter(),
   ]);
 
-  const view = toCellView(
-    cell.code,
-    cell.capacity,
-    cell.units.map((u) => ({ qty: u.qty, variantId: u.variantId, uom: u.variant.product.uom })),
-  );
+  const view = toCellView(cell.code, cell.capacity, cell.storage, cell.units.map(toUnitRow));
   const unit = view.uom ? ` ${tu(view.uom)}` : '';
-  const moveTargets = allCells
-    .filter((c) => c.id !== cell.id)
-    .map((c) => ({ id: c.id, code: c.code, free: c.capacity - c.qty }));
+  // Goods may only move into cells with their own storage condition.
+  const moveTargets = (storage: string) =>
+    allCells
+      .filter((c) => c.id !== cell.id && c.storage === storage)
+      .map((c) => ({ id: c.id, code: c.code, free: c.capacity - c.qty }));
 
   return (
     <div className="container space-y-8">
@@ -88,6 +95,7 @@ export default async function CellPage({ params }: { params: Promise<{ code: str
               })}
             </span>
             <StatusBadge status={view.status} />
+            <StorageBadge storage={cell.storage} />
           </h1>
           <p className="text-sm text-muted-foreground">
             {t('location', { aisle: view.aisle, rack: view.rack, shelf: view.shelf })}
@@ -130,11 +138,12 @@ export default async function CellPage({ params }: { params: Promise<{ code: str
           <p className="text-sm text-muted-foreground">{t('emptyCell')}</p>
         ) : (
           <div className="relative overflow-x-auto">
-            <table className="w-full min-w-[36rem] text-sm">
+            <table className="w-full min-w-[44rem] text-sm">
               <thead className="text-left text-muted-foreground">
                 <tr className="border-b">
                   <th className="py-2 pr-4 font-normal">{t('colProduct')}</th>
                   <th className="py-2 pr-4 font-normal">{t('colVariant')}</th>
+                  <th className="py-2 pr-4 font-normal">{t('colLot')}</th>
                   <th className="py-2 pr-4 text-right font-normal">{t('colQty')}</th>
                   <th className="py-2 font-normal">
                     <span className="sr-only">{tm('colDetails')}</span>
@@ -151,20 +160,23 @@ export default async function CellPage({ params }: { params: Promise<{ code: str
                       </Link>
                     </td>
                     <td className="py-2 pr-4">{formatAttributes(u.variant.attributes)}</td>
+                    <td className="py-2 pr-4">
+                      <LotLabel number={u.lot.number} expiresAt={u.lot.expiresAt} />
+                    </td>
                     <td className="py-2 pr-4 text-right whitespace-nowrap tabular-nums">
                       {format.number(u.qty)} {tu(u.variant.product.uom)}
                     </td>
                     <td className="py-2">
                       {allowStock && (
                         <StockActions
-                          variantId={u.variantId}
+                          lotId={u.lot.id}
                           cellId={cell.id}
                           cellCode={cell.code}
                           sku={u.variant.product.sku}
-                          label={formatAttributes(u.variant.attributes)}
+                          label={`${formatAttributes(u.variant.attributes)} · ${t('lot', { lot: u.lot.number })}`}
                           available={u.qty}
                           unit={tu(u.variant.product.uom)}
-                          cells={moveTargets}
+                          cells={moveTargets(u.variant.product.storage)}
                         />
                       )}
                     </td>
@@ -182,11 +194,12 @@ export default async function CellPage({ params }: { params: Promise<{ code: str
           <p className="text-sm text-muted-foreground">{t('noMovements')}</p>
         ) : (
           <div className="relative overflow-x-auto">
-            <table className="w-full min-w-[36rem] text-sm">
+            <table className="w-full min-w-[44rem] text-sm">
               <thead className="text-left text-muted-foreground">
                 <tr className="border-b">
                   <th className="py-2 pr-4 font-normal">{t('colDate')}</th>
                   <th className="py-2 pr-4 font-normal">{t('colProduct')}</th>
+                  <th className="py-2 pr-4 font-normal">{t('colLot')}</th>
                   <th className="py-2 pr-4 font-normal">{t('colReason')}</th>
                   <th className="py-2 pr-4 text-right font-normal">{t('colChange')}</th>
                   <th className="py-2 font-normal">{tm('colDetails')}</th>
@@ -199,6 +212,7 @@ export default async function CellPage({ params }: { params: Promise<{ code: str
                       {format.dateTime(m.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}
                     </td>
                     <td className="py-2 pr-4 font-mono">{m.unit.variant.product.sku}</td>
+                    <td className="py-2 pr-4 font-mono text-xs">{m.unit.lot.number}</td>
                     <td className="py-2 pr-4">{tr(m.reason)}</td>
                     <td
                       className={cn(

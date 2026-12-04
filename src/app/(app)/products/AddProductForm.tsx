@@ -7,12 +7,14 @@ import { useTranslations } from 'next-intl';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { Category } from '@/generated/prisma/enums';
 
 const initial: ActionState = { ok: false, message: '' };
 
 export function AddProductForm() {
   const t = useTranslations('AddProduct');
   const tc = useTranslations('Common');
+  const tcat = useTranslations('Category');
   const [state, formAction, pending] = useActionState(createProduct, initial);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -27,11 +29,11 @@ export function AddProductForm() {
     <form
       ref={formRef}
       action={formAction}
-      className="grid items-end gap-4 md:grid-cols-[160px_1fr_auto]"
+      className="grid items-end gap-4 md:grid-cols-[160px_1fr_200px_auto]"
     >
       <div className="grid gap-2">
         <Label htmlFor="sku">{tc('sku')}</Label>
-        <Input id="sku" name="sku" placeholder="SKU-001" />
+        <Input id="sku" name="sku" placeholder="PARA-500-20" />
       </div>
 
       <div className="grid gap-2">
@@ -39,12 +41,28 @@ export function AddProductForm() {
         <Input id="name" name="name" placeholder={t('namePlaceholder')} />
       </div>
 
+      <div className="grid gap-2">
+        <Label htmlFor="category">{t('category')}</Label>
+        <select
+          id="category"
+          name="category"
+          defaultValue="MEDICINES"
+          className="h-9 rounded-md border bg-background px-2 text-sm"
+        >
+          {Object.values(Category).map((c) => (
+            <option key={c} value={c}>
+              {tcat(c)}
+            </option>
+          ))}
+        </select>
+      </div>
+
       <Button type="submit" disabled={pending} aria-busy={pending} size="lg" className="shadow-sm">
         {pending ? t('submitting') : t('submit')}
       </Button>
 
       {!!state.message && (
-        <p className={`text-sm md:col-span-3 ${state.ok ? 'text-emerald-600' : 'text-rose-600'}`}>
+        <p className={`text-sm md:col-span-4 ${state.ok ? 'text-emerald-600' : 'text-rose-600'}`}>
           {state.message}
         </p>
       )}

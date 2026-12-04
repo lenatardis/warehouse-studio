@@ -20,14 +20,14 @@ export default async function setup() {
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
   try {
     await db.$executeRawUnsafe(
-      'TRUNCATE "Activity", "Presence", "Payment", "Movement", "ReceiptLine", "Receipt", "Supplier", "Unit", "Cell", "Variant", "Product", "Session", "Account", "User" RESTART IDENTITY CASCADE',
+      'TRUNCATE "Activity", "Presence", "Payment", "Movement", "ReceiptLine", "Receipt", "Supplier", "Unit", "Lot", "Cell", "Variant", "Product", "Session", "Account", "User" RESTART IDENTITY CASCADE',
     );
-    await db.supplier.create({ data: { name: 'E2E Components' } });
+    await db.supplier.create({ data: { name: 'E2E Pharma' } });
     await db.product.create({
       data: {
-        sku: 'E2E-RES',
-        name: 'E2E resistor',
-        variants: { create: [{ attributes: { package: '0805' } }] },
+        sku: 'E2E-PARA',
+        name: 'E2E paracetamol',
+        variants: { create: [{ attributes: { strength: '500 mg' } }] },
       },
     });
     await db.cell.createMany({

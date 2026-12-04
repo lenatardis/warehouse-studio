@@ -10,6 +10,7 @@ import { recordActivity } from '@/lib/activity';
 import { Prisma } from '@/generated/prisma/client';
 import { Currency } from '@/generated/prisma/enums';
 import { isDecimal } from '@/lib/money';
+import { normalizeLotNumber, parseDate } from '@/lib/lots';
 import { cancelReceipt, postReceipt, updateDraft } from '@/lib/receipts';
 import { fetchNbuRate } from '@/lib/nbu';
 import { addPayment, deletePayment } from '@/lib/payables';
@@ -26,7 +27,15 @@ export type ReceiptInput = {
   exchangeRate: string;
   docTotal: string;
   comment: string;
-  lines: { variantId: string; cellId: string; qty: string; unitPrice: string }[];
+  lines: {
+    variantId: string;
+    cellId: string;
+    qty: string;
+    unitPrice: string;
+    lotNumber: string;
+    /** `YYYY-MM-DD` */
+    expiresAt: string;
+  }[];
 };
 
 type T = Awaited<ReturnType<typeof getTranslations<'Receipt.errors'>>>;
@@ -37,6 +46,8 @@ function receiptSchema(t: T) {
     cellId: z.string(),
     qty: z.string(),
     unitPrice: z.string(),
+    lotNumber: z.string(),
+    expiresAt: z.string(),
   });
   return z
     .object({
@@ -74,6 +85,8 @@ function receiptSchema(t: T) {
         else if (!/^\d+$/.test(l.qty.trim()) || Number(l.qty) < 1 || Number(l.qty) > 1_000_000)
           issue(t('qtyInvalid', { n }));
         else if (!isDecimal(l.unitPrice, 4)) issue(t('priceInvalid', { n }));
+        else if (!normalizeLotNumber(l.lotNumber)) issue(t('lotInvalid', { n }));
+        else if (!parseDate(l.expiresAt.trim())) issue(t('expiryInvalid', { n }));
       });
     });
 }
@@ -119,6 +132,8 @@ export async function saveReceipt(
     cellId: Number(l.cellId),
     qty: Number(l.qty),
     unitPrice: l.unitPrice.trim(),
+    lotNumber: normalizeLotNumber(l.lotNumber)!,
+    expiresAt: parseDate(l.expiresAt.trim())!,
   }));
 
   try {
@@ -215,6 +230,35 @@ export async function postReceiptAction(id: number, version?: string): Promise<R
                 }),
               )
               .join(', '),
+          }),
+        };
+      case 'EXPIRED':
+        return { ok: false, message: t('expiredLines', { lines: e.positions.join(', ') }) };
+      case 'STORAGE_MISMATCH':
+        return {
+          ok: false,
+          message: t('storageLines', {
+            lines: e.lines
+              .map((l) => t('storageLine', { n: l.position, cell: l.cell, storage: l.storage }))
+              .join('; '),
+          }),
+        };
+      case 'LOT_EXPIRY_MISMATCH':
+        return {
+          ok: false,
+          message: t('lotExpiryMismatch', {
+            lines: e.lines
+              .map((l) =>
+                t('lotExpiryLine', {
+                  n: l.position,
+                  lot: l.lot,
+                  date: format.dateTime(new Date(l.expiresAt), {
+                    dateStyle: 'medium',
+                    timeZone: 'UTC',
+                  }),
+                }),
+              )
+              .join('; '),
           }),
         };
     }

@@ -1,6 +1,7 @@
-import { ArrowLeftRight, PackagePlus, ShieldCheck, Warehouse } from 'lucide-react';
+import { CalendarClock, PackagePlus, ShieldCheck, Warehouse } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
+import { DemoNotice } from '@/components/DemoNotice';
 import { LoginForms } from './LoginForms';
 
 export async function generateMetadata() {
@@ -20,7 +21,7 @@ export default async function LoginPage({
   ]);
   const points = [
     { icon: PackagePlus, text: t('point1') },
-    { icon: ArrowLeftRight, text: t('point2') },
+    { icon: CalendarClock, text: t('point2') },
     { icon: ShieldCheck, text: t('point3') },
   ];
 
@@ -61,6 +62,7 @@ export default async function LoginPage({
             <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
           </div>
           <LoginForms next={typeof next === 'string' ? next : undefined} />
+          <DemoNotice />
         </div>
         <div className="lg:hidden">
           <LanguageSwitcher />

@@ -14,11 +14,11 @@ const qty = z.coerce.number().int().min(1).max(1_000_000);
 const note = z.string().trim().max(200).optional();
 
 const StockInput = z.discriminatedUnion('op', [
-  z.object({ op: z.literal('pick'), variantId: id, cellId: id, qty, note }),
-  z.object({ op: z.literal('move'), variantId: id, cellId: id, toCellId: id, qty, note }),
+  z.object({ op: z.literal('pick'), lotId: id, cellId: id, qty, note }),
+  z.object({ op: z.literal('move'), lotId: id, cellId: id, toCellId: id, qty, note }),
   z.object({
     op: z.literal('adjust'),
-    variantId: id,
+    lotId: id,
     cellId: id,
     qty,
     direction: z.enum(['add', 'remove']),
@@ -42,6 +42,8 @@ export async function stockAction(input: StockInput): Promise<ActionState> {
     return { ok: false, message: field === 'qty' ? t('invalidQty') : t('failed') };
   }
   const op = parsed.data;
+  const day = (iso: string) =>
+    format.dateTime(new Date(iso), { dateStyle: 'medium', timeZone: 'UTC' });
 
   let result: StockResult;
   let success: string;
@@ -89,17 +91,26 @@ export async function stockAction(input: StockInput): Promise<ActionState> {
           ok: false,
           message: t('overCapacity', { cell: e.cell, free: format.number(e.free) }),
         };
+      case 'EXPIRED':
+        return { ok: false, message: t('expired', { date: day(e.expiresAt) }) };
+      case 'FEFO':
+        return {
+          ok: false,
+          message: t('fefo', { lot: e.lot, cell: e.cell, date: day(e.expiresAt) }),
+        };
+      case 'STORAGE_MISMATCH':
+        return { ok: false, message: t('storageMismatch', { cell: e.cell, storage: e.storage }) };
     }
   }
 
-  const [variant, cell] = await Promise.all([
-    prisma.variant.findUnique({
-      where: { id: op.variantId },
-      select: { product: { select: { sku: true } } },
+  const [lot, cell] = await Promise.all([
+    prisma.lot.findUnique({
+      where: { id: op.lotId },
+      select: { variant: { select: { product: { select: { sku: true } } } } },
     }),
     prisma.cell.findUnique({ where: { id: op.cellId }, select: { code: true } }),
   ]);
-  const sku = variant?.product.sku ?? '';
+  const sku = lot?.variant.product.sku ?? '';
   const at = cell?.code ?? '';
   if (op.op === 'pick') await recordActivity(user, 'picked', { qty: op.qty, sku, cell: at });
   else if (op.op === 'move') {

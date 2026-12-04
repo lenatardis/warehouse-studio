@@ -2,8 +2,9 @@
   "App": {
     "name": "Warehouse Studio",
     "language": "Language",
-    "tagline": "Electronic components",
-    "skip": "Skip to content"
+    "tagline": "Pharmacy distributor",
+    "skip": "Skip to content",
+    "demoNotice": "Demo data. Medicine names are used for illustration only; stock, lots, prices and suppliers are fictional. Not medical or commercial information."
   },
   "Common": {
     "sku": "SKU",
@@ -27,7 +28,13 @@
     "emptySearch": "No products match “{q}”",
     "clearSearch": "Clear the search",
     "emptyNone": "No products yet",
-    "emptyNoneText": "Add the first one with the form above, then give it variants on its page."
+    "emptyNoneText": "Add the first one with the form above, then give it variants on its page.",
+    "categories": "Categories",
+    "allCategories": "All",
+    "rxLong": "Prescription-only medicine (Rx)",
+    "category": "Category",
+    "storage": "Storage",
+    "uom": "Counted in"
   },
   "Search": {
     "label": "Search",
@@ -40,9 +47,10 @@
     "updating": "Updating…"
   },
   "AddProduct": {
-    "namePlaceholder": "Thick film resistor 10 kΩ",
+    "namePlaceholder": "Paracetamol",
     "submit": "Add",
-    "submitting": "Adding…"
+    "submitting": "Adding…",
+    "category": "Category"
   },
   "ProductPage": {
     "created": "Product #{id} · created {date}",
@@ -59,7 +67,8 @@
     "details": "Details",
     "blockedStock": "This variant can't be deleted while it's in stock. Pick or adjust the stock out first.",
     "blockedHistory": "This variant can't be deleted: it has movements, and the history has to stay complete.",
-    "blockedReceipts": "This variant can't be deleted: it's used on a receipt. Remove it from the receipt first."
+    "blockedReceipts": "This variant can't be deleted: it's used on a receipt. Remove it from the receipt first.",
+    "colLots": "Stock by lot (first to expire on top)"
   },
   "NotFound": {
     "title": "Product not found",
@@ -98,7 +107,8 @@
     "variantUnchanged": "Nothing has changed",
     "variantAdded": "Variant added",
     "variantSaved": "Variant saved",
-    "variantDeleted": "Variant deleted"
+    "variantDeleted": "Variant deleted",
+    "storageInUse": "Can’t change the storage condition while this product is stored in cells of the other kind. Move the stock first."
   },
   "Nav": {
     "dashboard": "Dashboard",
@@ -113,7 +123,7 @@
   },
   "Units": {
     "PCS": "pcs",
-    "M": "m"
+    "PACK": "packs"
   },
   "Cells": {
     "title": "Cell map",
@@ -135,7 +145,12 @@
     "colCapacity": "Capacity",
     "colItems": "Items",
     "colStatus": "Status",
-    "statusOk": "OK"
+    "statusOk": "OK",
+    "coldCell": "cold chain 2–8 °C",
+    "hasExpired": "{qty} expired",
+    "expiredShort": "Expired",
+    "coldAisle": "Pharmaceutical fridges, 2–8 °C: only cold-chain products go here.",
+    "colStorage": "Storage"
   },
   "CellPage": {
     "title": "Cell <mono>{code}</mono>",
@@ -153,7 +168,9 @@
     "colReason": "Reason",
     "colChange": "Change",
     "notFoundTitle": "Cell not found",
-    "notFoundText": "There is no cell with this code."
+    "notFoundText": "There is no cell with this code.",
+    "colLot": "Lot",
+    "lot": "lot {lot}"
   },
   "Reason": {
     "RECEIPT": "Receipt",
@@ -303,7 +320,14 @@
       "stale": "Someone else changed this draft after you opened it. Reload the page to see their version (your unsaved changes here will be lost).",
       "nbuNoRate": "The NBU has no rate for this date yet",
       "nbuUnavailable": "The NBU website didn’t answer. Try again, or enter the rate yourself",
-      "hasPayments": "This receipt has payments. Remove them first if the delivery really has to be cancelled."
+      "hasPayments": "This receipt has payments. Remove them first if the delivery really has to be cancelled.",
+      "lotInvalid": "Line {n}: enter the lot number (letters, digits, - / .)",
+      "expiryInvalid": "Line {n}: enter the expiry date",
+      "expiredLines": "Can’t post: expired goods on {lines, select, other {line(s) {lines}}}. Expired goods aren’t accepted.",
+      "storageLines": "Can’t post: wrong storage condition — {lines}.",
+      "storageLine": "line {n} into {cell} needs {storage, select, COLD {a 2–8 °C cell} other {a room-temperature cell}}",
+      "lotExpiryMismatch": "Can’t post: one lot number, one expiry date — {lines}.",
+      "lotExpiryLine": "line {n}: lot {lot} is on record until {date}"
     },
     "enteredBy": "Entered by",
     "nbuUse": "use the NBU rate for this date",
@@ -330,9 +354,18 @@
       "unknownVariant": "{sku} has no variant “{variant}”",
       "unknownCell": "no cell “{cell}”",
       "badQty": "quantity “{qty}” must be a whole number above 0",
-      "badPrice": "price “{price}” must be a number with up to 4 decimals"
+      "badPrice": "price “{price}” must be a number with up to 4 decimals",
+      "badLot": "lot number “{lot}” is missing or has characters other than letters, digits, - / .",
+      "badExpiry": "expiry “{expires}” isn’t a date (use 2027-03-31, 31.03.2027 or 03.2027)"
     },
-    "notAllowed": "Receipts are entered by storekeepers. Your role can view them."
+    "notAllowed": "Receipts are entered by storekeepers. Your role can view them.",
+    "colLot": "Lot · expiry",
+    "lotNumber": "Lot number",
+    "expiresAt": "Expiry date",
+    "cellOptionCold": "{code} · 2–8 °C · {free} free",
+    "wrongStorage": "{storage, select, COLD {A cold-chain product: choose a 2–8 °C cell} other {Choose a room-temperature cell}}",
+    "lineExpired": "Already expired: it can’t be received",
+    "lotKnown": "This lot is on record with expiry {date}"
   },
   "Stock": {
     "pick": "Pick",
@@ -366,26 +399,29 @@
       "notFound": "This stock no longer exists — reload the page",
       "insufficient": "Not enough stock: only {available} in this cell",
       "overCapacity": "Not enough room in {cell}: {free} free",
-      "failed": "Something went wrong, nothing was changed"
+      "failed": "Something went wrong, nothing was changed",
+      "expired": "This lot expired on {date}. Expired stock can’t be picked: move it to quarantine or write it off.",
+      "fefo": "Pick lot {lot} in {cell} first: it expires earlier ({date}).",
+      "storageMismatch": "{cell} isn’t {storage, select, COLD {a cold-chain (2–8 °C) cell} other {a room-temperature cell}}: this product can’t go there."
     },
     "suggestions": {
       "add": {
         "r1": "Stocktake: found",
         "r2": "Miscount at receipt corrected",
-        "r3": "Returned by customer"
+        "r3": "Returned by pharmacy"
       },
       "remove": {
         "r1": "Stocktake: short",
-        "r2": "Damaged in handling",
-        "r3": "Sample for QA"
+        "r2": "Damaged packaging",
+        "r3": "Expired: written off"
       }
     }
   },
   "Movements": {
     "title": "Movements",
     "subtitle": "{count, plural, one {# movement} other {# movements}} · every change of stock, newest first",
-    "filterProduct": "Product",
-    "productPlaceholder": "SKU…",
+    "filterProduct": "Product or lot",
+    "productPlaceholder": "SKU or lot number…",
     "filterCell": "Cell",
     "filterReason": "Reason",
     "from": "From",
@@ -407,17 +443,18 @@
     "next": "Next",
     "emptyNone": "No movements yet",
     "emptyNoneText": "Every change of stock appears here: posted receipts, picks, moves and adjustments.",
-    "colBy": "By"
+    "colBy": "By",
+    "lot": "lot {lot}"
   },
   "Variants": {
     "add": "Add variant",
     "addTitle": "New variant",
     "editTitle": "Edit variant",
-    "hint": "Technical attributes that tell this variant apart, e.g. package 0805, tolerance 1%.",
+    "hint": "What tells this variant apart, e.g. strength 500 mg, form tablets, pack 20.",
     "key": "Attribute",
     "value": "Value",
-    "keyPlaceholder": "package",
-    "valuePlaceholder": "0805",
+    "keyPlaceholder": "strength",
+    "valuePlaceholder": "500 mg",
     "keyN": "Attribute {n}",
     "valueN": "Value {n}",
     "remove": "Remove",
@@ -475,7 +512,16 @@
     "colCell": "Cell",
     "colChange": "Change",
     "variantsCount": "{count, plural, one {# variant} other {# variants}}",
-    "owed": "Owed to suppliers"
+    "owed": "Owed to suppliers",
+    "expiringTile": "Expiring within {days} days",
+    "expiredTile": "Expired, still in stock",
+    "lots": "{count, plural, one {lot} other {lots}}",
+    "expiryTitle": "Expiry",
+    "expirySubtitle": "expired, or expiring within {days} days · earliest first",
+    "expiryEmpty": "Nothing expires in the next months.",
+    "expiryMore": "and {count} more",
+    "colLot": "Lot",
+    "colQty": "Quantity"
   },
   "PageNotFound": {
     "title": "Page not found",
@@ -485,10 +531,10 @@
   "Login": {
     "title": "Sign in",
     "subtitle": "Look around with the demo account, or sign in with your own.",
-    "headline": "Stock, receipts and movements for an electronic components warehouse.",
-    "point1": "Post supplier receipts: every line becomes stock in its cell, in one transaction.",
-    "point2": "Pick, move and adjust stock; every change is kept in the movement log.",
-    "point3": "Cell capacity and stock levels are checked, even when two people act at once.",
+    "headline": "Stock, lots and expiry dates for a pharmacy warehouse.",
+    "point1": "Post supplier receipts with lot numbers and expiry dates: every line becomes stock in its cell, in one transaction.",
+    "point2": "Picking follows FEFO (first expired, first out); expired stock can’t leave, and cold-chain goods stay in the fridge.",
+    "point3": "Every change is kept in the movement log, checked even when two people act at once.",
     "tryDemo": "Try the demo",
     "demoHint": "No sign-up needed. It’s a shared demo: you can change anything, other visitors may be using it at the same time, and the data is reset regularly.",
     "or": "or",
@@ -585,5 +631,27 @@
     "wolf": "Wolf",
     "hare": "Hare",
     "eagle": "Eagle"
+  },
+  "Storage": {
+    "ROOM": "Room",
+    "COLD": "2–8 °C",
+    "ROOM_long": "Room temperature (15–25 °C)",
+    "COLD_long": "Cold chain (2–8 °C)"
+  },
+  "Category": {
+    "MEDICINES": "Medicines",
+    "VITAMINS": "Vitamins & supplements",
+    "CONSUMABLES": "Medical consumables",
+    "ANTISEPTICS": "Antiseptics",
+    "DIAGNOSTICS": "Diagnostics & devices",
+    "HYGIENE": "Hygiene",
+    "MOTHER_BABY": "Mother & baby",
+    "DERMOCOSMETICS": "Dermocosmetics",
+    "ORTHOPEDICS": "Orthopedics"
+  },
+  "Lots": {
+    "until": "exp. {date}",
+    "expired": "Expired",
+    "daysLeft": "{days, plural, =0 {last day} one {# day left} other {# days left}}"
   }
 }

@@ -5,6 +5,8 @@ import { EmptyState } from '@/components/EmptyState';
 import { getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
+import { cn } from '@/lib/utils';
+import { Category } from '@/generated/prisma/client';
 import { AddProductForm } from '../AddProductForm';
 import { ProductItem } from '../ProductItem';
 import { SearchControls } from '../SearchControl';
@@ -17,39 +19,48 @@ const SearchSchema = z.object({
   sort: z.enum(['createdAt', 'name', 'sku']).default('createdAt'),
   dir: z.enum(['asc', 'desc']).default('desc'),
   page: z.coerce.number().int().min(1).default(1),
+  cat: z.enum(Category).optional().catch(undefined),
 });
 
 export default async function Page({ searchParams }: { searchParams: Promise<Q> }) {
-  const t = await getTranslations('Products');
+  const [t, tcat] = await Promise.all([getTranslations('Products'), getTranslations('Category')]);
   const sp = SearchSchema.parse(await searchParams);
   const q = sp.q ?? '';
-  const { sort, dir, page } = sp;
+  const { sort, dir, page, cat } = sp;
 
-  const where = q
-    ? {
-        OR: [
-          { sku: { contains: q, mode: 'insensitive' as const } },
-          { name: { contains: q, mode: 'insensitive' as const } },
-        ],
-      }
-    : {};
+  const where = {
+    ...(cat ? { category: cat } : {}),
+    ...(q
+      ? {
+          OR: [
+            { sku: { contains: q, mode: 'insensitive' as const } },
+            { name: { contains: q, mode: 'insensitive' as const } },
+          ],
+        }
+      : {}),
+  };
 
   const editable = await userCan('catalog');
-  const [total, products] = await Promise.all([
+  const [total, products, counts] = await Promise.all([
     prisma.product.count({ where }),
     prisma.product.findMany({
       where,
       orderBy: { [sort]: dir },
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
+      select: { id: true, sku: true, name: true, category: true, rx: true, storage: true },
     }),
+    prisma.product.groupBy({ by: ['category'], _count: { _all: true } }),
   ]);
+  const countOf = new Map(counts.map((c) => [c.category, c._count._all]));
+  const allCount = counts.reduce((s, c) => s + c._count._all, 0);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
-  const qs = (p: number) => {
+  const qs = (p: number, category: Category | undefined = cat) => {
     const s = new URLSearchParams();
     if (q) s.set('q', q);
+    if (category) s.set('cat', category);
     if (sort !== 'createdAt') s.set('sort', sort);
     if (dir !== 'desc') s.set('dir', dir);
     s.set('page', String(p));
@@ -61,6 +72,26 @@ export default async function Page({ searchParams }: { searchParams: Promise<Q> 
       <h1 className="text-2xl font-semibold">{t('title')}</h1>
 
       <SearchControls />
+      <nav aria-label={t('categories')} className="flex flex-wrap gap-1.5">
+        {[undefined, ...Object.values(Category)].map((c) => {
+          const n = c ? (countOf.get(c) ?? 0) : allCount;
+          if (c && n === 0) return null;
+          return (
+            <Link
+              key={c ?? 'all'}
+              href={qs(1, c)}
+              aria-current={c === cat ? 'page' : undefined}
+              className={cn(
+                'inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm',
+                c === cat ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-muted',
+              )}
+            >
+              {c ? tcat(c) : t('allCategories')}
+              <span className="text-xs tabular-nums opacity-70">{n}</span>
+            </Link>
+          );
+        })}
+      </nav>
       {editable && <AddProductForm />}
 
       {products.length === 0 ? (
@@ -76,7 +107,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Q> 
       ) : (
         <ul className="divide-y">
           {products.map((p) => (
-            <ProductItem key={p.id} p={p} editable={editable} />
+            <ProductItem key={p.id} p={p} category={tcat(p.category)} editable={editable} />
           ))}
         </ul>
       )}

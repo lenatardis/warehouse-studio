@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
-import { TriangleAlert } from 'lucide-react';
+import { CircleAlert, Clock, TriangleAlert } from 'lucide-react';
+import { EXPIRING_SOON_DAYS } from '@/lib/lots';
+import { LotLabel } from '@/components/Badges';
 import { FILL_STEP_CLASS, fillStep } from '@/lib/cells';
 import { cn } from '@/lib/utils';
 import { centsToNumber } from '@/lib/money';
@@ -143,7 +145,87 @@ export default async function Dashboard() {
           <Tile label={t('drafts')} href="/receipts?status=DRAFT">
             {n(d.drafts)}
           </Tile>
+          <Tile label={t('expiringTile', { days: EXPIRING_SOON_DAYS })} href="#expiry">
+            <span className="inline-flex items-center gap-2">
+              {d.soonCount > 0 && <Clock aria-hidden className="size-5 text-amber-600" />}
+              {n(d.soonCount)}{' '}
+              <span className="text-base font-normal text-muted-foreground">
+                {t('lots', { count: d.soonCount })}
+              </span>
+            </span>
+          </Tile>
+          <Tile label={t('expiredTile')} href="#expiry">
+            <span
+              className={cn(
+                'inline-flex items-center gap-2',
+                d.expiredCount > 0 && 'text-rose-700',
+              )}
+            >
+              {d.expiredCount > 0 && <CircleAlert aria-hidden className="size-5" />}
+              {n(d.expiredCount)}{' '}
+              <span className="text-base font-normal text-muted-foreground">
+                {t('lots', { count: d.expiredCount })}
+              </span>
+            </span>
+          </Tile>
         </div>
+      </section>
+
+      {/* Expiry: the pharmacy's first question every morning */}
+      <section aria-labelledby="expiry" className="scroll-mt-20 space-y-3">
+        <SectionTitle id="expiry">
+          {t('expiryTitle')}{' '}
+          <span className="text-sm font-normal text-muted-foreground">
+            {t('expirySubtitle', { days: EXPIRING_SOON_DAYS })}
+          </span>
+        </SectionTitle>
+        {d.expiring.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t('expiryEmpty')}</p>
+        ) : (
+          <div className="relative overflow-x-auto">
+            <table className="w-full min-w-[40rem] text-sm">
+              <thead className="text-left text-muted-foreground">
+                <tr className="border-b">
+                  <th className="py-2 pr-4 font-normal">{t('colProduct')}</th>
+                  <th className="py-2 pr-4 font-normal">{t('colLot')}</th>
+                  <th className="py-2 pr-4 font-normal">{t('colCell')}</th>
+                  <th className="py-2 text-right font-normal">{t('colQty')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.expiring.map((e) => (
+                  <tr key={e.unitId} className="border-b last:border-0">
+                    <td className="py-2 pr-4">
+                      <Link href={`/products/${e.productId}`} className="hover:underline">
+                        <span className="font-mono">{e.sku}</span>
+                      </Link>
+                      <span className="text-muted-foreground">
+                        {' '}
+                        · {formatAttributes(e.attributes)}
+                      </span>
+                    </td>
+                    <td className="py-2 pr-4">
+                      <LotLabel number={e.lot} expiresAt={e.expiresAt} />
+                    </td>
+                    <td className="py-2 pr-4">
+                      <Link href={`/cells/${e.cell}`} className="font-mono hover:underline">
+                        {e.cell}
+                      </Link>
+                    </td>
+                    <td className="py-2 text-right whitespace-nowrap tabular-nums">
+                      {n(e.qty)} {tu(e.uom)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {d.expiringRows > d.expiring.length && (
+          <p className="text-xs text-muted-foreground">
+            {t('expiryMore', { count: d.expiringRows - d.expiring.length })}
+          </p>
+        )}
       </section>
 
       <div className="grid gap-10 lg:grid-cols-2">

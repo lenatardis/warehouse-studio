@@ -2,24 +2,34 @@
  * Receipt lines from a CSV file (e.g. a supplier's packing list exported from
  * a spreadsheet). Runs in the browser. Columns, by header name:
  *
- *   sku, variant, cell, qty, unit_price
+ *   sku, variant, cell, qty, unit_price, lot, expires
  *
  * `variant` is the variant's attributes as the app shows them
- * ("package 0805 · tolerance 1%") and may be empty when the product has only
- * one variant. Comma or semicolon separated (Excel in Ukraine uses ";"), and a
+ * ("strength 500 mg · form tablets · pack 20") and may be empty when the
+ * product has only one variant. `expires` is `2027-03-31`, `31.03.2027`, or a
+ * month as printed on many packs (`03.2027`, `03/2027`: the month's last day). Comma or semicolon separated (Excel in Ukraine uses ";"), and a
  * decimal comma is accepted in prices. All or nothing: any bad row means no
  * lines are imported, and every problem is reported with its row number.
  */
 
 export const CSV_TEMPLATE =
-  'sku,variant,cell,qty,unit_price\nRES-TF-10K,package 0805 · tolerance 1%,A-01-02,1000,0.0125\n';
+  'sku,variant,cell,qty,unit_price,lot,expires\n' +
+  'PARACETAMOL,strength 500 mg · form tablets · pack 20,A-01-02,200,18.40,PR40125,03.2028\n';
 
 export type CsvCatalog = {
   products: { sku: string; variants: { id: number; label: string }[] }[];
   cells: { id: number; code: string }[];
 };
 
-export type CsvLine = { variantId: string; cellId: string; qty: string; unitPrice: string };
+export type CsvLine = {
+  variantId: string;
+  cellId: string;
+  qty: string;
+  unitPrice: string;
+  lotNumber: string;
+  /** `YYYY-MM-DD` */
+  expiresAt: string;
+};
 
 export type CsvProblem =
   | { row: number; code: 'MISSING_COLUMNS'; columns: string[] }
@@ -30,10 +40,33 @@ export type CsvProblem =
   | { row: number; code: 'UNKNOWN_CELL'; cell: string }
   | { row: number; code: 'BAD_QTY'; qty: string }
   | { row: number; code: 'BAD_PRICE'; price: string }
+  | { row: number; code: 'BAD_LOT'; lot: string }
+  | { row: number; code: 'BAD_EXPIRY'; expires: string }
   | { row: number; code: 'TOO_MANY'; max: number };
 
 export const MAX_ROWS = 200;
-const COLUMNS = ['sku', 'variant', 'cell', 'qty', 'unit_price'] as const;
+const COLUMNS = ['sku', 'variant', 'cell', 'qty', 'unit_price', 'lot', 'expires'] as const;
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** `2027-03-31`, `31.03.2027` or `03.2027` / `03/2027` (end of month) → `2027-03-31`, else null. */
+export function parseExpiry(value: string): string | null {
+  const v = value.trim();
+  let y: number, m: number, d: number;
+  let match: RegExpExecArray | null;
+  if ((match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v)))
+    [y, m, d] = match.slice(1).map(Number) as [number, number, number];
+  else if ((match = /^(\d{1,2})[./](\d{1,2})[./](\d{4})$/.exec(v))) {
+    [d, m, y] = match.slice(1).map(Number) as [number, number, number];
+  } else if ((match = /^(\d{1,2})[./](\d{4})$/.exec(v))) {
+    [m, y] = match.slice(1).map(Number) as [number, number];
+    d = new Date(Date.UTC(y, m, 0)).getUTCDate(); // day 0 of the next month = last day
+  } else return null;
+  const date = new Date(Date.UTC(y, m - 1, d));
+  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d)
+    return null;
+  return `${y}-${pad(m)}-${pad(d)}`;
+}
 
 /** Split CSV text into rows of fields (quotes, doubled quotes, CRLF). */
 export function parseCsv(text: string): string[][] {
@@ -124,8 +157,19 @@ export function importReceiptLines(
     const price = col(r, 'unit_price').replace(/[\s ]/g, '').replace(',', '.');
     if (!/^\d+(\.\d{1,4})?$/.test(price))
       problems.push({ row, code: 'BAD_PRICE', price: col(r, 'unit_price') });
-    if (variantId !== undefined && cell)
-      lines.push({ variantId: String(variantId), cellId: String(cell.id), qty, unitPrice: price });
+    const lot = col(r, 'lot').toUpperCase();
+    if (!/^[A-Z0-9][A-Z0-9\-/.]{0,29}$/.test(lot)) problems.push({ row, code: 'BAD_LOT', lot });
+    const expiresAt = parseExpiry(col(r, 'expires'));
+    if (!expiresAt) problems.push({ row, code: 'BAD_EXPIRY', expires: col(r, 'expires') });
+    if (variantId !== undefined && cell && expiresAt)
+      lines.push({
+        variantId: String(variantId),
+        cellId: String(cell.id),
+        qty,
+        unitPrice: price,
+        lotNumber: lot,
+        expiresAt,
+      });
   });
   return problems.length > 0 ? { ok: false, problems } : { ok: true, lines };
 }

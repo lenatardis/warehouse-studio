@@ -15,6 +15,10 @@ import { suggestCells } from '@/lib/cells';
 import { CSV_TEMPLATE, importReceiptLines, type CsvProblem } from '@/lib/csv-import';
 import { useLive } from '@/components/live/LiveProvider';
 import type { EditorOptions } from './data';
+
+/** Today in Kyiv as YYYY-MM-DD (expiry dates compare as strings). */
+const todayInKyiv = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' }).format(new Date());
 import {
   deleteDraftAction,
   nbuRateAction,
@@ -34,6 +38,8 @@ const newLine = (): Line => ({
   cellId: '',
   qty: '',
   unitPrice: '',
+  lotNumber: '',
+  expiresAt: '',
 });
 
 /** A line as the server action takes it (without the React key). */
@@ -42,12 +48,15 @@ const toInput = (l: Line): ReceiptInput['lines'][number] => ({
   cellId: l.cellId,
   qty: l.qty,
   unitPrice: l.unitPrice,
+  lotNumber: l.lotNumber,
+  expiresAt: l.expiresAt,
 });
 
 /** Comparable snapshot: what would be saved (ignores React keys). */
 const snapshot = (v: EditorValue) => JSON.stringify({ ...v, lines: v.lines.map(toInput) });
 
 const validQty = (qty: string) => /^\d+$/.test(qty.trim()) && Number(qty) >= 1;
+const validLot = (lot: string) => /^[A-Z0-9][A-Z0-9\-/.]{0,29}$/.test(lot.trim().toUpperCase());
 
 export function ReceiptEditor({
   id,
@@ -112,6 +121,13 @@ export function ReceiptEditor({
   const uomOf = new Map(
     options.products.flatMap((p) => p.variants.map((v) => [String(v.id), p.uom] as const)),
   );
+  const storageOf = new Map(
+    options.products.flatMap((p) => p.variants.map((v) => [String(v.id), p.storage] as const)),
+  );
+  const today = todayInKyiv();
+  /** The expiry already on record for this lot number, if the lot is known. */
+  const knownExpiry = (l: Line) =>
+    options.lots[Number(l.variantId)]?.[l.lotNumber.trim().toUpperCase()];
 
   // ----- editing -----------------------------------------------------------
   const setHeader = <K extends keyof EditorValue>(key: K, v: EditorValue[K]) => {
@@ -151,7 +167,9 @@ export function ReceiptEditor({
     setValue((prev) => ({
       ...prev,
       lines: [
-        ...prev.lines.filter((l) => l.variantId || l.cellId || l.qty || l.unitPrice),
+        ...prev.lines.filter(
+          (l) => l.variantId || l.cellId || l.qty || l.unitPrice || l.lotNumber || l.expiresAt,
+        ),
         ...result.lines.map((l) => ({ ...l, key: `l${nextKey++}` })),
       ],
     }));
@@ -178,6 +196,10 @@ export function ReceiptEditor({
         return t('csv.badQty', { qty: p.qty });
       case 'BAD_PRICE':
         return t('csv.badPrice', { price: p.price });
+      case 'BAD_LOT':
+        return t('csv.badLot', { lot: p.lot });
+      case 'BAD_EXPIRY':
+        return t('csv.badExpiry', { expires: p.expires });
     }
   };
 
@@ -386,12 +408,13 @@ export function ReceiptEditor({
           <p className="text-sm text-muted-foreground">{t('noLines')}</p>
         ) : (
           <div className="relative overflow-x-auto">
-            <table className="w-full min-w-[52rem] text-sm">
+            <table className="w-full min-w-[64rem] text-sm">
               <thead className="text-left text-muted-foreground">
                 <tr className="border-b">
                   <th className="w-8 py-2 pr-2 font-normal">#</th>
                   <th className="py-2 pr-2 font-normal">{t('colVariant')}</th>
                   <th className="w-44 py-2 pr-2 font-normal">{t('colCell')}</th>
+                  <th className="w-40 py-2 pr-2 font-normal">{t('colLot')}</th>
                   <th className="w-24 py-2 pr-2 font-normal">{t('colQty')}</th>
                   <th className="w-28 py-2 pr-2 font-normal">{t('colPrice')}</th>
                   <th className="w-28 py-2 pr-2 text-right font-normal">{t('colAmount')}</th>
@@ -415,6 +438,12 @@ export function ReceiptEditor({
                         )
                       : [];
                   const uom = uomOf.get(l.variantId);
+                  const storage = storageOf.get(l.variantId);
+                  const cellStorage = cellById.get(l.cellId)?.storage;
+                  const wrongStorage = !!storage && !!cellStorage && storage !== cellStorage;
+                  const known = knownExpiry(l);
+                  const expiryConflict = !!known && !!l.expiresAt && known !== l.expiresAt;
+                  const expired = !!l.expiresAt && l.expiresAt < today;
                   const n = i + 1;
                   return (
                     <tr key={l.key} className="border-b align-top last:border-0">
@@ -441,21 +470,32 @@ export function ReceiptEditor({
                       <td className="py-2 pr-2">
                         <select
                           aria-label={`${t('colCell')} ${n}`}
-                          aria-invalid={over > 0}
-                          className={cn(FIELD, over > 0 && 'border-rose-500')}
+                          aria-invalid={over > 0 || wrongStorage}
+                          className={cn(FIELD, (over > 0 || wrongStorage) && 'border-rose-500')}
                           value={l.cellId}
                           onChange={(e) => setLine(l.key, { cellId: e.target.value })}
                         >
                           <option value="">{t('chooseCell')}</option>
-                          {options.cells.map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {t('cellOption', {
-                                code: c.code,
-                                free: format.number(Math.max(0, c.capacity - c.used)),
-                              })}
-                            </option>
-                          ))}
+                          {options.cells
+                            // Only cells with the product's storage condition (and the one
+                            // already chosen, so a wrong choice stays visible and flagged).
+                            .filter(
+                              (c) => !storage || c.storage === storage || String(c.id) === l.cellId,
+                            )
+                            .map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {t(c.storage === 'COLD' ? 'cellOptionCold' : 'cellOption', {
+                                  code: c.code,
+                                  free: format.number(Math.max(0, c.capacity - c.used)),
+                                })}
+                              </option>
+                            ))}
                         </select>
+                        {wrongStorage && (
+                          <p className="mt-1 text-xs text-rose-600">
+                            {t('wrongStorage', { storage })}
+                          </p>
+                        )}
                         {over > 0 && (
                           <div className="mt-1 space-y-1 text-xs">
                             <p className="text-rose-600">
@@ -483,6 +523,45 @@ export function ReceiptEditor({
                               <p className="text-muted-foreground">{t('noRoom')}</p>
                             )}
                           </div>
+                        )}
+                      </td>
+                      <td className="space-y-1 py-2 pr-2">
+                        <Input
+                          aria-label={`${t('lotNumber')} ${n}`}
+                          placeholder={t('lotNumber')}
+                          value={l.lotNumber}
+                          maxLength={30}
+                          aria-invalid={l.lotNumber !== '' && !validLot(l.lotNumber)}
+                          onChange={(e) => {
+                            const lotNumber = e.target.value.toUpperCase();
+                            const expiry = options.lots[Number(l.variantId)]?.[lotNumber.trim()];
+                            // A known lot: take its expiry date from the records.
+                            setLine(
+                              l.key,
+                              expiry ? { lotNumber, expiresAt: expiry } : { lotNumber },
+                            );
+                          }}
+                          className="font-mono"
+                        />
+                        <Input
+                          aria-label={`${t('expiresAt')} ${n}`}
+                          title={t('expiresAt')}
+                          type="date"
+                          value={l.expiresAt}
+                          aria-invalid={expired || expiryConflict}
+                          onChange={(e) => setLine(l.key, { expiresAt: e.target.value })}
+                          className={cn((expired || expiryConflict) && 'border-rose-500')}
+                        />
+                        {expired && <p className="text-xs text-rose-600">{t('lineExpired')}</p>}
+                        {expiryConflict && (
+                          <p className="text-xs text-rose-600">
+                            {t('lotKnown', {
+                              date: format.dateTime(new Date(known), {
+                                dateStyle: 'medium',
+                                timeZone: 'UTC',
+                              }),
+                            })}
+                          </p>
                         )}
                       </td>
                       <td className="py-2 pr-2">

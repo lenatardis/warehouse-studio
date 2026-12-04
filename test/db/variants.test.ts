@@ -16,7 +16,7 @@ const code = (r: SaveVariantResult | DeleteResult) => (r.ok ? 'OK' : r.error.cod
 describe('saving variants', () => {
   it('creates, refuses duplicates in any key order, refuses no-op edits, edits', async () => {
     const w = await makeWarehouse();
-    const a = { package: '0603', tolerance: '1%' };
+    const a = { strength: '1 g', form: 'tablets' };
 
     const created = await saveVariant(db, { productId: w.product.id, attributes: a });
     expect(created.ok).toBe(true);
@@ -26,7 +26,7 @@ describe('saving variants', () => {
       code(
         await saveVariant(db, {
           productId: w.product.id,
-          attributes: { tolerance: '1%', package: '0603' },
+          attributes: { form: 'tablets', strength: '1 g' },
         }),
       ),
     ).toBe('DUPLICATE');
@@ -38,7 +38,7 @@ describe('saving variants', () => {
         await saveVariant(db, {
           productId: w.product.id,
           variantId,
-          attributes: { package: '0805' },
+          attributes: { strength: '500 mg' },
         }),
       ),
     ).toBe('DUPLICATE');
@@ -47,7 +47,7 @@ describe('saving variants', () => {
         await saveVariant(db, {
           productId: w.product.id,
           variantId,
-          attributes: { package: '0402' },
+          attributes: { strength: '250 mg' },
         }),
       ),
     ).toBe('OK');
@@ -57,8 +57,8 @@ describe('saving variants', () => {
   it('adding the same variant twice at once: exactly one wins', async () => {
     const w = await makeWarehouse();
     const results = await Promise.all([
-      saveVariant(db, { productId: w.product.id, attributes: { package: '2512' } }),
-      saveVariant(db, { productId: w.product.id, attributes: { package: '2512' } }),
+      saveVariant(db, { productId: w.product.id, attributes: { strength: '1 g' } }),
+      saveVariant(db, { productId: w.product.id, attributes: { strength: '1 g' } }),
     ]);
     expect(results.map(code).sort()).toEqual(['DUPLICATE', 'OK']);
   });
@@ -74,7 +74,7 @@ describe('deleting', () => {
     expect(code(await deleteVariant(db, w.v1.id))).toBe('IN_RECEIPTS');
     await postReceipt(db, draft.id);
     expect(code(await deleteVariant(db, w.v1.id))).toBe('HAS_STOCK');
-    await pickStock(db, { variantId: w.v1.id, cellId: w.big.id, qty: 2 });
+    await pickStock(db, { lotId: w.l1.id, cellId: w.big.id, qty: 2 });
     expect(code(await deleteVariant(db, w.v1.id))).toBe('HAS_HISTORY');
     expect(code(await deleteProduct(db, w.product.id))).toBe('HAS_HISTORY');
     expect(await db.movement.count({ where: { unit: { variantId: w.v1.id } } })).toBe(2);

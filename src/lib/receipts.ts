@@ -11,6 +11,7 @@
  */
 import { Prisma, type PrismaClient } from '@/generated/prisma/client';
 import { centsToString, sumLinesCents, toCents, type DecimalLike } from './money';
+import { isoDate, today } from './lots';
 
 type Tx = Prisma.TransactionClient;
 
@@ -20,6 +21,12 @@ export type PostError =
   | { code: 'STALE' }
   | { code: 'NO_LINES' }
   | { code: 'TOTAL_MISMATCH'; docTotal: string; linesTotal: string; difference: string }
+  /** Lines whose lot has already expired: expired goods aren't accepted. */
+  | { code: 'EXPIRED'; positions: number[] }
+  /** Lines going into a cell with the wrong storage condition. */
+  | { code: 'STORAGE_MISMATCH'; lines: { position: number; cell: string; storage: string }[] }
+  /** A lot number already known (or repeated on this receipt) with a different expiry date. */
+  | { code: 'LOT_EXPIRY_MISMATCH'; lines: { position: number; lot: string; expiresAt: string }[] }
   | {
       code: 'OVER_CAPACITY';
       cells: {
@@ -69,7 +76,16 @@ export type DraftLine = {
   cellId: number;
   qty: number;
   unitPrice: string;
+  lotNumber: string;
+  expiresAt: Date;
 };
+
+/** Thrown inside the posting transaction to roll it back (a lot appeared meanwhile). */
+class LotRace extends Error {
+  constructor(readonly error: PostError) {
+    super('lot changed while posting');
+  }
+}
 
 /** Replace a draft's header and lines, if nobody changed it since `version`. */
 export async function updateDraft(
@@ -125,6 +141,21 @@ export async function postReceipt(
   version?: Date,
   actor: string | null = null,
 ): Promise<Result<PostError>> {
+  try {
+    return await postInTransaction(db, receiptId, userId, version, actor);
+  } catch (error) {
+    if (error instanceof LotRace) return { ok: false, error: error.error };
+    throw error;
+  }
+}
+
+async function postInTransaction(
+  db: PrismaClient,
+  receiptId: number,
+  userId: string | null,
+  version: Date | undefined,
+  actor: string | null,
+): Promise<Result<PostError>> {
   return db.$transaction(async (tx): Promise<Result<PostError>> => {
     const row = await lockReceiptRow(tx, receiptId);
     if (!row) return { ok: false, error: { code: 'NOT_FOUND' } };
@@ -139,7 +170,17 @@ export async function postReceipt(
         docTotal: true,
         lines: {
           orderBy: { position: 'asc' },
-          select: { variantId: true, cellId: true, qty: true, unitPrice: true },
+          select: {
+            position: true,
+            variantId: true,
+            cellId: true,
+            qty: true,
+            unitPrice: true,
+            lotNumber: true,
+            expiresAt: true,
+            cell: { select: { code: true, storage: true } },
+            variant: { select: { product: { select: { storage: true } } } },
+          },
         },
       },
     });
@@ -150,6 +191,40 @@ export async function postReceipt(
       const { docTotal, linesTotal, difference } = totals;
       return { ok: false, error: { code: 'TOTAL_MISMATCH', docTotal, linesTotal, difference } };
     }
+
+    const now = today();
+    const expired = receipt.lines.filter((l) => l.expiresAt < now).map((l) => l.position);
+    if (expired.length > 0) return { ok: false, error: { code: 'EXPIRED', positions: expired } };
+
+    const wrongStorage = receipt.lines
+      .filter((l) => l.cell.storage !== l.variant.product.storage)
+      .map((l) => ({
+        position: l.position,
+        cell: l.cell.code,
+        storage: l.variant.product.storage,
+      }));
+    if (wrongStorage.length > 0)
+      return { ok: false, error: { code: 'STORAGE_MISMATCH', lines: wrongStorage } };
+
+    // One lot number = one expiry date, on this receipt and against lots already known.
+    const lotKey = (variantId: number, lot: string) => `${variantId}/${lot}`;
+    const known = await tx.lot.findMany({
+      where: {
+        OR: receipt.lines.map((l) => ({ variantId: l.variantId, number: l.lotNumber })),
+      },
+      select: { variantId: true, number: true, expiresAt: true },
+    });
+    const expiry = new Map(known.map((l) => [lotKey(l.variantId, l.number), l.expiresAt]));
+    const conflicts: { position: number; lot: string; expiresAt: string }[] = [];
+    for (const l of receipt.lines) {
+      const key = lotKey(l.variantId, l.lotNumber);
+      const seen = expiry.get(key);
+      if (!seen) expiry.set(key, l.expiresAt);
+      else if (seen.getTime() !== l.expiresAt.getTime())
+        conflicts.push({ position: l.position, lot: l.lotNumber, expiresAt: isoDate(seen) });
+    }
+    if (conflicts.length > 0)
+      return { ok: false, error: { code: 'LOT_EXPIRY_MISMATCH', lines: conflicts } };
 
     // Lock the target cells in id order (a fixed order avoids deadlocks), then
     // check that current stock + everything this receipt brings still fits.
@@ -185,9 +260,24 @@ export async function postReceipt(
     if (over.length > 0) return { ok: false, error: { code: 'OVER_CAPACITY', cells: over } };
 
     for (const line of receipt.lines) {
+      // Create the lot, or find it. ON CONFLICT also covers someone posting the
+      // same new lot at this very moment; if their expiry differs, roll back.
+      const [lot] = await tx.$queryRaw<{ id: number; expiresAt: Date }[]>`
+        INSERT INTO "Lot" ("variantId", "number", "expiresAt")
+        VALUES (${line.variantId}, ${line.lotNumber}, ${line.expiresAt}::date)
+        ON CONFLICT ("variantId", "number") DO UPDATE SET "number" = EXCLUDED."number"
+        RETURNING id, "expiresAt"`;
+      if (!lot) throw new Error('lot upsert returned nothing');
+      if (lot.expiresAt.getTime() !== line.expiresAt.getTime())
+        throw new LotRace({
+          code: 'LOT_EXPIRY_MISMATCH',
+          lines: [
+            { position: line.position, lot: line.lotNumber, expiresAt: isoDate(lot.expiresAt) },
+          ],
+        });
       const unit = await tx.unit.upsert({
-        where: { variantId_cellId: { variantId: line.variantId, cellId: line.cellId } },
-        create: { variantId: line.variantId, cellId: line.cellId, qty: line.qty },
+        where: { lotId_cellId: { lotId: lot.id, cellId: line.cellId } },
+        create: { variantId: line.variantId, lotId: lot.id, cellId: line.cellId, qty: line.qty },
         update: { qty: { increment: line.qty } },
         select: { id: true },
       });
@@ -233,18 +323,25 @@ export async function cancelReceipt(
     const lines = await tx.receiptLine.findMany({
       where: { receiptId },
       orderBy: { position: 'asc' },
-      select: { variantId: true, cellId: true, qty: true, cell: { select: { code: true } } },
+      select: {
+        variantId: true,
+        lotNumber: true,
+        cellId: true,
+        qty: true,
+        cell: { select: { code: true } },
+      },
     });
 
-    // The same variant can sit on several lines into the same cell: sum per unit.
+    // The same lot can sit on several lines into the same cell: sum per unit.
     const needed = new Map<
       string,
-      { variantId: number; cellId: number; code: string; qty: number }
+      { variantId: number; lotNumber: string; cellId: number; code: string; qty: number }
     >();
     for (const l of lines) {
-      const key = `${l.variantId}/${l.cellId}`;
+      const key = `${l.variantId}/${l.lotNumber}/${l.cellId}`;
       const entry = needed.get(key) ?? {
         variantId: l.variantId,
+        lotNumber: l.lotNumber,
         cellId: l.cellId,
         code: l.cell.code,
         qty: 0,
@@ -257,9 +354,11 @@ export async function cancelReceipt(
     const unitIds = new Map<string, number>();
     for (const [key, n] of [...needed].sort(([a], [b]) => a.localeCompare(b))) {
       const rows = await tx.$queryRaw<{ id: number; qty: number }[]>`
-        SELECT id, qty FROM "Unit"
-        WHERE "variantId" = ${n.variantId} AND "cellId" = ${n.cellId}
-        FOR UPDATE`;
+        SELECT u.id, u.qty FROM "Unit" u
+        JOIN "Lot" l ON l.id = u."lotId"
+        WHERE u."variantId" = ${n.variantId} AND l.number = ${n.lotNumber}
+          AND u."cellId" = ${n.cellId}
+        FOR UPDATE OF u`;
       const unit = rows[0];
       const available = unit?.qty ?? 0;
       if (!unit || available < n.qty) {

@@ -6,7 +6,7 @@ import { recordActivity } from '@/lib/activity';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { getFormatter, getTranslations } from 'next-intl/server';
-import { Prisma } from '@/generated/prisma/client';
+import { Category, Prisma, Storage, UnitOfMeasure } from '@/generated/prisma/client';
 import {
   MAX_ATTRIBUTES,
   MAX_KEY,
@@ -36,10 +36,13 @@ export async function createProduct(_prev: ActionState, formData: FormData): Pro
   const denied = await forbidden(user, 'catalog');
   if (denied) return { ok: false, message: denied };
   const t = await getTranslations('Actions');
-  const parsed = z.object(productFields(t)).safeParse({
-    sku: formData.get('sku'),
-    name: formData.get('name'),
-  });
+  const parsed = z
+    .object({ ...productFields(t), category: z.enum(Category).catch('MEDICINES') })
+    .safeParse({
+      sku: formData.get('sku'),
+      name: formData.get('name'),
+      category: formData.get('category'),
+    });
   if (!parsed.success) {
     return { ok: false, message: parsed.error.issues[0]?.message ?? t('createFailed') };
   }
@@ -62,24 +65,48 @@ export async function updateProduct(_prev: ActionState, formData: FormData): Pro
   const denied = await forbidden(user, 'catalog');
   if (denied) return { ok: false, message: denied };
   const t = await getTranslations('Actions');
+  // The inline edit in the list sends only SKU and name; the product page sends everything.
+  const full = formData.has('category');
   const parsed = z
-    .object({ id: z.coerce.number().int().positive(), ...productFields(t) })
+    .object({
+      id: z.coerce.number().int().positive(),
+      ...productFields(t),
+      category: z.enum(Category).optional(),
+      storage: z.enum(Storage).optional(),
+      uom: z.enum(UnitOfMeasure).optional(),
+      rx: z.boolean().optional(),
+    })
     .safeParse({
       id: formData.get('id'),
       sku: formData.get('sku'),
       name: formData.get('name'),
+      ...(full && {
+        category: formData.get('category'),
+        storage: formData.get('storage'),
+        uom: formData.get('uom'),
+        rx: formData.get('rx') === 'on',
+      }),
     });
   if (!parsed.success) {
     return { ok: false, message: parsed.error.issues[0]?.message ?? t('updateFailed') };
   }
 
-  const { id, sku, name } = parsed.data;
+  const { id, ...data } = parsed.data;
 
   try {
-    await prisma.product.update({
-      where: { id },
-      data: { sku, name },
-    });
+    // Changing the storage condition would leave stock in the wrong kind of
+    // cell: refused while any is stored in a cell of the other kind.
+    if (data.storage) {
+      const misplaced = await prisma.unit.count({
+        where: {
+          qty: { gt: 0 },
+          variant: { productId: id },
+          cell: { storage: { not: data.storage } },
+        },
+      });
+      if (misplaced > 0) return { ok: false, message: t('storageInUse') };
+    }
+    await prisma.product.update({ where: { id }, data });
   } catch (e) {
     if (isUniqueViolation(e)) return { ok: false, message: t('skuTaken') };
     return { ok: false, message: t('updateFailed') };

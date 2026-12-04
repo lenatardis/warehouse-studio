@@ -13,7 +13,7 @@ type Op = 'pick' | 'move' | 'adjust';
 const FIELD = 'h-9 w-full rounded-md border bg-background px-2 text-sm';
 
 export function StockActions({
-  variantId,
+  lotId,
   cellId,
   cellCode,
   sku,
@@ -22,15 +22,15 @@ export function StockActions({
   unit,
   cells,
 }: {
-  variantId: number;
+  lotId: number;
   cellId: number;
   cellCode: string;
   sku: string;
-  /** Variant attributes, shown in the dialog title. */
+  /** Variant attributes and lot, shown in the dialog title. */
   label: string;
   available: number;
   unit: string;
-  /** Other cells with their free room, for Move. */
+  /** Other cells with the same storage condition and their free room, for Move. */
   cells: { id: number; code: string; free: number }[];
 }) {
   const t = useTranslations('Stock');
@@ -53,7 +53,7 @@ export function StockActions({
     const get = (k: string) => String(formData.get(k) ?? '');
     setError('');
     startTransition(async () => {
-      const base = { variantId, cellId, qty: get('qty'), note: get('note') };
+      const base = { lotId, cellId, qty: get('qty'), note: get('note') };
       const result = await stockAction(
         op === 'pick'
           ? { op, ...base }
@@ -83,7 +83,7 @@ export function StockActions({
             variant="outline"
             className="h-8 px-2.5 text-xs"
             onClick={() => open(o)}
-            aria-label={`${titles[o]}: ${t('actionsFor', { sku, cell: cellCode })}`}
+            aria-label={`${titles[o]}: ${t('actionsFor', { sku, cell: cellCode })} · ${label}`}
           >
             {titles[o]}
           </Button>

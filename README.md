@@ -2,24 +2,41 @@
 
 [![CI](https://github.com/lenatardis/warehouse-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/lenatardis/warehouse-studio/actions/workflows/ci.yml)
 
-Inventory for an electronic components distributor: stock by cell, supplier receipts, and
-an audit trail of every change. It's a full-stack system I designed end to end, from the
+Inventory for a pharmacy distributor's warehouse: stock by cell and by lot, expiry dates,
+the cold chain, supplier receipts, and an audit trail of every change. It's a full-stack system I designed end to end, from the
 Postgres schema and transactional business rules to the UI, auth, tests, CI and a live
 deployment.
 
 **Live demo: [warehousestudio.vercel.app](https://warehousestudio.vercel.app)**. Click
 **Try the demo**; no sign-up needed. You can change anything, and the demo data is reset
-regularly.
+regularly. Medicine names are real products, used for illustration; stock, lots, prices and
+suppliers are fictional.
 
 ![Dashboard](docs/screenshots/dashboard.png)
 
 ## What it does
 
-- **Cell map.** 30 cells in three aisles (`A-01-03` = aisle, rack, shelf), coloured by how
-  full they are. Small parts are counted in pieces, cable on reels in metres.
+- **Lots and expiry dates.** Stock is kept per lot (the manufacturer's batch) per cell. Every
+  receipt line records the lot number and expiry date; one lot number always has one expiry
+  date, and goods that have already expired aren't accepted.
+- **FEFO picking.** "First expired, first out": a pick is refused while a lot of the same
+  product that expires earlier is in stock, and the message says which lot and cell to take
+  instead. Expired stock can't be picked; it can only be moved to quarantine or written off.
+  The dashboard lists what has expired or expires within 90 days.
+- **Cold chain.** Products and cells have a storage condition: room temperature or 2–8 °C.
+  Insulin and vaccines only go into the pharmaceutical fridges (aisle K), and room-temperature
+  goods never take fridge space, on receipts, moves and adjustments alike.
+- **Recall tracing.** Searching the movement log for a lot number lists everything that
+  happened to that batch: where it was received, moved and to which orders it was picked.
+- **Cell map.** 48 cells in five aisles (`A-01-03` = aisle, rack, shelf), coloured by how
+  full they are, with the fridge aisle and cells holding expired stock marked.
+- **Catalogue.** A pharmacy assortment in nine categories: prescription (Rx) and
+  over-the-counter medicines, vitamins, consumables, antiseptics, diagnostics and devices,
+  hygiene, mother & baby, dermocosmetics and orthopedics. Counted in packs or pieces.
 - **Supplier receipts.** A receipt is a draft until it's posted. The editor shows line totals
   live, checks them against the total printed on the supplier's invoice, warns before a cell
-  overflows and suggests cells in the same aisle that have room, and converts USD/EUR documents
+  overflows and suggests cells in the same aisle that have room, offers only cells with the
+  right storage condition, fills in the expiry date of a lot it already knows, and converts USD/EUR documents
   to UAH at the rate stored on the receipt (one click fetches the National Bank of Ukraine's
   official rate for the document's date). Lines can be imported from a CSV file, and a posted
   receipt prints as a document with signature lines.
@@ -34,7 +51,7 @@ regularly.
 - **Live presence and updates.** The sidebar shows who's online. A note says when someone
   else is on the same page, or has the same draft receipt open. When another person changes
   something, open pages refresh within a few seconds and say who did what ("Otter moved 20
-  pcs: A-01-01 → A-01-02"). Demo visitors share one account, so each browser gets its own
+  packs: A-01-01 → A-01-02"). Demo visitors share one account, so each browser gets its own
   animal name, which is also recorded in the movement log. Pages check in every 5 seconds
   only while the tab is visible and in use, and pause otherwise.
 - **Stock operations.** Pick (an order shipped), move between cells, and adjust after a
@@ -42,11 +59,11 @@ regularly.
   capacity, even when two people act at the same moment.
 - **Movement log.** Every change of stock, with who made it, filterable by product, cell,
   reason and date.
-- **Products and variants.** Variants are told apart by technical attributes (package,
-  tolerance, voltage, length…). Anything with history can't be deleted, so the log stays
+- **Products and variants.** Variants are told apart by attributes (strength, form, pack
+  size…). Anything with history can't be deleted, so the log stays
   complete.
-- **Dashboard.** Average cell fill, what's owed to suppliers, fill by aisle, low stock, weekly
-  activity and the latest operations.
+- **Dashboard.** Expiring and expired lots, average cell fill, what's owed to suppliers, fill
+  by aisle, low stock, weekly activity and the latest operations.
 - English and Ukrainian UI, usable on a phone.
 
 | Receipt with a total that doesn't match the invoice   | Movement log                                    |
@@ -60,7 +77,7 @@ regularly.
 ## Design decisions
 
 **Stock is a ledger.** Every change of a quantity is a row in `Movement`: an append-only log
-of receipts, reversals, picks, moves and adjustments. `Unit.qty` (stock of one variant in one
+of receipts, reversals, picks, moves and adjustments. `Unit.qty` (stock of one lot in one
 cell) is a cached total of that log, and it only ever changes in the same transaction that
 writes the movement. A move is two movements, `-n` and `+n`, sharing a batch id. After every
 database test, the suite checks that each quantity still equals the sum of its movements.
@@ -80,8 +97,15 @@ someone else had just added, and two operations racing for the last free space c
 succeed. The lock and the read are now separate statements, and tests run such races on
 purpose.
 
-**Money is integers.** Amounts are BigInt cents, and unit prices have 4 decimals, because a
-resistor can cost €0.0082. Line totals round half away from zero, as invoices do. Floats
+**Pharmacy rules live next to the stock rules.** FEFO, "no expired stock out" and storage
+conditions are checked inside the same transactions as quantities and capacity, so no screen
+or script can skip them. A lot belongs to exactly one variant, and the database enforces
+that a stock record's lot matches its variant with a composite foreign key. Expiry dates are
+calendar dates compared against "today" in Kyiv, so a lot expiring today can still be picked
+until local midnight.
+
+**Money is integers.** Amounts are BigInt cents, and unit prices have 4 decimals, because
+imported goods are invoiced in fractions of a cent per unit. Line totals round half away from zero, as invoices do. Floats
 never touch an amount. The exchange rate is stored on each receipt, so the history doesn't
 change when rates do.
 
@@ -104,7 +128,8 @@ calendar days, including the nights the clocks change.
 ```mermaid
 erDiagram
     Product ||--o{ Variant : has
-    Variant ||--o{ Unit : "stocked as"
+    Variant ||--o{ Lot : "made in"
+    Lot ||--o{ Unit : "stocked as"
     Cell ||--o{ Unit : holds
     Unit ||--o{ Movement : "changed by"
     Supplier ||--o{ Receipt : issues
@@ -119,14 +144,22 @@ erDiagram
     Product {
         string sku UK
         string name
-        enum uom "PCS or M"
+        enum category "MEDICINES, VITAMINS, …"
+        bool rx "prescription only"
+        enum storage "ROOM or COLD"
+        enum uom "PACK or PCS"
     }
     Variant {
-        json attributes "package 0805, tolerance 1%"
+        json attributes "strength 500 mg, form tablets, pack 20"
+    }
+    Lot {
+        string number "unique per variant"
+        date expiresAt
     }
     Cell {
         string code UK "A-01-03"
         int capacity
+        enum storage "ROOM or COLD"
     }
     Unit {
         int qty "cached sum of its movements"
@@ -148,6 +181,8 @@ erDiagram
     ReceiptLine {
         int qty
         decimal unitPrice
+        string lotNumber
+        date expiresAt
     }
     Payment {
         date date
@@ -156,7 +191,10 @@ erDiagram
     }
 ```
 
-`Unit` has one row per variant per cell (`@@unique([variantId, cellId])`). Better Auth's own
+`Unit` has one row per lot per cell (`@@unique([lotId, cellId])`); it also keeps the variant,
+and the composite key `(lotId, variantId) → Lot(id, variantId)` keeps the two consistent.
+A receipt line carries the lot as printed on the delivery; the `Lot` row is created when the
+receipt is posted. Better Auth's own
 tables (`Session`, `Account`, `Verification`) are left out.
 
 ## Tech stack
@@ -177,11 +215,12 @@ pnpm test        # unit tests + database tests (needs the local Postgres)
 pnpm test:e2e    # builds the app and runs the browser test
 ```
 
-- **Unit tests** cover money arithmetic and rounding, attribute validation, cell fill levels
-  and Kyiv day boundaries.
+- **Unit tests** cover money arithmetic and rounding, attribute validation, cell fill levels,
+  CSV import (including pack-style expiry dates like `03.2027`) and Kyiv day boundaries.
 - **Database tests** run the real domain functions against a separate `warehouse_test`
-  database. They cover receipts, stock operations and variants, including races where two
-  operations hit the same stock or cell at once.
+  database. They cover receipts, stock operations and variants, FEFO, expired stock, storage
+  conditions and lot numbers, including races where two operations hit the same stock or
+  cell at once.
 - **The end-to-end test** signs in with the demo button, enters and posts a receipt, moves
   part of the stock and picks some of it, checks that over-picking is refused, and reads the
   result in the movement log.
@@ -210,8 +249,14 @@ fill in `ADMIN_NAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` before seedin
 Other scripts: `pnpm check` (lint, type check and formatting), `pnpm db:studio` (Prisma
 Studio).
 
+## Coming next
+
+- **Several warehouses:** cells grouped by warehouse, a warehouse switch, and stock transfers
+  between warehouses.
+- **Barcode scanning:** printable labels for cells and products, and scanning with a phone
+  camera or a handheld scanner to open a cell or fill in a pick or move.
+
 ## Future ideas
 
-- Several warehouses, barcode scanning
 - Push-based updates (WebSockets) instead of polling, once there are many users
 - Payment due dates and an overdue list

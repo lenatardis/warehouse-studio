@@ -8,12 +8,34 @@ import { useTranslations } from 'next-intl';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { Category, Storage, UnitOfMeasure } from '@/generated/prisma/enums';
+
+const SELECT = 'h-9 rounded-md border bg-background px-2 text-sm';
 
 const initial: ActionState = { ok: false, message: '' };
 
-export function EditProductForm({ id, sku, name }: { id: number; sku: string; name: string }) {
+export function EditProductForm({
+  id,
+  sku,
+  name,
+  category,
+  storage,
+  uom,
+  rx,
+}: {
+  id: number;
+  sku: string;
+  name: string;
+  category: Category;
+  storage: Storage;
+  uom: UnitOfMeasure;
+  rx: boolean;
+}) {
   const t = useTranslations('Common');
   const tp = useTranslations('Products');
+  const tcat = useTranslations('Category');
+  const tst = useTranslations('Storage');
+  const tu = useTranslations('Units');
   const [state, formAction, pending] = useActionState(updateProduct, initial);
   const router = useRouter();
   const [deleting, startDelete] = useTransition();
@@ -51,6 +73,44 @@ export function EditProductForm({ id, sku, name }: { id: number; sku: string; na
           <Label htmlFor="name">{t('name')}</Label>
           <Input id="name" name="name" defaultValue={name} />
         </div>
+
+        <div className="grid gap-4 sm:grid-cols-[1fr_1.4fr_0.8fr]">
+          <div className="grid gap-2">
+            <Label htmlFor="category">{tp('category')}</Label>
+            <select id="category" name="category" defaultValue={category} className={SELECT}>
+              {Object.values(Category).map((c) => (
+                <option key={c} value={c}>
+                  {tcat(c)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="storage">{tp('storage')}</Label>
+            <select id="storage" name="storage" defaultValue={storage} className={SELECT}>
+              {Object.values(Storage).map((s) => (
+                <option key={s} value={s}>
+                  {tst(`${s}_long`)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="uom">{tp('uom')}</Label>
+            <select id="uom" name="uom" defaultValue={uom} className={SELECT}>
+              {Object.values(UnitOfMeasure).map((u) => (
+                <option key={u} value={u}>
+                  {tu(u)}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="rx" defaultChecked={rx} className="size-4" />
+          {tp('rxLong')}
+        </label>
 
         <div className="flex gap-2">
           <Button type="submit" disabled={pending} aria-busy={pending}>
