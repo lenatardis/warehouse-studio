@@ -155,6 +155,10 @@
 .count-hold {
   animation: hold 0s 0.7s backwards;
 }
+/* Scroll reveal (src/lib/reveal-script.ts): wait until the element is in view */
+html.reveal :is(.panel, .anim-rise, .anim-pop, .anim-grow-x, .anim-grow-y, .count-hold) {
+  animation-play-state: paused;
+}
 /* A tile that lifts a little under the pointer */
 @utility lift {
   @apply transition-[background-color,box-shadow,translate] duration-200 hover:-translate-y-0.5 hover:shadow-md;

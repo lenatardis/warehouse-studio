@@ -11,7 +11,8 @@ let firstMountAt = 0;
 
 /**
  * A whole number that counts up to its value when it first appears, and from
- * the old value to the new one when it changes (live updates). The server
+ * the old value to the new one when it changes (live updates). The first
+ * count starts when the number scrolls into view. The server
  * renders the final value, held invisible by CSS for up to LATE_HYDRATION_MS
  * (.count-hold) so it never shows and then resets to 0; without JavaScript it
  * simply appears after that. The animation writes to the DOM directly (no
@@ -45,19 +46,36 @@ export function CountUp({ value }: { value: number }) {
       shown.current = value;
       return;
     }
-    el.textContent = format.format(from);
-    el.style.animation = 'none'; // end the CSS hold: the count starts now
-    const start = performance.now();
     let frame = 0;
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / DURATION);
-      const eased = 1 - (1 - t) ** 3;
-      shown.current = Math.round(from + (value - from) * eased);
-      el.textContent = format.format(shown.current);
-      if (t < 1) frame = requestAnimationFrame(tick);
+    const run = () => {
+      el.textContent = format.format(from);
+      el.style.animation = 'none'; // end the CSS hold: the count starts now
+      const start = performance.now();
+      const tick = (time: number) => {
+        const t = Math.min(1, (time - start) / DURATION);
+        const eased = 1 - (1 - t) ** 3;
+        shown.current = Math.round(from + (value - from) * eased);
+        el.textContent = format.format(shown.current);
+        if (t < 1) frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
     };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    // A live update changes a number already on screen: count at once. The
+    // first count waits until the number scrolls into view.
+    if (from !== 0) {
+      run();
+      return () => cancelAnimationFrame(frame);
+    }
+    const io = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) return;
+      io.disconnect();
+      run();
+    });
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      cancelAnimationFrame(frame);
+    };
   }, [value, locale]);
 
   const final = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(value);
