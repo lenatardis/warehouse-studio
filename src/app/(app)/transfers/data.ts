@@ -45,7 +45,9 @@ export async function loadTransferOptions(locale = 'en'): Promise<TransferOption
         lotId: true,
         cell: { select: { id: true, code: true, warehouseId: true } },
         lot: { select: { number: true, expiresAt: true } },
-        variant: { select: { attributes: true, product: { select: { sku: true, uom: true } } } },
+        variant: {
+          select: { attributes: true, product: { select: { sku: true, ...NAMES, uom: true } } },
+        },
       },
     }),
   ]);
@@ -59,7 +61,7 @@ export async function loadTransferOptions(locale = 'en'): Promise<TransferOption
               lotId: u.lotId,
               cellId: u.cell.id,
               warehouseId: u.cell.warehouseId,
-              sku: u.variant.product.sku,
+              sku: `${u.variant.product.sku} ${localName(u.variant.product, locale)}`,
               variant: formatAttributes(u.variant.attributes, locale),
               lot: u.lot.number,
               expiresAt: isoDate(u.lot.expiresAt),

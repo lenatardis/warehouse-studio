@@ -78,7 +78,7 @@ export function ReceiptFilters({ suppliers }: { suppliers: { id: number; name: s
         <button
           type="button"
           onClick={() => startTransition(() => router.replace(pathname, { scroll: false }))}
-          className="h-9 px-2 text-sm text-muted-foreground underline-offset-4 hover:underline"
+          className="h-9 px-2 text-sm text-muted-foreground transition-colors hover:text-primary"
         >
           {t('reset')}
         </button>

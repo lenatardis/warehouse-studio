@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { RowChevron } from '@/components/RowChevron';
 import { Waypoints } from 'lucide-react';
 import { z } from 'zod';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
@@ -97,16 +98,14 @@ export default async function TransfersPage({
                 <th className="py-2 pr-4 font-normal">{t('colStatus')}</th>
                 <th className="py-2 pr-4 text-right font-normal">{t('colQty')}</th>
                 <th className="py-2 font-normal">{t('colDate')}</th>
+                <th />
               </tr>
             </thead>
             <tbody>
               {transfers.map((tr) => (
-                <tr key={tr.id} className="border-b last:border-0">
+                <tr key={tr.id} className="group row-link border-b last:border-0">
                   <td className="py-2 pr-4">
-                    <Link
-                      href={`/transfers/${tr.id}`}
-                      className="font-mono font-medium hover:underline"
-                    >
+                    <Link href={`/transfers/${tr.id}`} className="row-target font-mono font-medium">
                       {tr.number}
                     </Link>
                   </td>
@@ -128,6 +127,7 @@ export default async function TransfersPage({
                       timeStyle: 'short',
                     })}
                   </td>
+                  <RowChevron />
                 </tr>
               ))}
             </tbody>

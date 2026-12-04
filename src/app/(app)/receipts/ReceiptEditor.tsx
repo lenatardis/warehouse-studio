@@ -437,7 +437,7 @@ export function ReceiptEditor({
                 type="button"
                 onClick={applyNbuRate}
                 disabled={pending || !value.date}
-                className="font-medium text-primary underline-offset-2 hover:underline disabled:opacity-60"
+                className="font-medium text-primary hover:text-primary/70 disabled:opacity-60"
               >
                 {busy === 'rate' ? t('nbuLoading') : t('nbuUse')}
               </button>
@@ -715,7 +715,7 @@ export function ReceiptEditor({
           <a
             href={`data:text/csv;charset=utf-8,${encodeURIComponent(CSV_TEMPLATE)}`}
             download="receipt-lines.csv"
-            className="text-sm text-muted-foreground underline-offset-2 hover:underline"
+            className="text-sm text-muted-foreground transition-colors hover:text-primary"
           >
             {t('csv.template')}
           </a>

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { RowChevron } from '@/components/RowChevron';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { CircleAlert, Clock, TriangleAlert } from 'lucide-react';
 import { EXPIRING_SOON_DAYS } from '@/lib/lots';
@@ -75,7 +76,7 @@ function SectionTitle({
   );
 }
 
-const moreLink = 'text-muted-foreground underline-offset-2 hover:text-foreground hover:underline';
+const moreLink = 'text-muted-foreground hover:text-primary';
 
 export default async function Dashboard() {
   const [scope, locale] = await Promise.all([getScope(), getLocale()]);
@@ -252,13 +253,14 @@ export default async function Dashboard() {
                   <th className="py-2 pr-4 font-normal">{t('colLot')}</th>
                   <th className="py-2 pr-4 font-normal">{t('colCell')}</th>
                   <th className="py-2 text-right font-normal">{t('colQty')}</th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
                 {d.expiring.map((e) => (
-                  <tr key={e.unitId} className="border-b last:border-0">
+                  <tr key={e.unitId} className="group row-link border-b last:border-0">
                     <td className="py-2 pr-4">
-                      <Link href={`/products/${e.productId}`} className="hover:underline">
+                      <Link href={`/products/${e.productId}`} className="row-target">
                         <span className="font-mono">{e.sku}</span> - {localName(e, locale)}
                       </Link>
                       <span className="text-muted-foreground">
@@ -272,7 +274,7 @@ export default async function Dashboard() {
                     <td className="py-2 pr-4 whitespace-nowrap">
                       <Link
                         href={cellHref(e.warehouse, e.cell)}
-                        className="font-mono hover:underline"
+                        className="row-above font-mono link"
                       >
                         {!scope.current && `${e.warehouse} · `}
                         {e.cell}
@@ -281,6 +283,7 @@ export default async function Dashboard() {
                     <td className="py-2 text-right whitespace-nowrap tabular-nums">
                       {n(e.qty)} {tu(e.uom)}
                     </td>
+                    <RowChevron />
                   </tr>
                 ))}
               </tbody>
@@ -335,10 +338,13 @@ export default async function Dashboard() {
           {d.lowStock.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t('lowEmpty')}</p>
           ) : (
-            <ul className="divide-y text-sm">
+            <ul className="-mx-3 divide-y text-sm">
               {d.lowStock.map((v) => (
-                <li key={v.variantId} className="flex items-baseline justify-between gap-3 py-2">
-                  <Link href={`/products/${v.productId}`} className="min-w-0 hover:underline">
+                <li
+                  key={v.variantId}
+                  className="group row-link flex items-baseline justify-between gap-3 rounded-md px-3 py-2"
+                >
+                  <Link href={`/products/${v.productId}`} className="row-target min-w-0">
                     <span className="font-mono">{v.sku}</span> - {localName(v, locale)}
                     <span className="text-muted-foreground">
                       {' '}
@@ -355,6 +361,7 @@ export default async function Dashboard() {
                       `${n(v.qty)} ${tu(v.uom)}`
                     )}
                   </span>
+                  <RowChevron as="span" />
                 </li>
               ))}
             </ul>
@@ -386,22 +393,22 @@ export default async function Dashboard() {
         {d.latest.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('latestEmpty')}</p>
         ) : (
-          <ul className="divide-y text-sm">
+          <ul className="-mx-3 divide-y text-sm">
             {d.latest.map((m) => {
               const product = m.variant.product;
               const cellLink = (code: string) => (
-                <Link
-                  href={cellHref(m.warehouse ?? '', code)}
-                  className="font-mono hover:underline"
-                >
+                <Link href={cellHref(m.warehouse ?? '', code)} className="row-above font-mono link">
                   {code}
                 </Link>
               );
               return (
-                <li key={m.id} className="flex items-start justify-between gap-4 py-2">
+                <li
+                  key={m.id}
+                  className="group row-link flex items-start justify-between gap-4 rounded-md px-3 py-2"
+                >
                   <div className="min-w-0 space-y-0.5">
                     <div>
-                      <Link href={`/products/${product.id}`} className="hover:underline">
+                      <Link href={`/products/${product.id}`} className="row-target">
                         <span className="font-mono">{product.sku}</span> -{' '}
                         {localName(product, locale)}
                       </Link>
@@ -416,7 +423,7 @@ export default async function Dashboard() {
                       </span>
                       <span aria-hidden>·</span>
                       {m.receipt ? (
-                        <Link href={`/receipts/${m.receipt.id}`} className="hover:underline">
+                        <Link href={`/receipts/${m.receipt.id}`} className="row-above link">
                           {tr(m.reason)} {m.receipt.number}
                         </Link>
                       ) : (
@@ -447,6 +454,7 @@ export default async function Dashboard() {
                     {m.reason === 'MOVE' ? '' : m.delta > 0 ? '+' : '−'}
                     {n(Math.abs(m.delta))} {tu(product.uom)}
                   </span>
+                  <RowChevron as="span" />
                 </li>
               );
             })}

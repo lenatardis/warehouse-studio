@@ -52,7 +52,16 @@ export default async function TransferPage({ params }: { params: Promise<{ id: s
               variant: {
                 select: {
                   attributes: true,
-                  product: { select: { id: true, sku: true, uom: true, storage: true } },
+                  product: {
+                    select: {
+                      id: true,
+                      sku: true,
+                      name: true,
+                      nameUk: true,
+                      uom: true,
+                      storage: true,
+                    },
+                  },
                 },
               },
             },
@@ -93,7 +102,7 @@ export default async function TransferPage({ params }: { params: Promise<{ id: s
       </div>
       <Link
         href="/transfers"
-        className="inline-flex h-9 items-center rounded-md border bg-background px-3 text-sm"
+        className="inline-flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
       >
         {t('back')}
       </Link>
@@ -130,7 +139,7 @@ export default async function TransferPage({ params }: { params: Promise<{ id: s
       ? await loadDestinationCells(transfer.toWarehouseId)
       : null;
   const fromLink = (code: string) => (
-    <Link href={cellHref(transfer.from.code, code)} className="font-mono hover:underline">
+    <Link href={cellHref(transfer.from.code, code)} className="font-mono link">
       {code}
     </Link>
   );
@@ -164,8 +173,9 @@ export default async function TransferPage({ params }: { params: Promise<{ id: s
                   <tr key={l.id} className="border-b last:border-0">
                     <td className="py-2 pr-4 text-muted-foreground tabular-nums">{l.position}</td>
                     <td className="py-2 pr-4">
-                      <Link href={`/products/${product.id}`} className="font-mono hover:underline">
-                        {product.sku}
+                      <Link href={`/products/${product.id}`} className="link">
+                        <span className="font-mono">{product.sku}</span> -{' '}
+                        {localName(product, locale)}
                       </Link>
                       <span className="text-muted-foreground">
                         {' '}
@@ -180,7 +190,7 @@ export default async function TransferPage({ params }: { params: Promise<{ id: s
                       {l.toCell ? (
                         <Link
                           href={cellHref(transfer.to.code, l.toCell.code)}
-                          className="font-mono hover:underline"
+                          className="font-mono link"
                         >
                           {l.toCell.code}
                         </Link>
@@ -213,7 +223,7 @@ export default async function TransferPage({ params }: { params: Promise<{ id: s
             variantId: l.lot.variantId,
             storage: l.lot.variant.product.storage,
             qty: l.qty,
-            label: `${l.lot.variant.product.sku} · ${l.lot.number}`,
+            label: `${l.lot.variant.product.sku} ${localName(l.lot.variant.product, locale)} · ${l.lot.number}`,
             unit: tu(l.lot.variant.product.uom),
           }))}
         />

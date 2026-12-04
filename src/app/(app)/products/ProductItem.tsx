@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useConfirm } from '@/components/ConfirmDialog';
-import { Snowflake } from 'lucide-react';
+import { ChevronRight, Pencil, Snowflake, Trash2 } from 'lucide-react';
 
 type P = { id: number; sku: string; name: string; rx: boolean; storage: 'ROOM' | 'COLD' };
 const initial: ActionState = { ok: false, message: '' };
@@ -45,7 +45,13 @@ export function ProductItem({
   }, initial);
 
   return (
-    <li className="flex items-center justify-between gap-3 py-2">
+    <li
+      className={
+        editing
+          ? 'flex items-center justify-between gap-3 px-3 py-2'
+          : 'group row-link flex items-center justify-between gap-3 rounded-md px-3 py-2'
+      }
+    >
       {editing ? (
         <form action={formAction} className="flex flex-1 items-end gap-3">
           <input type="hidden" name="id" value={p.id} />
@@ -67,7 +73,7 @@ export function ProductItem({
       ) : (
         <>
           <div className="flex flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-            <Link href={`/products/${p.id}`} className="hover:underline">
+            <Link href={`/products/${p.id}`} className="row-target">
               <span className="font-mono">{p.sku}</span> - {label}
             </Link>
             <span className="text-xs text-muted-foreground">{category}</span>
@@ -89,12 +95,23 @@ export function ProductItem({
               </span>
             )}
           </div>
-          <div className={editable ? 'flex gap-2' : 'hidden'}>
-            <Button variant="outline" onClick={() => setEditing(true)}>
-              {t('edit')}
+          <div className={editable ? 'row-above flex gap-1' : 'hidden'}>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={`${t('edit')}: ${p.sku}`}
+              title={t('edit')}
+              className="text-muted-foreground hover:bg-primary/10 hover:text-primary"
+              onClick={() => setEditing(true)}
+            >
+              <Pencil aria-hidden className="size-4" />
             </Button>
             <Button
-              variant="destructive"
+              variant="ghost"
+              size="icon"
+              aria-label={`${t('delete')}: ${p.sku}`}
+              title={t('delete')}
+              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
               onClick={async () => {
                 if (!(await ask({ title: tp('confirmDelete'), danger: true }))) return;
                 const result = await deleteProduct(p.id);
@@ -102,10 +119,14 @@ export function ProductItem({
                 else toast.error(result.message);
               }}
             >
-              {t('delete')}
+              <Trash2 aria-hidden className="size-4" />
             </Button>
             {confirmDialog}
           </div>
+          <ChevronRight
+            aria-hidden
+            className="size-4 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-primary"
+          />
         </>
       )}
     </li>

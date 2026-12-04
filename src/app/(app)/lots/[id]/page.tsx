@@ -103,7 +103,7 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
         <div className="space-y-2">
           <h1 className="text-2xl font-semibold">{t('title', { lot: lot.number })}</h1>
           <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            <Link href={`/products/${product.id}`} className="hover:underline">
+            <Link href={`/products/${product.id}`} className="link">
               <span className="font-mono text-foreground">{product.sku}</span> -{' '}
               {localName(product, locale)}
             </Link>
@@ -115,7 +115,7 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
         </div>
         <Link
           href={`/labels/lots?lot=${lot.id}`}
-          className="inline-flex h-9 items-center gap-2 rounded-md border bg-background px-3 text-sm"
+          className="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
         >
           <Printer aria-hidden className="size-4" />
           {t('printLabels')}
@@ -181,7 +181,7 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
                     {m.unit.cell && (
                       <Link
                         href={cellHref(m.unit.cell.warehouse.code, m.unit.cell.code)}
-                        className="font-mono hover:underline"
+                        className="font-mono link"
                       >
                         {m.unit.cell.warehouse.code} · {m.unit.cell.code}
                       </Link>
@@ -198,11 +198,11 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
                   </td>
                   <td className="py-2 pr-4 text-muted-foreground">
                     {m.receipt ? (
-                      <Link href={`/receipts/${m.receipt.id}`} className="hover:underline">
+                      <Link href={`/receipts/${m.receipt.id}`} className="link">
                         {tm('receipt', { number: m.receipt.number })}
                       </Link>
                     ) : m.transfer ? (
-                      <Link href={`/transfers/${m.transfer.id}`} className="hover:underline">
+                      <Link href={`/transfers/${m.transfer.id}`} className="link">
                         {tm('transfer', { number: m.transfer.number })}
                       </Link>
                     ) : (

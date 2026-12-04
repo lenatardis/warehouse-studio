@@ -3,6 +3,7 @@ import { localName } from '@/lib/localized';
 import { Truck } from 'lucide-react';
 import { EmptyState } from '@/components/EmptyState';
 import Link from 'next/link';
+import { RowChevron } from '@/components/RowChevron';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
 import { outstanding } from '@/lib/payables';
@@ -63,13 +64,14 @@ export default async function SuppliersPage() {
                 <th className="py-2 pr-4 text-right font-normal">{t('receipts')}</th>
                 <th className="py-2 pr-4 text-right font-normal">{t('owed')}</th>
                 <th className="py-2 text-right font-normal">{t('lastReceipt')}</th>
+                <th />
               </tr>
             </thead>
             <tbody>
               {suppliers.map((s) => (
-                <tr key={s.id} className="border-b last:border-0">
+                <tr key={s.id} className="group row-link border-b last:border-0">
                   <td className="py-2 pr-4">
-                    <Link href={`/suppliers/${s.id}`} className="font-medium hover:underline">
+                    <Link href={`/suppliers/${s.id}`} className="row-target font-medium">
                       {localName(s, locale)}
                     </Link>
                   </td>
@@ -90,6 +92,7 @@ export default async function SuppliersPage() {
                         })
                       : '-'}
                   </td>
+                  <RowChevron />
                 </tr>
               ))}
             </tbody>

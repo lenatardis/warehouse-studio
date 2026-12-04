@@ -129,7 +129,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Q> 
             <EmptyState icon={Package} title={t('emptyNone')} text={t('emptyNoneText')} />
           )
         ) : (
-          <ul className="divide-y">
+          <ul className="-mx-3 divide-y">
             {products.map((p) => (
               <ProductItem
                 key={p.id}
@@ -153,7 +153,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Q> 
                 aria-disabled={page <= 1}
                 data-disabled={page <= 1}
                 tabIndex={page <= 1 ? -1 : 0}
-                className="flex h-9 items-center rounded-md border bg-background px-3 data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
+                className="flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
               >
                 <span>{t('prev')}</span>
               </Link>
@@ -162,7 +162,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Q> 
                 aria-disabled={page >= totalPages}
                 data-disabled={page >= totalPages}
                 tabIndex={page >= totalPages ? -1 : 0}
-                className="flex h-9 items-center rounded-md border bg-background px-3 data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
+                className="flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
               >
                 <span>{t('next')}</span>
               </Link>

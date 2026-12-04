@@ -20,7 +20,7 @@ export default async function NewReceiptPage() {
         <h1 className="text-2xl font-semibold">{t('titleNew')}</h1>
         <Link
           href="/receipts"
-          className="inline-flex h-9 items-center rounded-md border bg-background px-3 text-sm"
+          className="inline-flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
         >
           {t('back')}
         </Link>

@@ -91,7 +91,7 @@ export async function LabelSheets({
         <PrintButton />
         <Link
           href={back}
-          className="inline-flex h-9 items-center px-2 underline-offset-2 hover:underline"
+          className="inline-flex h-9 items-center px-2 transition-colors hover:text-primary"
         >
           {t('back')}
         </Link>

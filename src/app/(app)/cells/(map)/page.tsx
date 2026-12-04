@@ -35,7 +35,7 @@ async function Aisle({ aisle, cells }: { aisle: string; cells: CellView[] }) {
         {cells[0] && (
           <Link
             href={`/labels/cells?warehouse=${cells[0].warehouse}&aisle=${aisle}`}
-            className="ml-auto inline-flex items-center gap-1.5 self-center text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            className="ml-auto inline-flex items-center gap-1.5 self-center text-sm text-muted-foreground hover:text-primary"
           >
             <Printer aria-hidden className="size-3.5" />
             {t('printAisle')}

@@ -57,7 +57,7 @@ export async function LotLabel({
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
       {id ? (
-        <Link href={`/lots/${id}`} className="font-mono text-xs underline-offset-2 hover:underline">
+        <Link href={`/lots/${id}`} className="row-above font-mono text-xs link">
           {number}
         </Link>
       ) : (

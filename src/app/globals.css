@@ -35,7 +35,7 @@
   /* Sidebar / top bar: dark slate behind the teal accent */
   --color-sidebar: oklch(0.24 0.03 256);
   /* The page behind the content panels: a light tint of the sidebar's slate. */
-  --color-canvas: oklch(0.965 0.007 256);
+  --color-canvas: oklch(0.915 0.017 250);
 }
 
 /* === Variable values (OKLCH) === */
@@ -50,15 +50,16 @@
   --popover-foreground: oklch(0.145 0 0);
   --primary: oklch(0.54 0.1 190); /* teal accent, white text 4.7:1 */
   --primary-foreground: oklch(0.98 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  /* Neutrals carry a little of the sidebar's slate, so nothing reads as bare white */
+  --secondary: oklch(0.935 0.015 250);
+  --secondary-foreground: oklch(0.24 0.03 256);
+  --muted: oklch(0.95 0.012 250);
+  --muted-foreground: oklch(0.5 0.02 256);
+  --accent: oklch(0.945 0.012 250);
+  --accent-foreground: oklch(0.24 0.03 256);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
+  --border: oklch(0.9 0.012 250);
+  --input: oklch(0.87 0.014 250);
   --ring: oklch(0.708 0 0);
 }
 
@@ -89,6 +90,25 @@
   @apply rounded-xl border bg-card p-4 shadow-sm sm:p-5 print:rounded-none print:border-0 print:p-0 print:shadow-none;
 }
 
+/*
+ * A clickable row (tr or li) whose main link covers the whole row: put row-link on
+ * the row and row-target on its main link. Other links and buttons in the row
+ * stay on top (row-above). Hover tints the row; the trailing chevron turns teal.
+ */
+@utility row-link {
+  @apply relative cursor-pointer transition-colors hover:bg-primary/10 print:hover:bg-transparent;
+}
+@utility row-target {
+  @apply after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-primary/50 focus-visible:after:ring-inset;
+}
+/* An inline link inside text or a table cell: teal, no underline. */
+@utility link {
+  @apply text-primary transition-colors hover:text-primary/70 print:text-inherit;
+}
+@utility row-above {
+  @apply relative z-10;
+}
+
 /* === Global styles, in the base layer so utilities still win === */
 @layer base {
   html,
@@ -113,10 +133,52 @@
     color: inherit;
     text-decoration: none;
   }
+  /* Table headers: a slate band with small caps-style labels. First and last
+     columns get breathing room unless a utility sets their padding. */
+  thead th {
+    background: var(--color-muted);
+    font-size: 0.75rem;
+    letter-spacing: 0.02em;
+    color: var(--color-muted-foreground);
+  }
+  thead tr {
+    border-bottom-color: var(--color-border);
+  }
+  thead th:first-child,
+  tbody td:first-child {
+    padding-left: 0.75rem;
+  }
+  thead th:last-child,
+  tbody td:last-child {
+    padding-right: 0.75rem;
+  }
 }
 
 /* page container */
 @layer components {
+  /* A panel that starts with its title gets a slate title bar across the top. */
+  .panel > :is(h2, div:has(> h2), div:has(> div > h2)):first-child {
+    /* !important: a space-y-* on the panel would otherwise reset the top margin */
+    margin: -1rem -1rem 1rem !important;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--color-border);
+    border-radius: calc(0.75rem - 1px) calc(0.75rem - 1px) 0 0;
+    background: var(--color-muted);
+  }
+  @media (width >= 40rem) {
+    .panel > :is(h2, div:has(> h2), div:has(> div > h2)):first-child {
+      margin: -1.25rem -1.25rem 1.25rem !important;
+      padding: 0.75rem 1.25rem;
+    }
+  }
+  @media print {
+    .panel > :is(h2, div:has(> h2), div:has(> div > h2)):first-child {
+      margin: 0 0 0.75rem !important;
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+  }
   .container {
     @apply mx-auto max-w-5xl p-6;
   }
@@ -130,6 +192,9 @@
   body {
     background: white;
     color: black;
+  }
+  thead th {
+    background: none;
   }
   a {
     color: inherit;

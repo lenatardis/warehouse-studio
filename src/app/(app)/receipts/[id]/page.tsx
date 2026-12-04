@@ -57,7 +57,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           variant: {
             select: {
               attributes: true,
-              product: { select: { id: true, sku: true, name: true, uom: true } },
+              product: { select: { id: true, sku: true, name: true, nameUk: true, uom: true } },
             },
           },
         },
@@ -75,7 +75,9 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
             select: {
               cell: { select: { code: true } },
               lot: { select: { number: true } },
-              variant: { select: { product: { select: { sku: true, uom: true } } } },
+              variant: {
+                select: { product: { select: { sku: true, name: true, nameUk: true, uom: true } } },
+              },
             },
           },
         },
@@ -111,7 +113,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           <ReceiptStatusBadge status={receipt.status} />
         </h1>
         <p className="text-sm text-muted-foreground">
-          <Link href={`/suppliers/${receipt.supplier.id}`} className="hover:underline">
+          <Link href={`/suppliers/${receipt.supplier.id}`} className="link">
             {localName(receipt.supplier, locale)}
           </Link>
           {' → '}
@@ -125,7 +127,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
         {receipt.status === 'POSTED' && (
           <Link
             href={`/labels/lots?receipt=${receipt.id}`}
-            className="inline-flex h-9 items-center gap-2 rounded-md border bg-background px-3 text-sm"
+            className="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
           >
             <Printer aria-hidden className="size-4" />
             {t('printLotLabels')}
@@ -133,7 +135,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
         )}
         <Link
           href="/receipts"
-          className="inline-flex h-9 items-center rounded-md border bg-background px-3 text-sm"
+          className="inline-flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
         >
           {t('back')}
         </Link>
@@ -265,8 +267,9 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
                 <tr key={l.id} className="border-b last:border-0">
                   <td className="py-2 pr-4 text-muted-foreground">{l.position}</td>
                   <td className="py-2 pr-4">
-                    <Link href={`/products/${l.variant.product.id}`} className="hover:underline">
-                      <span className="font-mono">{l.variant.product.sku}</span>
+                    <Link href={`/products/${l.variant.product.id}`} className="link">
+                      <span className="font-mono">{l.variant.product.sku}</span> -{' '}
+                      {localName(l.variant.product, locale)}
                     </Link>
                     <span className="text-muted-foreground">
                       {' '}
@@ -276,7 +279,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
                   <td className="py-2 pr-4 whitespace-nowrap">
                     <Link
                       href={cellHref(receipt.warehouse.code, l.cell.code)}
-                      className="font-mono hover:underline"
+                      className="font-mono link"
                     >
                       {l.cell.code}
                     </Link>
@@ -377,13 +380,16 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
                 <tr key={m.id} className="border-b last:border-0">
                   <td className="py-2 pr-4 whitespace-nowrap">{when(m.createdAt)}</td>
                   <td className="py-2 pr-4">{tr(m.reason)}</td>
-                  <td className="py-2 pr-4 font-mono">{m.unit.variant.product.sku}</td>
+                  <td className="py-2 pr-4">
+                    <span className="font-mono">{m.unit.variant.product.sku}</span> -{' '}
+                    {localName(m.unit.variant.product, locale)}
+                  </td>
                   <td className="py-2 pr-4 font-mono text-xs">{m.unit.lot.number}</td>
                   <td className="py-2 pr-4">
                     {m.unit.cell && (
                       <Link
                         href={cellHref(receipt.warehouse.code, m.unit.cell.code)}
-                        className="font-mono hover:underline"
+                        className="font-mono link"
                       >
                         {m.unit.cell.code}
                       </Link>

@@ -116,7 +116,7 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
         </div>
         <Link
           href="/products"
-          className="inline-flex h-9 items-center rounded-md border bg-background px-3 text-sm"
+          className="inline-flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
         >
           {tc('back')}
         </Link>
@@ -131,10 +131,7 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
             <p className="text-sm text-muted-foreground tabular-nums">
               {t('stockSummary', { qty: qty(grandTotal), variants: variants.length })}
               {' · '}
-              <Link
-                href={`/movements?q=${encodeURIComponent(product.sku)}`}
-                className="underline-offset-2 hover:underline"
-              >
+              <Link href={`/movements?q=${encodeURIComponent(product.sku)}`} className="link">
                 {t('history')}
               </Link>
             </p>

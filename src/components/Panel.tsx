@@ -2,7 +2,7 @@ import { cn } from '@/lib/utils';
 
 /**
  * A white block on the tinted page: one piece of content (a form, a table,
- * a chart) with an optional title and actions on the right.
+ * a chart) with an optional title bar (slate band, from .panel in globals.css) and actions on the right.
  */
 export function Panel({
   title,
@@ -24,10 +24,10 @@ export function Panel({
   return (
     <section aria-labelledby={title ? titleId : undefined} className={cn('panel', className)}>
       {(title || actions) && (
-        <div className="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="space-y-1">
             {title && (
-              <h2 id={titleId} className="text-lg font-semibold">
+              <h2 id={titleId} className="text-base font-semibold">
                 {title}
               </h2>
             )}

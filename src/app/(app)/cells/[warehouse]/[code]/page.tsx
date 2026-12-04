@@ -71,7 +71,9 @@ export default async function CellPage({
         unit: {
           select: {
             lot: { select: { number: true } },
-            variant: { select: { product: { select: { sku: true, uom: true } } } },
+            variant: {
+              select: { product: { select: { sku: true, name: true, nameUk: true, uom: true } } },
+            },
           },
         },
       },
@@ -121,7 +123,7 @@ export default async function CellPage({
         <div className="flex flex-wrap gap-2">
           <Link
             href={`/labels/cells?warehouse=${cell.warehouse.code}&code=${cell.code}`}
-            className="inline-flex h-9 items-center gap-2 rounded-md border bg-background px-3 text-sm"
+            className="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
           >
             <Printer aria-hidden className="size-4" />
             {t('printShelfLabel')}
@@ -129,7 +131,7 @@ export default async function CellPage({
           {cell.units.length > 0 && (
             <Link
               href={`/labels/lots?cell=${cell.id}`}
-              className="inline-flex h-9 items-center gap-2 rounded-md border bg-background px-3 text-sm"
+              className="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
             >
               <Printer aria-hidden className="size-4" />
               {t('printLotLabels')}
@@ -137,7 +139,7 @@ export default async function CellPage({
           )}
           <Link
             href="/cells"
-            className="inline-flex h-9 items-center rounded-md border bg-background px-3 text-sm"
+            className="inline-flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
           >
             {t('back')}
           </Link>
@@ -189,7 +191,7 @@ export default async function CellPage({
                 {cell.units.map((u) => (
                   <tr key={u.id} className="border-b last:border-0">
                     <td className="py-2 pr-4">
-                      <Link href={`/products/${u.variant.product.id}`} className="hover:underline">
+                      <Link href={`/products/${u.variant.product.id}`} className="link">
                         <span className="font-mono">{u.variant.product.sku}</span>
                         <span className="text-muted-foreground">
                           {' '}
@@ -212,6 +214,7 @@ export default async function CellPage({
                           cellCode={cell.code}
                           warehouse={cell.warehouse.code}
                           sku={u.variant.product.sku}
+                          name={localName(u.variant.product, locale)}
                           label={`${formatAttributes(u.variant.attributes, locale)} · ${t('lot', { lot: u.lot.number })}`}
                           available={u.qty}
                           unit={tu(u.variant.product.uom)}
@@ -250,7 +253,10 @@ export default async function CellPage({
                     <td className="py-2 pr-4 whitespace-nowrap tabular-nums">
                       {format.dateTime(m.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}
                     </td>
-                    <td className="py-2 pr-4 font-mono">{m.unit.variant.product.sku}</td>
+                    <td className="py-2 pr-4">
+                      <span className="font-mono">{m.unit.variant.product.sku}</span> -{' '}
+                      {localName(m.unit.variant.product, locale)}
+                    </td>
                     <td className="py-2 pr-4 font-mono text-xs">{m.unit.lot.number}</td>
                     <td className="py-2 pr-4">{tr(m.reason)}</td>
                     <td
@@ -264,11 +270,11 @@ export default async function CellPage({
                     </td>
                     <td className="py-2 text-muted-foreground">
                       {m.receipt ? (
-                        <Link href={`/receipts/${m.receipt.id}`} className="hover:underline">
+                        <Link href={`/receipts/${m.receipt.id}`} className="link">
                           {tm('receipt', { number: m.receipt.number })}
                         </Link>
                       ) : m.transfer ? (
-                        <Link href={`/transfers/${m.transfer.id}`} className="hover:underline">
+                        <Link href={`/transfers/${m.transfer.id}`} className="link">
                           {tm('transfer', { number: m.transfer.number })}
                         </Link>
                       ) : (

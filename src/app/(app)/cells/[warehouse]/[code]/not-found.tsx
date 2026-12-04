@@ -9,7 +9,7 @@ export default async function CellNotFound() {
       <p className="text-sm text-muted-foreground">{t('notFoundText')}</p>
       <Link
         href="/cells"
-        className="inline-flex h-9 items-center rounded-md border bg-background px-3 text-sm"
+        className="inline-flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
       >
         {t('back')}
       </Link>

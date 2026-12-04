@@ -101,7 +101,7 @@ export function MovementFilters({ cells }: { cells: string[] }) {
         <button
           type="button"
           onClick={() => startTransition(() => router.replace(pathname, { scroll: false }))}
-          className="h-9 px-2 text-sm text-muted-foreground underline-offset-4 hover:underline"
+          className="h-9 px-2 text-sm text-muted-foreground transition-colors hover:text-primary"
         >
           {t('reset')}
         </button>

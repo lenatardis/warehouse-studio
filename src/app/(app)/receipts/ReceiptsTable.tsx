@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { RowChevron } from '@/components/RowChevron';
 import { localName } from '@/lib/localized';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import type { Currency, ReceiptStatus } from '@/generated/prisma/enums';
@@ -64,27 +65,28 @@ export async function ReceiptsTable({
             <th className="py-2 pr-4 text-right font-normal">{t('colLines')}</th>
             <th className="py-2 pr-4 text-right font-normal">{t('colTotal')}</th>
             <th className="py-2 text-right font-normal">{t('colTotalBase')}</th>
+            <th />
           </tr>
         </thead>
         <tbody className="tabular-nums">
           {receipts.map((r) => {
             const cents = toCents(r.docTotal);
             return (
-              <tr key={r.id} className="border-b last:border-0">
+              <tr key={r.id} className="group row-link border-b last:border-0">
                 <td className="py-2 pr-4 whitespace-nowrap">
                   {format.dateTime(r.date, { dateStyle: 'medium', timeZone: 'UTC' })}
                 </td>
                 <td className="py-2 pr-4">
-                  <Link
-                    href={`/receipts/${r.id}`}
-                    className="font-mono font-medium hover:underline"
-                  >
+                  <Link href={`/receipts/${r.id}`} className="row-target font-mono font-medium">
                     {r.number}
                   </Link>
                 </td>
                 {showSupplier && (
                   <td className="py-2 pr-4">
-                    <Link href={`/suppliers/${r.supplier.id}`} className="hover:underline">
+                    <Link
+                      href={`/suppliers/${r.supplier.id}`}
+                      className="row-above transition-colors hover:text-primary"
+                    >
                       {localName(r.supplier, locale)}
                     </Link>
                     <span className="ml-1.5 text-xs text-muted-foreground">
@@ -114,6 +116,7 @@ export async function ReceiptsTable({
                     maximumFractionDigits: 2,
                   })}
                 </td>
+                <RowChevron />
               </tr>
             );
           })}

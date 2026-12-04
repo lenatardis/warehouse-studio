@@ -21,6 +21,7 @@ export function StockActions({
   cellCode,
   warehouse,
   sku,
+  name,
   label,
   available,
   unit,
@@ -32,6 +33,8 @@ export function StockActions({
   /** The cell's warehouse code: a scanned target cell must be in it too. */
   warehouse: string;
   sku: string;
+  /** The product's name, where the page doesn't already show it. */
+  name?: string;
   /** Variant attributes and lot, shown in the dialog title. */
   label: string;
   available: number;
@@ -120,6 +123,7 @@ export function StockActions({
           <div className="space-y-1">
             <h2 id={`${uid}-title`} className="text-lg font-semibold">
               {titles[op]} · <span className="font-mono">{sku}</span>
+              {name && ` - ${name}`}
             </h2>
             <p className="text-sm text-muted-foreground">
               {label} · {cellCode} ·{' '}

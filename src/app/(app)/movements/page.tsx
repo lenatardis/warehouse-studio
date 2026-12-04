@@ -33,7 +33,7 @@ const FiltersSchema = z.object({
 });
 
 const linkClass =
-  'flex h-9 items-center rounded-md border bg-background px-3 data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50';
+  'flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50';
 
 export default async function MovementsPage({
   searchParams,
@@ -169,7 +169,7 @@ export default async function MovementsPage({
                     </td>
                     <td className="py-2 pr-4 whitespace-nowrap">{tr(m.reason)}</td>
                     <td className="py-2 pr-4">
-                      <Link href={`/products/${product.id}`} className="hover:underline">
+                      <Link href={`/products/${product.id}`} className="link">
                         <span className="font-mono">{product.sku}</span> -{' '}
                         {localName(product, locale)}
                       </Link>
@@ -185,7 +185,7 @@ export default async function MovementsPage({
                       {m.unit.cell && (
                         <Link
                           href={cellHref(m.unit.cell.warehouse.code, m.unit.cell.code)}
-                          className="font-mono hover:underline"
+                          className="font-mono link"
                         >
                           {!scope.current && `${m.unit.cell.warehouse.code} · `}
                           {m.unit.cell.code}
@@ -203,11 +203,11 @@ export default async function MovementsPage({
                     </td>
                     <td className="py-2 pr-4 text-muted-foreground">
                       {m.receipt ? (
-                        <Link href={`/receipts/${m.receipt.id}`} className="hover:underline">
+                        <Link href={`/receipts/${m.receipt.id}`} className="link">
                           {t('receipt', { number: m.receipt.number })}
                         </Link>
                       ) : m.transfer ? (
-                        <Link href={`/transfers/${m.transfer.id}`} className="hover:underline">
+                        <Link href={`/transfers/${m.transfer.id}`} className="link">
                           {t('transfer', { number: m.transfer.number })}
                         </Link>
                       ) : (
@@ -215,7 +215,7 @@ export default async function MovementsPage({
                           {partner && m.unit.cell && (
                             <Link
                               href={cellHref(m.unit.cell.warehouse.code, partner)}
-                              className="hover:underline"
+                              className="link"
                             >
                               {t(m.delta < 0 ? 'toCell' : 'fromCell', { cell: partner })}
                             </Link>
