@@ -46,7 +46,7 @@ function Tile({
       <div className="mt-1 text-2xl font-semibold">{children}</div>
     </>
   );
-  const box = 'block rounded-lg border p-4';
+  const box = 'block rounded-xl border bg-card p-4 shadow-sm';
   return href ? (
     <Link href={href} className={cn(box, 'transition-colors hover:bg-muted/50')}>
       {body}
@@ -105,7 +105,7 @@ export default async function Dashboard() {
       >
         <Link
           href="/cells"
-          className="flex flex-col justify-between gap-4 rounded-lg border p-5 transition-colors hover:bg-muted/50"
+          className="flex flex-col justify-between gap-4 rounded-xl border bg-card p-5 shadow-sm transition-colors hover:bg-muted/50"
         >
           <div>
             <div className="text-sm text-muted-foreground">{t('fillLabel')}</div>
@@ -183,7 +183,7 @@ export default async function Dashboard() {
 
       {/* All warehouses: one row each */}
       {!scope.current && (
-        <section aria-labelledby="by-warehouse" className="space-y-3">
+        <section aria-labelledby="by-warehouse" className="space-y-3 panel">
           <SectionTitle id="by-warehouse">{t('byWarehouse')}</SectionTitle>
           <div className="relative overflow-x-auto">
             <table className="w-full min-w-[40rem] text-sm">
@@ -234,7 +234,7 @@ export default async function Dashboard() {
       )}
 
       {/* Expiry: the pharmacy's first question every morning */}
-      <section aria-labelledby="expiry" className="scroll-mt-20 space-y-3">
+      <section aria-labelledby="expiry" className="scroll-mt-20 space-y-3 panel">
         <SectionTitle id="expiry">
           {t('expiryTitle')}{' '}
           <span className="text-sm font-normal text-muted-foreground">
@@ -269,7 +269,7 @@ export default async function Dashboard() {
                     <td className="py-2 pr-4">
                       <LotLabel id={e.lotId} number={e.lot} expiresAt={e.expiresAt} />
                     </td>
-                    <td className="py-2 pr-4">
+                    <td className="py-2 pr-4 whitespace-nowrap">
                       <Link
                         href={cellHref(e.warehouse, e.cell)}
                         className="font-mono hover:underline"
@@ -296,7 +296,7 @@ export default async function Dashboard() {
 
       <div className="grid gap-10 lg:grid-cols-2">
         {/* Fill per aisle: a meter list */}
-        <section aria-labelledby="aisles" className="space-y-3">
+        <section aria-labelledby="aisles" className="space-y-3 panel">
           <SectionTitle
             id="aisles"
             link={
@@ -307,7 +307,7 @@ export default async function Dashboard() {
           >
             {t('aislesTitle')}
           </SectionTitle>
-          <ul className="space-y-3">
+          <ul className="space-y-3 panel">
             {d.aisles.map((a) => (
               <li key={a.key} className="grid grid-cols-[6rem_1fr_3rem] items-center gap-3 text-sm">
                 <span>
@@ -325,7 +325,7 @@ export default async function Dashboard() {
         </section>
 
         {/* Low stock */}
-        <section aria-labelledby="low" className="space-y-3">
+        <section aria-labelledby="low" className="space-y-3 panel">
           <SectionTitle id="low">
             {t('lowTitle')}{' '}
             <span className="text-sm font-normal text-muted-foreground">
@@ -367,7 +367,7 @@ export default async function Dashboard() {
         </section>
       </div>
 
-      <section aria-labelledby="activity" className="space-y-3">
+      <section aria-labelledby="activity" className="space-y-3 panel">
         <SectionTitle
           id="activity"
           link={
@@ -381,7 +381,7 @@ export default async function Dashboard() {
         <ActivityChart weeks={d.activity} />
       </section>
 
-      <section aria-labelledby="latest" className="space-y-3">
+      <section aria-labelledby="latest" className="space-y-3 panel">
         <SectionTitle id="latest">{t('latestTitle')}</SectionTitle>
         {d.latest.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('latestEmpty')}</p>

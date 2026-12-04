@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import type { TransferOptions } from './data';
 import {
   deleteTransferAction,
@@ -52,6 +53,7 @@ export function TransferEditor({
   const [notice, setNotice] = useState('');
   const [pending, startTransition] = useTransition();
   const [busy, setBusy] = useState<'save' | 'ship' | 'delete' | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const dirty = snapshot(value) !== saved;
 
   const stockByKey = new Map(options.stock.map((s) => [s.key, s]));
@@ -107,17 +109,45 @@ export function TransferEditor({
     });
   };
 
+  const warehouseName = (wid: string) =>
+    options.warehouses.find((w) => String(w.id) === wid)?.name ?? '-';
+  const filledLines = value.lines.filter((l) => l.stock && /^\d+$/.test(l.qty));
+
+  /** Ship: ask first (see ConfirmDialog); lines over what a cell holds are flagged here. */
   const ship = () => {
-    if (id === undefined || dirty) return setNotice(t('unsaved'));
-    const to = options.warehouses.find((w) => String(w.id) === value.toWarehouseId)?.name ?? '';
-    if (!confirm(t('confirmShip', { to }))) return;
+    if (filledLines.length === 0) return setNotice(t('errors.noLines'));
+    if ([...taken].some(([key, qty]) => qty > (stockByKey.get(key)?.qty ?? 0)))
+      return setNotice(t('fixQuantities'));
+    setNotice('');
+    setConfirming(true);
+  };
+
+  /** Confirmed: save first if needed (a new or changed transfer), then ship. */
+  const confirmShip = () => {
+    setConfirming(false);
     setBusy('ship');
     startTransition(async () => {
-      const r = await shipTransferAction(id);
+      let shipId = id;
+      if (id === undefined || dirty) {
+        const saved = await saveTransfer(toInput(), id);
+        if (!saved.ok || !saved.id) {
+          setBusy(null);
+          return setNotice(saved.message);
+        }
+        shipId = saved.id;
+        setSaved(snapshot(value));
+      }
+      const r = await shipTransferAction(shipId!);
       setBusy(null);
-      if (!r.ok) return setNotice(r.message);
-      toast.success(r.message);
-      router.refresh();
+      if (r.ok) {
+        toast.success(r.message);
+        if (id === undefined) router.push(`/transfers/${shipId}`);
+        else router.refresh();
+      } else if (id === undefined) {
+        // Saved as a draft but not shipped: open the draft and say why.
+        toast.error(r.message, { duration: 10_000 });
+        router.push(`/transfers/${shipId}`);
+      } else setNotice(r.message);
     });
   };
 
@@ -137,7 +167,7 @@ export function TransferEditor({
 
   return (
     <div className="space-y-8">
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="grid gap-4 panel sm:grid-cols-2 lg:grid-cols-3">
         <div className="grid gap-2">
           <Label htmlFor={field('from')}>{t('from')}</Label>
           <select
@@ -181,7 +211,7 @@ export function TransferEditor({
         </div>
       </section>
 
-      <section className="space-y-3">
+      <section className="space-y-3 panel">
         <h2 className="text-lg font-semibold">{t('lines')}</h2>
         <p className="text-sm text-muted-foreground">{t('linesHint')}</p>
         <div className="relative overflow-x-auto">
@@ -278,17 +308,17 @@ export function TransferEditor({
           <Button type="button" onClick={save} disabled={pending} aria-busy={busy === 'save'}>
             {busy === 'save' ? t('saving') : t('save')}
           </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={ship}
+            disabled={pending}
+            aria-busy={busy === 'ship'}
+          >
+            {busy === 'ship' ? t('shipping') : t('ship')}
+          </Button>
           {id !== undefined && (
             <>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={ship}
-                disabled={pending}
-                aria-busy={busy === 'ship'}
-              >
-                {busy === 'ship' ? t('shipping') : t('ship')}
-              </Button>
               <Button
                 type="button"
                 variant="ghost"
@@ -303,6 +333,23 @@ export function TransferEditor({
           )}
         </div>
       </div>
+      <ConfirmDialog
+        open={confirming}
+        onCancel={() => setConfirming(false)}
+        onConfirm={confirmShip}
+        title={t('shipDialog.title')}
+        summary={t('shipDialog.summary', {
+          from: warehouseName(value.fromWarehouseId),
+          to: warehouseName(value.toWarehouseId),
+          lines: filledLines.length,
+          qty: format.number(filledLines.reduce((sum, l) => sum + Number(l.qty), 0)),
+        })}
+        points={(['leave', 'transit', 'receive', 'readOnly'] as const).map((k) =>
+          t(`shipDialog.${k}`, { to: warehouseName(value.toWarehouseId) }),
+        )}
+        confirmLabel={t('shipDialog.confirm')}
+        backLabel={t('shipDialog.back')}
+      />
     </div>
   );
 }

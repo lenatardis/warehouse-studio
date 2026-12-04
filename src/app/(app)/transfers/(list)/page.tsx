@@ -88,7 +88,7 @@ export default async function TransfersPage({
       {transfers.length === 0 ? (
         <EmptyState icon={Waypoints} title={t('empty')} text={t('emptyText')} />
       ) : (
-        <div className="relative overflow-x-auto">
+        <div className="relative overflow-x-auto panel">
           <table className="w-full min-w-[40rem] text-sm">
             <thead className="text-left text-muted-foreground">
               <tr className="border-b">

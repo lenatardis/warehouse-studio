@@ -34,6 +34,8 @@
   --color-warning: #fbb315;
   /* Sidebar / top bar: dark slate behind the teal accent */
   --color-sidebar: oklch(0.24 0.03 256);
+  /* The page behind the content panels: a light tint of the sidebar's slate. */
+  --color-canvas: oklch(0.965 0.007 256);
 }
 
 /* === Variable values (OKLCH) === */
@@ -80,6 +82,11 @@
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
+}
+
+/* A white content block on the tinted page (see components/Panel.tsx). Plain on paper. */
+@utility panel {
+  @apply rounded-xl border bg-card p-4 shadow-sm sm:p-5 print:rounded-none print:border-0 print:p-0 print:shadow-none;
 }
 
 /* === Global styles, in the base layer so utilities still win === */

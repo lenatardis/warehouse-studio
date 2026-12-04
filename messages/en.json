@@ -35,7 +35,10 @@
     "category": "Category",
     "storage": "Storage",
     "uom": "Counted in",
-    "nameUk": "Name in Ukrainian"
+    "nameUk": "Name in Ukrainian",
+    "addTitle": "Add a product",
+    "addHint": "SKU, name and category; strength, form and pack size are added as variants on the product’s page.",
+    "catalogue": "Catalogue"
   },
   "Search": {
     "label": "Search",
@@ -219,7 +222,8 @@
     "owed": "Owed",
     "owedLine": "Owed: {amount}",
     "nothingOwed": "Nothing owed",
-    "nameUk": "Name in Ukrainian"
+    "nameUk": "Name in Ukrainian",
+    "addTitle": "Add a supplier"
   },
   "Receipts": {
     "title": "Receipts",
@@ -290,7 +294,6 @@
     "noChanges": "Nothing has changed",
     "post": "Post",
     "posting": "Posting…",
-    "confirmPost": "Post receipt {number}? Stock will be added to the cells and the document becomes read-only.",
     "posted": "Receipt posted: stock added",
     "cancel": "Cancel receipt",
     "cancelling": "Cancelling…",
@@ -299,7 +302,6 @@
     "deleteDraft": "Delete draft",
     "confirmDelete": "Delete this draft? It has not affected stock.",
     "deleted": "Draft deleted",
-    "unsaved": "Save the draft before posting.",
     "postedOn": "Posted {date}",
     "cancelledOn": "Cancelled {date}",
     "readOnly": "Posted documents can't be edited. To correct one, cancel it and create a new receipt.",
@@ -379,7 +381,18 @@
     "lotKnown": "This lot is on record with expiry {date}",
     "warehouse": "Deliver to",
     "cellOtherWarehouse": "This cell is in another warehouse",
-    "printLotLabels": "Lot labels"
+    "printLotLabels": "Lot labels",
+    "postDialog": {
+      "summary": "Receipt {number} from {supplier} into {warehouse}: {lines, plural, one {# line} other {# lines}}, {total}.",
+      "title": "Post this receipt?",
+      "stock": "Every line goes onto stock in its cell now, and the movement log records it.",
+      "lots": "Lot numbers and expiry dates are saved with the stock; new lots are created.",
+      "readOnly": "The receipt becomes read-only: it can’t be edited after posting.",
+      "correct": "To fix a mistake, an accountant cancels it (this takes the goods back off stock, only while they’re still in the cells) and the receipt is entered again.",
+      "payable": "The document total becomes a debt to the supplier until it’s paid.",
+      "back": "Not yet",
+      "confirm": "Post"
+    }
   },
   "Stock": {
     "pick": "Pick",
@@ -725,10 +738,8 @@
     "saving": "Saving…",
     "saved": "Transfer saved",
     "noChanges": "Nothing has changed",
-    "unsaved": "Save the draft first",
     "ship": "Ship",
     "shipping": "Shipping…",
-    "confirmShip": "Ship this transfer to {to}? The stock leaves its cells now and is in transit until received.",
     "shipped": "Shipped: the stock is in transit",
     "deleteDraft": "Delete draft",
     "confirmDelete": "Delete this draft?",
@@ -768,7 +779,18 @@
       "incomplete": "Fill in every line: stock and quantity",
       "failed": "Something went wrong, nothing was changed"
     },
-    "listTitle": "Transfers"
+    "listTitle": "Transfers",
+    "shipDialog": {
+      "title": "Ship this transfer?",
+      "summary": "From {from} to {to}: {lines, plural, one {# line} other {# lines}}, {qty} in all.",
+      "leave": "The goods leave their cells now: they no longer count as stock here, and the movement log records it.",
+      "transit": "Until they arrive they show as \"in transit\" on the dashboard and on this transfer.",
+      "receive": "In {to}, someone receives them into cells; lot numbers and expiry dates travel with them.",
+      "readOnly": "The transfer can no longer be edited or deleted.",
+      "back": "Not yet",
+      "confirm": "Ship"
+    },
+    "fixQuantities": "Some lines ask for more than their cell holds: fix the quantities first."
   },
   "Scan": {
     "button": "Scan",

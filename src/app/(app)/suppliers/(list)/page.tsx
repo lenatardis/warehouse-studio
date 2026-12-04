@@ -8,6 +8,7 @@ import { prisma } from '@/lib/prisma';
 import { outstanding } from '@/lib/payables';
 import { centsToNumber } from '@/lib/money';
 import { SupplierForm } from '../SupplierForm';
+import { Panel } from '@/components/Panel';
 
 export default async function SuppliersPage() {
   const [t, format, locale, suppliers, posted] = await Promise.all([
@@ -44,12 +45,16 @@ export default async function SuppliersPage() {
     <div className="container space-y-8">
       <h1 className="text-2xl font-semibold">{t('title')}</h1>
 
-      {(await userCan('suppliers')) && <SupplierForm />}
+      {(await userCan('suppliers')) && (
+        <Panel title={t('addTitle')} id="add-supplier">
+          <SupplierForm />
+        </Panel>
+      )}
 
       {suppliers.length === 0 ? (
         <EmptyState icon={Truck} title={t('empty')} text={t('emptyText')} />
       ) : (
-        <div className="relative overflow-x-auto">
+        <div className="relative overflow-x-auto panel">
           <table className="w-full min-w-[32rem] text-sm">
             <thead className="text-left text-muted-foreground">
               <tr className="border-b">

@@ -145,7 +145,7 @@ export default async function MovementsPage({
           <EmptyState icon={ArrowLeftRight} title={t('emptyNone')} text={t('emptyNoneText')} />
         )
       ) : (
-        <div className="relative overflow-x-auto">
+        <div className="relative overflow-x-auto panel">
           <table className="w-full min-w-[54rem] text-sm">
             <thead className="text-left text-muted-foreground">
               <tr className="border-b">

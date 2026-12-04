@@ -27,7 +27,7 @@ async function Aisle({ aisle, cells }: { aisle: string; cells: CellView[] }) {
   const pad = (n: number) => String(n).padStart(2, '0');
 
   return (
-    <section aria-labelledby={`aisle-${id}`} className="space-y-3">
+    <section aria-labelledby={`aisle-${id}`} className="space-y-3 panel">
       <h2 id={`aisle-${id}`} className="flex items-baseline gap-3">
         <span className="text-lg font-semibold">{t('aisle', { aisle })}</span>
         <span className="text-sm text-muted-foreground">{t('aisleStats', { avg })}</span>
@@ -84,7 +84,7 @@ async function CellTable({ cells }: { cells: CellView[] }) {
     getFormatter(),
   ]);
   return (
-    <details className="rounded-md border p-4">
+    <details className="panel">
       <summary className="cursor-pointer text-sm font-medium">{t('showTable')}</summary>
       <div className="relative mt-4 overflow-x-auto">
         <table className="w-full min-w-[32rem] text-sm">

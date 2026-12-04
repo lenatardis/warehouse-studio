@@ -160,7 +160,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
             currency: receipt.currency,
             exchangeRate: receipt.exchangeRate.toString(),
             docTotal: receipt.docTotal.toFixed(2),
-            comment: receipt.comment ?? '',
+            comment: localNote(receipt.comment ?? '', locale),
             lines: receipt.lines.map((l) => ({
               key: `db${l.id}`,
               variantId: String(l.variantId),
@@ -245,7 +245,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
         )}
       </dl>
 
-      <section className="space-y-3">
+      <section className="space-y-3 panel">
         <h2 className="text-lg font-semibold">{t('lines')}</h2>
         <div className="relative overflow-x-auto">
           <table className="w-full min-w-[48rem] text-sm">
@@ -313,7 +313,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
       </section>
 
       {receipt.status === 'POSTED' && (
-        <section className="space-y-3 print:hidden" aria-labelledby="payments-title">
+        <section className="space-y-3 panel print:hidden" aria-labelledby="payments-title">
           <div className="flex flex-wrap items-center gap-3">
             <h2 id="payments-title" className="text-lg font-semibold">
               {tp('title')}
@@ -368,7 +368,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
         </section>
       )}
 
-      <section className={receipt.movements.length ? 'space-y-3 print:hidden' : 'hidden'}>
+      <section className={receipt.movements.length ? 'space-y-3 panel print:hidden' : 'hidden'}>
         <h2 className="text-lg font-semibold">{t('movements')}</h2>
         <div className="relative overflow-x-auto">
           <table className="w-full min-w-[40rem] text-sm">

@@ -39,7 +39,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       >
         {t('skip')}
       </a>
-      <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] print:block">
+      <div className="min-h-dvh bg-canvas lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] print:block print:bg-white">
         {/* Sidebar (lg and up): dark slate, using the .dark theme tokens */}
         <aside className="dark sticky top-0 hidden h-dvh flex-col gap-8 overflow-y-auto bg-sidebar p-4 text-foreground lg:flex print:hidden!">
           {brand}

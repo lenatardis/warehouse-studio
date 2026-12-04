@@ -54,12 +54,12 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
         </Link>
       </div>
 
-      <section className={(await userCan('suppliers')) ? 'space-y-3' : 'hidden'}>
+      <section className={(await userCan('suppliers')) ? 'space-y-3 panel' : 'hidden'}>
         <h2 className="text-lg font-semibold">{t('edit')}</h2>
         <SupplierForm supplier={supplier} />
       </section>
 
-      <section className="space-y-3">
+      <section className="space-y-3 panel">
         <h2 className="text-lg font-semibold">{t('itsReceipts')}</h2>
         {supplier.receipts.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('noReceipts')}</p>

@@ -167,7 +167,7 @@ export default async function CellPage({
         </div>
       </div>
 
-      <section className="space-y-3">
+      <section className="space-y-3 panel">
         <h2 className="text-lg font-semibold">{t('contents')}</h2>
         {cell.units.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('emptyCell')}</p>
@@ -227,7 +227,7 @@ export default async function CellPage({
         )}
       </section>
 
-      <section className="space-y-3">
+      <section className="space-y-3 panel">
         <h2 className="text-lg font-semibold">{t('recent')}</h2>
         {movements.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('noMovements')}</p>

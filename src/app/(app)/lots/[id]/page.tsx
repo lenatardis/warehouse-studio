@@ -122,7 +122,7 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
         </Link>
       </div>
 
-      <section className="space-y-3">
+      <section className="space-y-3 panel">
         <h2 className="text-lg font-semibold">
           {t('whereNow')}{' '}
           <span className="text-sm font-normal text-muted-foreground tabular-nums">
@@ -156,7 +156,7 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
         )}
       </section>
 
-      <section className="space-y-3">
+      <section className="space-y-3 panel">
         <h2 className="text-lg font-semibold">{t('history')}</h2>
         <div className="relative overflow-x-auto">
           <table className="w-full min-w-[40rem] text-sm">

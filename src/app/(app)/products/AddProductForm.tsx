@@ -29,7 +29,7 @@ export function AddProductForm() {
     <form
       ref={formRef}
       action={formAction}
-      className="grid items-end gap-4 md:grid-cols-[160px_1fr_200px_auto]"
+      className="grid items-end gap-4 md:grid-cols-[10rem_minmax(0,22rem)_17rem_auto]"
     >
       <div className="grid gap-2">
         <Label htmlFor="sku">{tc('sku')}</Label>
@@ -47,7 +47,7 @@ export function AddProductForm() {
           id="category"
           name="category"
           defaultValue="MEDICINES"
-          className="h-9 rounded-md border bg-background px-2 text-sm"
+          className="h-9 w-full min-w-0 rounded-md border bg-background px-2 text-sm"
         >
           {Object.values(Category).map((c) => (
             <option key={c} value={c}>
@@ -57,7 +57,13 @@ export function AddProductForm() {
         </select>
       </div>
 
-      <Button type="submit" disabled={pending} aria-busy={pending} size="lg" className="shadow-sm">
+      <Button
+        type="submit"
+        disabled={pending}
+        aria-busy={pending}
+        size="lg"
+        className="shadow-sm md:justify-self-start"
+      >
         {pending ? t('submitting') : t('submit')}
       </Button>
 

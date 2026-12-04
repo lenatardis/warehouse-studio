@@ -72,7 +72,7 @@ export function ReceiveForm({
   };
 
   return (
-    <section className="space-y-3 rounded-lg border p-4">
+    <section className="space-y-3 panel">
       <h2 className="text-lg font-semibold">{t('receiveTitle', { to })}</h2>
       <p className="text-sm text-muted-foreground">{t('receiveHint')}</p>
       <ul className="divide-y text-sm">

@@ -34,11 +34,13 @@ test('receive → move → pick, recorded in the movement log', async ({ page })
   await page.getByLabel('Expiry date 1').fill('2030-12-31');
   await page.getByLabel('Qty 1').fill('50');
   await page.getByLabel('Unit price 1').fill('0.50');
-  await page.getByRole('button', { name: 'Save draft' }).click();
-  await expect(page).toHaveURL(/\/receipts\/\d+$/);
-
-  page.once('dialog', (d) => d.accept());
+  // Post straight away (no draft first): it asks, explaining what posting does.
   await page.getByRole('button', { name: 'Post', exact: true }).click();
+  const confirm = page.locator('dialog[open]');
+  await expect(confirm.getByRole('heading', { name: 'Post this receipt?' })).toBeVisible();
+  await expect(confirm).toContainText('E2E-001 from E2E Pharma into E2E main: 1 line');
+  await confirm.getByRole('button', { name: 'Post', exact: true }).click();
+  await expect(page).toHaveURL(/\/receipts\/\d+$/);
   await expect(page.locator('dd', { hasText: /^Posted .* · Demo · \S+$/ })).toBeVisible();
 
   // Move 20 to E-01-02, then pick 5 from there.
@@ -118,12 +120,13 @@ test('a transfer ships a lot to the branch and is received there', async ({ page
   await page.goto('/transfers/new');
   await page.getByLabel('Stock to send: product · lot · cell 1').selectOption({ index: 1 });
   await page.getByLabel('Quantity 1').fill('10');
-  await page.getByRole('button', { name: 'Save draft' }).click();
+  // Ship straight away: it asks, explaining what shipping does.
+  await page.getByRole('button', { name: 'Ship', exact: true }).click();
+  const confirm = page.locator('dialog[open]');
+  await expect(confirm).toContainText('From E2E main to E2E branch: 1 line, 10 in all.');
+  await confirm.getByRole('button', { name: 'Ship', exact: true }).click();
   await expect(page).toHaveURL(/\/transfers\/\d+$/);
   await expect(page.getByRole('heading', { name: /Transfer TR-0001/ })).toBeVisible();
-
-  page.once('dialog', (d) => d.accept());
-  await page.getByRole('button', { name: 'Ship', exact: true }).click();
   await expect(page.getByText('In transit').first()).toBeVisible();
 
   // The suggested cell is the branch's only one; receive into it.

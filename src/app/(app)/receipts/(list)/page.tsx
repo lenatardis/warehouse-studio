@@ -129,7 +129,9 @@ export default async function ReceiptsPage({
           />
         )
       ) : (
-        <ReceiptsTable receipts={receipts} />
+        <div className="panel">
+          <ReceiptsTable receipts={receipts} />
+        </div>
       )}
 
       {totalPages > 1 && (

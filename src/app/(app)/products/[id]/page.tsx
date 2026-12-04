@@ -122,7 +122,7 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
         </Link>
       </div>
 
-      <section aria-labelledby="stock-heading" className="space-y-3">
+      <section aria-labelledby="stock-heading" className="space-y-3 panel">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <div className="space-y-1">
             <h2 id="stock-heading" className="text-lg font-semibold">
@@ -234,7 +234,10 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
         )}
       </section>
 
-      <section aria-labelledby="details-heading" className={editable ? 'space-y-3' : 'hidden'}>
+      <section
+        aria-labelledby="details-heading"
+        className={editable ? 'space-y-3 panel' : 'hidden'}
+      >
         <h2 id="details-heading" className="text-lg font-semibold">
           {t('details')}
         </h2>

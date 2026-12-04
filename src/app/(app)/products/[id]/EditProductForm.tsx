@@ -81,7 +81,7 @@ export function EditProductForm({
           <Input id="nameUk" name="nameUk" defaultValue={nameUk} lang="uk" />
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-[1fr_1.4fr_0.8fr]">
+        <div className="grid gap-4 sm:grid-cols-[1fr_1.3fr_1fr]">
           <div className="grid gap-2">
             <Label htmlFor="category">{tp('category')}</Label>
             <select id="category" name="category" defaultValue={category} className={SELECT}>

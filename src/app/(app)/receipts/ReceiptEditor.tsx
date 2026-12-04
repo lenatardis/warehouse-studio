@@ -14,6 +14,7 @@ import { centsToNumber, isDecimal, lineTotalCents, toBaseCents, toCents } from '
 import { suggestCells } from '@/lib/cells';
 import { CSV_TEMPLATE, importReceiptLines, type CsvProblem } from '@/lib/csv-import';
 import { useLive } from '@/components/live/LiveProvider';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import type { EditorOptions } from './data';
 
 /** Today in Kyiv as YYYY-MM-DD (expiry dates compare as strings). */
@@ -90,11 +91,18 @@ export function ReceiptEditor({
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
   const [busy, setBusy] = useState<'save' | 'post' | 'delete' | 'rate' | null>(null);
+  const [confirming, setConfirming] = useState(false);
 
   const dirty = snapshot(value) !== saved;
   const cur = value.currency;
   const money = (cents: bigint, currency: string = cur) =>
-    format.number(centsToNumber(cents), { style: 'currency', currency });
+    // narrowSymbol: Node and the browser spell some currencies differently
+    // (UAH as "₴" vs "грн"), which would break hydration; the narrow symbol matches.
+    format.number(centsToNumber(cents), {
+      style: 'currency',
+      currency,
+      currencyDisplay: 'narrowSymbol',
+    });
 
   // ----- derived numbers -------------------------------------------------
   const lineCents = value.lines.map((l) =>
@@ -270,16 +278,51 @@ export function ReceiptEditor({
     });
   };
 
+  /** Post: check the totals here first, then ask for confirmation (see PostDialog). */
   const post = () => {
-    if (id === undefined || dirty) return setNotice({ ok: false, text: t('unsaved') });
-    if (!confirm(t('confirmPost', { number: value.number }))) return;
+    if (docCents === null) return setNotice({ ok: false, text: t('errors.totalInvalid') });
+    if (docCents !== linesTotal)
+      return setNotice({
+        ok: false,
+        text: t('totalsMismatch', {
+          doc: money(docCents),
+          lines: money(linesTotal),
+          diff: money(docCents - linesTotal),
+        }),
+      });
+    setNotice(null);
+    setConfirming(true);
+  };
+
+  /** Confirmed: save first if needed (a new or changed document), then post. */
+  const confirmPost = () => {
+    setConfirming(false);
     setBusy('post');
     startTransition(async () => {
-      const result = await postReceiptAction(id, version);
+      let postId = id;
+      let postVersion = version;
+      if (id === undefined || dirty) {
+        const { lines, ...header } = value;
+        const saved = await saveReceipt({ ...header, id, lines: lines.map(toInput) }, version);
+        if (!saved.ok || !saved.id) {
+          setBusy(null);
+          return setNotice({ ok: false, text: saved.message });
+        }
+        postId = saved.id;
+        postVersion = saved.version;
+        setSaved(snapshot(value));
+        setVersion(saved.version);
+      }
+      const result = await postReceiptAction(postId!, postVersion);
       setBusy(null);
       if (result.ok) {
         toast.success(result.message);
-        router.refresh();
+        if (id === undefined) router.push(`/receipts/${postId}`);
+        else router.refresh();
+      } else if (id === undefined) {
+        // Saved as a draft but not posted: open the draft and say why.
+        toast.error(result.message, { duration: 10_000 });
+        router.push(`/receipts/${postId}`);
       } else {
         setNotice({ ok: false, text: result.message });
       }
@@ -310,7 +353,7 @@ export function ReceiptEditor({
         </p>
       )}
       {/* ----- header ----- */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="grid gap-4 panel sm:grid-cols-2 lg:grid-cols-3">
         <div className="grid gap-2">
           <Label htmlFor={field('warehouse')}>{t('warehouse')}</Label>
           <select
@@ -426,7 +469,7 @@ export function ReceiptEditor({
       </section>
 
       {/* ----- lines ----- */}
-      <section className="space-y-3">
+      <section className="space-y-3 panel">
         <h2 className="text-lg font-semibold">{t('lines')}</h2>
         {value.lines.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('noLines')}</p>
@@ -736,17 +779,17 @@ export function ReceiptEditor({
           <Button type="button" variant="outline" onClick={checkTotals} disabled={pending}>
             {t('checkTotals')}
           </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={post}
+            disabled={pending}
+            aria-busy={busy === 'post'}
+          >
+            {busy === 'post' ? t('posting') : t('post')}
+          </Button>
           {id !== undefined && (
             <>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={post}
-                disabled={pending}
-                aria-busy={busy === 'post'}
-              >
-                {busy === 'post' ? t('posting') : t('post')}
-              </Button>
               <Button
                 type="button"
                 variant="ghost"
@@ -761,6 +804,25 @@ export function ReceiptEditor({
           )}
         </div>
       </div>
+      <ConfirmDialog
+        open={confirming}
+        onCancel={() => setConfirming(false)}
+        onConfirm={confirmPost}
+        title={t('postDialog.title')}
+        points={(['stock', 'lots', 'readOnly', 'correct', 'payable'] as const).map((k) =>
+          t(`postDialog.${k}`),
+        )}
+        confirmLabel={t('postDialog.confirm')}
+        backLabel={t('postDialog.back')}
+        summary={t('postDialog.summary', {
+          number: value.number || '-',
+          supplier: options.suppliers.find((x) => String(x.id) === value.supplierId)?.name ?? '-',
+          warehouse:
+            options.warehouses.find((w) => String(w.id) === value.warehouseId)?.name ?? '-',
+          lines: value.lines.filter((l) => l.variantId).length,
+          total: docCents === null ? '-' : money(docCents),
+        })}
+      />
     </div>
   );
 }

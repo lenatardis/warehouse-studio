@@ -139,7 +139,7 @@ export default async function TransferPage({ params }: { params: Promise<{ id: s
     <div className="container space-y-8">
       {header}
 
-      <section className="space-y-3">
+      <section className="space-y-3 panel">
         <h2 className="text-lg font-semibold">{t('lines')}</h2>
         <div className="relative overflow-x-auto">
           <table className="w-full min-w-[48rem] text-sm">
