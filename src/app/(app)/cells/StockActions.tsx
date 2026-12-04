@@ -8,6 +8,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { stockAction } from './actions';
+import { ScanLine } from 'lucide-react';
+import { ScanDialog } from '@/components/scan/ScanDialog';
+import { parseScan } from '@/lib/scan-codes';
 
 type Op = 'pick' | 'move' | 'adjust';
 const FIELD = 'h-9 w-full rounded-md border bg-background px-2 text-sm';
@@ -16,6 +19,7 @@ export function StockActions({
   lotId,
   cellId,
   cellCode,
+  warehouse,
   sku,
   label,
   available,
@@ -25,6 +29,8 @@ export function StockActions({
   lotId: number;
   cellId: number;
   cellCode: string;
+  /** The cell's warehouse code: a scanned target cell must be in it too. */
+  warehouse: string;
   sku: string;
   /** Variant attributes and lot, shown in the dialog title. */
   label: string;
@@ -42,10 +48,24 @@ export function StockActions({
   const [error, setError] = useState('');
   const [direction, setDirection] = useState<'add' | 'remove'>('remove');
   const [pending, startTransition] = useTransition();
+  const [toCell, setToCell] = useState('');
+  const [scanning, setScanning] = useState(false);
+  const ts = useTranslations('Scan');
+
+  /** A scanned shelf label → the Move target, if it's a cell this stock may go to. */
+  const scanTarget = (text: string) => {
+    const target = parseScan(text);
+    if (target?.kind !== 'cell') return ts('notACell');
+    const cell = cells.find((c) => c.code === target.code);
+    if (target.warehouse !== warehouse || !cell) return ts('cellNotAllowed', { cell: target.code });
+    setToCell(String(cell.id));
+    return null;
+  };
 
   const open = (next: Op) => {
     setOp(next);
     setError('');
+    setToCell('');
     dialog.current?.showModal();
   };
 
@@ -146,16 +166,34 @@ export function StockActions({
           {op === 'move' && (
             <div className="grid gap-2">
               <Label htmlFor={`${uid}-to`}>{t('toCell')}</Label>
-              <select id={`${uid}-to`} name="toCellId" required className={FIELD} defaultValue="">
-                <option value="" disabled>
-                  {t('chooseCell')}
-                </option>
-                {cells.map((c) => (
-                  <option key={c.id} value={c.id} disabled={c.free <= 0}>
-                    {t('cellFree', { code: c.code, free: format.number(Math.max(0, c.free)) })}
+              <div className="flex gap-2">
+                <select
+                  id={`${uid}-to`}
+                  name="toCellId"
+                  required
+                  className={FIELD}
+                  value={toCell}
+                  onChange={(e) => setToCell(e.target.value)}
+                >
+                  <option value="" disabled>
+                    {t('chooseCell')}
                   </option>
-                ))}
-              </select>
+                  {cells.map((c) => (
+                    <option key={c.id} value={c.id} disabled={c.free <= 0}>
+                      {t('cellFree', { code: c.code, free: format.number(Math.max(0, c.free)) })}
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setScanning(true)}
+                  aria-label={ts('scanCell')}
+                  title={ts('scanCell')}
+                >
+                  <ScanLine aria-hidden className="size-4" />
+                </Button>
+              </div>
             </div>
           )}
 
@@ -209,6 +247,12 @@ export function StockActions({
           </div>
         </form>
       </dialog>
+      <ScanDialog
+        open={scanning}
+        title={ts('scanCell')}
+        onClose={() => setScanning(false)}
+        onCode={scanTarget}
+      />
     </>
   );
 }

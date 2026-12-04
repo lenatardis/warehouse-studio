@@ -1,3 +1,5 @@
+import Link from 'next/link';
+import { Printer } from 'lucide-react';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { averageFill } from '@/lib/cells';
 import { getScope } from '@/lib/warehouses';
@@ -30,6 +32,15 @@ async function Aisle({ aisle, cells }: { aisle: string; cells: CellView[] }) {
         <span className="text-lg font-semibold">{t('aisle', { aisle })}</span>
         <span className="text-sm text-muted-foreground">{t('aisleStats', { avg })}</span>
         {cells[0] && <StorageBadge storage={cells[0].storage} className="self-center" />}
+        {cells[0] && (
+          <Link
+            href={`/labels/cells?warehouse=${cells[0].warehouse}&aisle=${aisle}`}
+            className="ml-auto inline-flex items-center gap-1.5 self-center text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+          >
+            <Printer aria-hidden className="size-3.5" />
+            {t('printAisle')}
+          </Link>
+        )}
       </h2>
       {cells[0]?.storage === 'COLD' && (
         <p className="-mt-2 text-sm text-muted-foreground">{t('coldAisle')}</p>

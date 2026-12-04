@@ -53,3 +53,4 @@ AGENTS.md
 # test reports
 /playwright-report/
 /test-results/
+/public/zxing/

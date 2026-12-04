@@ -152,7 +152,8 @@
     "expiredShort": "Expired",
     "coldAisle": "Pharmaceutical fridges, 2–8 °C: only cold-chain products go here.",
     "colStorage": "Storage",
-    "allWarehouses": "All warehouses"
+    "allWarehouses": "All warehouses",
+    "printAisle": "Print shelf labels"
   },
   "CellPage": {
     "title": "Cell <mono>{code}</mono>",
@@ -172,7 +173,9 @@
     "notFoundTitle": "Cell not found",
     "notFoundText": "There is no cell with this code.",
     "colLot": "Lot",
-    "lot": "lot {lot}"
+    "lot": "lot {lot}",
+    "printShelfLabel": "Shelf label",
+    "printLotLabels": "Lot labels"
   },
   "Reason": {
     "RECEIPT": "Receipt",
@@ -373,7 +376,8 @@
     "lineExpired": "Already expired: it can’t be received",
     "lotKnown": "This lot is on record with expiry {date}",
     "warehouse": "Deliver to",
-    "cellOtherWarehouse": "This cell is in another warehouse"
+    "cellOtherWarehouse": "This cell is in another warehouse",
+    "printLotLabels": "Lot labels"
   },
   "Stock": {
     "pick": "Pick",
@@ -762,5 +766,41 @@
       "failed": "Something went wrong, nothing was changed"
     },
     "listTitle": "Transfers"
+  },
+  "Scan": {
+    "button": "Scan",
+    "title": "Scan a label",
+    "scanCell": "Scan the destination cell",
+    "close": "Close",
+    "typeHint": "Or type the code (a USB scanner types here too):",
+    "open": "Open",
+    "denied": "Camera access was refused. Allow it in the browser, or type the code below.",
+    "noCamera": "No camera available here. Type the code below, or use a hardware scanner.",
+    "unknown": "“{code}” isn’t a Warehouse Studio label.",
+    "notACell": "That isn’t a shelf label. Scan the label on the shelf.",
+    "cellNotAllowed": "{cell} can’t take this stock: it’s in another warehouse, has the wrong storage, or is this cell."
+  },
+  "Labels": {
+    "summary": "{labels, plural, one {# label} other {# labels}} on {sheets, plural, one {# A4 sheet} other {# A4 sheets}} (3 × 8, 70 × 37 mm)",
+    "skip": "Skip used labels",
+    "copies": "Copies of each",
+    "apply": "Apply",
+    "back": "Back",
+    "cellsTitle": "Shelf labels · {warehouse}",
+    "lotsTitle": "Lot labels",
+    "lotShort": "LOT",
+    "expShort": "EXP"
+  },
+  "LotPage": {
+    "title": "Lot {lot}",
+    "printLabels": "Print lot labels",
+    "whereNow": "Where it is now",
+    "total": "{qty} in stock",
+    "inTransit": "{qty} in transit",
+    "noStock": "None of this lot is in stock.",
+    "history": "History",
+    "notFoundTitle": "Lot not found",
+    "notFoundText": "There is no lot with this number.",
+    "searchMovements": "Search the movement log →"
   }
 }

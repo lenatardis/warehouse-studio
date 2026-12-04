@@ -22,6 +22,13 @@ suppliers are fictional.
   transfer document: draft → shipped (the stock leaves its cells and is "in transit") →
   received into cells chosen on arrival, with the same storage and capacity checks. Lots keep
   their numbers and expiry dates on the way, and expired stock isn't shipped.
+- **Labels and scanning.** Shelf labels for cells and labels for lots, printed on standard
+  A4 sticker sheets (3 × 8, 70 × 37 mm; already-used stickers can be skipped). Each QR code
+  holds the link to its page, so any phone camera opens the cell or the lot directly. The
+  in-app scanner uses the browser's barcode reader where there is one and a WebAssembly
+  reader elsewhere; it opens what it reads, and in the Move dialog it fills in the target
+  cell. A USB or Bluetooth scanner works in the same field, since it types what it reads.
+  A lot's page shows where it is in every warehouse and its whole history.
 - **Lots and expiry dates.** Stock is kept per lot (the manufacturer's batch) per cell. Every
   receipt line records the lot number and expiry date; one lot number always has one expiry
   date, and goods that have already expired aren't accepted.
@@ -249,11 +256,11 @@ pnpm test:e2e    # builds the app and runs the browser test
   database. They cover receipts, stock operations and variants, FEFO, expired stock, storage
   conditions and lot numbers, including races where two operations hit the same stock or
   cell at once, and transfers: shipping, receiving, in-transit stock, and that warehouses
-  keep their stock and FEFO apart.
+  keep their stock and FEFO apart. Unit tests also cover reading scanned codes.
 - **The end-to-end tests** sign in with the demo button, enter and post a receipt, move part
   of the stock and pick some of it, check that over-picking is refused and read the result in
-  the movement log; pay the receipt as an accountant; and ship a lot to the branch and
-  receive it there.
+  the movement log; pay the receipt as an accountant; ship a lot to the branch and receive
+  it there; and open a cell from a typed code and its lot from a printed label's link.
 
 CI runs lint, the type check, formatting, both test suites and the end-to-end test on every
 push and pull request.
@@ -278,11 +285,6 @@ fill in `ADMIN_NAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` before seedin
 
 Other scripts: `pnpm check` (lint, type check and formatting), `pnpm db:studio` (Prisma
 Studio).
-
-## Coming next
-
-- **Barcode scanning:** printable labels for cells and products, and scanning with a phone
-  camera or a handheld scanner to open a cell or fill in a pick or move.
 
 ## Future ideas
 

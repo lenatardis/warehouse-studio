@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { CircleAlert, Clock, Snowflake } from 'lucide-react';
 import type { Storage } from '@/generated/prisma/client';
@@ -40,13 +41,28 @@ export async function RxBadge({ rx }: { rx: boolean }) {
  * A lot number with its expiry date, flagged when expired or expiring soon.
  * Status is always icon + word, never colour alone.
  */
-export async function LotLabel({ number, expiresAt }: { number: string; expiresAt: Date }) {
+export async function LotLabel({
+  number,
+  expiresAt,
+  id,
+}: {
+  number: string;
+  expiresAt: Date;
+  /** The lot's id: the number links to the lot's page. */
+  id?: number;
+}) {
   const [t, format] = await Promise.all([getTranslations('Lots'), getFormatter()]);
   const status = expiryStatus(expiresAt);
   const date = format.dateTime(expiresAt, { dateStyle: 'medium', timeZone: 'UTC' });
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span className="font-mono text-xs">{number}</span>
+      {id ? (
+        <Link href={`/lots/${id}`} className="font-mono text-xs underline-offset-2 hover:underline">
+          {number}
+        </Link>
+      ) : (
+        <span className="font-mono text-xs">{number}</span>
+      )}
       <span className="text-xs text-muted-foreground tabular-nums">{t('until', { date })}</span>
       {status === 'expired' && (
         <span className={cn(BADGE, 'bg-rose-100 text-rose-900')}>

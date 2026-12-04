@@ -10,6 +10,7 @@ import { LiveProvider } from '@/components/live/LiveProvider';
 import { HereNow, OnlineNow } from '@/components/live/Presence';
 import { DemoNotice } from '@/components/DemoNotice';
 import { WarehouseSwitch } from '@/components/WarehouseSwitch';
+import { ScanButton } from '@/components/scan/ScanButton';
 import { getScope } from '@/lib/warehouses';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -43,7 +44,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <aside className="dark sticky top-0 hidden h-dvh flex-col gap-8 overflow-y-auto bg-sidebar p-4 text-foreground lg:flex print:hidden!">
           {brand}
           <div className="flex-1 space-y-6">
-            {warehouseSwitch}
+            <div className="space-y-2">
+              {warehouseSwitch}
+              <ScanButton />
+            </div>
             <AppNav />
           </div>
           <div className="space-y-3">
@@ -70,7 +74,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               {t('name')}
             </Link>
           </div>
-          <LanguageSwitcher />
+          <div className="flex items-center gap-2">
+            <ScanButton compact />
+            <LanguageSwitcher />
+          </div>
         </header>
 
         <main id="main" tabIndex={-1} className="min-w-0 pt-2 pb-16 outline-none lg:pt-4">

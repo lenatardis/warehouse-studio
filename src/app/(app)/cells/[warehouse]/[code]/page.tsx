@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Printer } from 'lucide-react';
 import { userCan } from '@/lib/auth';
 import { notFound } from 'next/navigation';
 import { getFormatter, getTranslations } from 'next-intl/server';
@@ -115,12 +116,30 @@ export default async function CellPage({
             {t('location', { aisle: view.aisle, rack: view.rack, shelf: view.shelf })}
           </p>
         </div>
-        <Link
-          href="/cells"
-          className="inline-flex h-9 items-center rounded-md border bg-background px-3 text-sm"
-        >
-          {t('back')}
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={`/labels/cells?warehouse=${cell.warehouse.code}&code=${cell.code}`}
+            className="inline-flex h-9 items-center gap-2 rounded-md border bg-background px-3 text-sm"
+          >
+            <Printer aria-hidden className="size-4" />
+            {t('printShelfLabel')}
+          </Link>
+          {cell.units.length > 0 && (
+            <Link
+              href={`/labels/lots?cell=${cell.id}`}
+              className="inline-flex h-9 items-center gap-2 rounded-md border bg-background px-3 text-sm"
+            >
+              <Printer aria-hidden className="size-4" />
+              {t('printLotLabels')}
+            </Link>
+          )}
+          <Link
+            href="/cells"
+            className="inline-flex h-9 items-center rounded-md border bg-background px-3 text-sm"
+          >
+            {t('back')}
+          </Link>
+        </div>
       </div>
 
       <div className="max-w-xl space-y-2">
@@ -175,7 +194,7 @@ export default async function CellPage({
                     </td>
                     <td className="py-2 pr-4">{formatAttributes(u.variant.attributes)}</td>
                     <td className="py-2 pr-4">
-                      <LotLabel number={u.lot.number} expiresAt={u.lot.expiresAt} />
+                      <LotLabel id={u.lot.id} number={u.lot.number} expiresAt={u.lot.expiresAt} />
                     </td>
                     <td className="py-2 pr-4 text-right whitespace-nowrap tabular-nums">
                       {format.number(u.qty)} {tu(u.variant.product.uom)}
@@ -186,6 +205,7 @@ export default async function CellPage({
                           lotId={u.lot.id}
                           cellId={cell.id}
                           cellCode={cell.code}
+                          warehouse={cell.warehouse.code}
                           sku={u.variant.product.sku}
                           label={`${formatAttributes(u.variant.attributes)} · ${t('lot', { lot: u.lot.number })}`}
                           available={u.qty}

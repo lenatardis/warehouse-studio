@@ -1,5 +1,6 @@
 import { getByName } from '@/lib/by-name';
 import Link from 'next/link';
+import { Printer } from 'lucide-react';
 import { cellHref } from '@/lib/cells';
 import { notFound } from 'next/navigation';
 import { getFormatter, getTranslations } from 'next-intl/server';
@@ -118,6 +119,15 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
       </div>
       <div className="flex gap-2 print:hidden">
         {receipt.status !== 'DRAFT' && <PrintButton />}
+        {receipt.status === 'POSTED' && (
+          <Link
+            href={`/labels/lots?receipt=${receipt.id}`}
+            className="inline-flex h-9 items-center gap-2 rounded-md border bg-background px-3 text-sm"
+          >
+            <Printer aria-hidden className="size-4" />
+            {t('printLotLabels')}
+          </Link>
+        )}
         <Link
           href="/receipts"
           className="inline-flex h-9 items-center rounded-md border bg-background px-3 text-sm"

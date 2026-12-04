@@ -42,7 +42,7 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
               id: true,
               qty: true,
               cell: { select: { code: true, warehouse: { select: { code: true } } } },
-              lot: { select: { number: true, expiresAt: true } },
+              lot: { select: { id: true, number: true, expiresAt: true } },
               _count: { select: { movements: true } },
             },
           },
@@ -193,7 +193,11 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
                                   </span>
                                 </span>
                               )}
-                              <LotLabel number={u.lot.number} expiresAt={u.lot.expiresAt} />
+                              <LotLabel
+                                id={u.lot.id}
+                                number={u.lot.number}
+                                expiresAt={u.lot.expiresAt}
+                              />
                             </li>
                           ))}
                         </ul>

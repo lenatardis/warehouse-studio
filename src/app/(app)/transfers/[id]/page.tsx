@@ -170,7 +170,7 @@ export default async function TransferPage({ params }: { params: Promise<{ id: s
                       </span>
                     </td>
                     <td className="py-2 pr-4">
-                      <LotLabel number={l.lot.number} expiresAt={l.lot.expiresAt} />
+                      <LotLabel id={l.lotId} number={l.lot.number} expiresAt={l.lot.expiresAt} />
                     </td>
                     <td className="py-2 pr-4">{fromLink(l.fromCell.code)}</td>
                     <td className="py-2 pr-4">

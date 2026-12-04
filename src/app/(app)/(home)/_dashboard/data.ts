@@ -43,6 +43,7 @@ export type ExpiringItem = {
   sku: string;
   uom: UnitOfMeasure;
   attributes: unknown;
+  lotId: number;
   lot: string;
   expiresAt: Date;
   cell: string;
@@ -189,7 +190,7 @@ export async function loadDashboard(scope: Scope) {
     // sell first, return to the supplier, or move to quarantine.
     prisma.$queryRaw<ExpiringItem[]>`
         SELECT u.id AS "unitId", p.id AS "productId", p.sku, p.uom, v.attributes,
-               l.number AS lot, l."expiresAt", c.code AS cell, w.code AS warehouse, u.qty
+               l.id AS "lotId", l.number AS lot, l."expiresAt", c.code AS cell, w.code AS warehouse, u.qty
         FROM "Unit" u
         JOIN "Lot" l ON l.id = u."lotId"
         JOIN "Variant" v ON v.id = u."variantId"

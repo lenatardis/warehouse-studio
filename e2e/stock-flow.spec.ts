@@ -135,3 +135,27 @@ test('a transfer ships a lot to the branch and is received there', async ({ page
   await expect(page.locator('main table').first()).toContainText('E2E-LOT-1');
   await expect(page.locator('main table').first()).toContainText('10 packs');
 });
+
+test('a typed (or hardware-scanned) code opens its cell, and labels print as QR codes', async ({
+  page,
+}) => {
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Try the demo' }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  // A USB scanner types the label's link and presses Enter, like this.
+  await page.locator('aside').getByRole('button', { name: 'Scan' }).click();
+  const scan = page.locator('dialog[open]');
+  await scan.getByRole('textbox').fill('main e-01-02');
+  await scan.getByRole('textbox').press('Enter');
+  await expect(page).toHaveURL(/\/cells\/MAIN\/E-01-02$/);
+
+  // Its lot labels: one QR code per lot, linking to the lot's page.
+  await page.getByRole('link', { name: 'Lot labels' }).click();
+  await expect(page).toHaveURL(/\/labels\/lots\?cell=\d+$/);
+  const qr = page.getByRole('img', { name: /\/lots\/\d+$/ }).first();
+  await expect(qr).toBeVisible();
+  const link = await qr.getAttribute('aria-label');
+  await page.goto(new URL(link!).pathname);
+  await expect(page.getByRole('heading', { name: 'Lot E2E-LOT-1' })).toBeVisible();
+});

@@ -266,7 +266,7 @@ export default async function Dashboard() {
                       </span>
                     </td>
                     <td className="py-2 pr-4">
-                      <LotLabel number={e.lot} expiresAt={e.expiresAt} />
+                      <LotLabel id={e.lotId} number={e.lot} expiresAt={e.expiresAt} />
                     </td>
                     <td className="py-2 pr-4">
                       <Link
