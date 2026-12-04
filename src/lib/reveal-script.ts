@@ -34,19 +34,33 @@ export const REVEAL_SCRIPT = `(() => {
       play(e.target);
     }
   }, { rootMargin: '0px 0px -8% 0px' });
+  // An element is watched until it plays. Hiding and showing it again
+  // (display: none, e.g. a role switch) restarts its CSS animation, paused
+  // again, so an element with a paused animation is watched once more.
+  const waiting = (el) => el.getAnimations().some((a) => a.playState === 'paused');
   const seen = new WeakSet();
   const watch = (node) => {
     if (!(node instanceof Element)) return;
     const found = node.matches(SELECTOR) ? [node] : [];
     for (const el of node.querySelectorAll(SELECTOR)) found.push(el);
     for (const el of found) {
-      if (seen.has(el)) continue;
+      if (seen.has(el) && !waiting(el)) continue;
       seen.add(el);
       io.observe(el);
     }
   };
+  // New elements (streaming, client navigation), and elements shown or
+  // restyled later: a class change, or a parent's hidden / open toggled.
   new MutationObserver((records) => {
-    for (const r of records) for (const n of r.addedNodes) watch(n);
-  }).observe(root, { childList: true, subtree: true });
+    for (const r of records) {
+      if (r.type === 'attributes') watch(r.target);
+      else for (const n of r.addedNodes) watch(n);
+    }
+  }).observe(root, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['class', 'hidden', 'open'],
+  });
   watch(root);
 })();`;

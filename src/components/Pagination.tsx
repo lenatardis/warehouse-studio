@@ -11,8 +11,8 @@ const IDLE =
 const OFF = 'pointer-events-none border-input bg-secondary text-secondary-foreground opacity-40';
 
 /**
- * Numbered pagination: ‹ 1 … 4 5 6 … 12 ›, with `info` (e.g. "Page 5 / 12")
- * on the left. Plain links, so every page has its own URL.
+ * Numbered pagination, centred: ‹ 1 … 4 5 6 … 12 ›, with `info` (e.g.
+ * "Page 5 / 12") underneath. Plain links, so every page has its own URL.
  */
 export async function Pagination({
   page,
@@ -40,8 +40,7 @@ export async function Pagination({
     );
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-      <span className="text-sm text-muted-foreground">{info}</span>
+    <div className="flex flex-col items-center gap-2 pt-2">
       {totalPages > 1 && (
         <nav aria-label={t('label')}>
           <ul className="flex flex-wrap items-center gap-1">
@@ -78,6 +77,7 @@ export async function Pagination({
           </ul>
         </nav>
       )}
+      {info && <span className="text-sm text-muted-foreground">{info}</span>}
     </div>
   );
 }
