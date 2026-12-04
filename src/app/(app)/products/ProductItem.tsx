@@ -101,7 +101,7 @@ export function ProductItem({
               size="icon"
               aria-label={`${t('edit')}: ${p.sku}`}
               title={t('edit')}
-              className="text-muted-foreground hover:bg-primary/10 hover:text-primary"
+              className="text-muted-foreground hover:bg-hover hover:text-primary"
               onClick={() => setEditing(true)}
             >
               <Pencil aria-hidden className="size-4" />

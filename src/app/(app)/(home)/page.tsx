@@ -49,7 +49,7 @@ function Tile({
   );
   const box = 'block rounded-xl border bg-card p-4 shadow-sm';
   return href ? (
-    <Link href={href} className={cn(box, 'transition-colors hover:bg-muted/50')}>
+    <Link href={href} className={cn(box, 'transition-colors hover:bg-hover')}>
       {body}
     </Link>
   ) : (
@@ -106,7 +106,7 @@ export default async function Dashboard() {
       >
         <Link
           href="/cells"
-          className="flex flex-col justify-between gap-4 rounded-xl border bg-card p-5 shadow-sm transition-colors hover:bg-muted/50"
+          className="flex flex-col justify-between gap-4 rounded-xl border bg-card p-5 shadow-sm transition-colors hover:bg-hover"
         >
           <div>
             <div className="text-sm text-muted-foreground">{t('fillLabel')}</div>
@@ -344,7 +344,7 @@ export default async function Dashboard() {
                   key={v.variantId}
                   className="group row-link flex items-baseline justify-between gap-3 rounded-md px-3 py-2"
                 >
-                  <Link href={`/products/${v.productId}`} className="row-target min-w-0">
+                  <Link href={`/products/${v.productId}`} className="row-target min-w-0 flex-1">
                     <span className="font-mono">{v.sku}</span> - {localName(v, locale)}
                     <span className="text-muted-foreground">
                       {' '}
@@ -406,7 +406,7 @@ export default async function Dashboard() {
                   key={m.id}
                   className="group row-link flex items-start justify-between gap-4 rounded-md px-3 py-2"
                 >
-                  <div className="min-w-0 space-y-0.5">
+                  <div className="min-w-0 flex-1 space-y-0.5">
                     <div>
                       <Link href={`/products/${product.id}`} className="row-target">
                         <span className="font-mono">{product.sku}</span> -{' '}

@@ -108,7 +108,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Q> 
                   'inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm',
                   c === cat
                     ? 'border-primary bg-primary text-primary-foreground'
-                    : 'hover:bg-muted',
+                    : 'hover:bg-hover',
                 )}
               >
                 {c ? tcat(c) : t('allCategories')}
@@ -153,7 +153,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Q> 
                 aria-disabled={page <= 1}
                 data-disabled={page <= 1}
                 tabIndex={page <= 1 ? -1 : 0}
-                className="flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
+                className="flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-hover hover:text-primary data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
               >
                 <span>{t('prev')}</span>
               </Link>
@@ -162,7 +162,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Q> 
                 aria-disabled={page >= totalPages}
                 data-disabled={page >= totalPages}
                 tabIndex={page >= totalPages ? -1 : 0}
-                className="flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
+                className="flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-hover hover:text-primary data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
               >
                 <span>{t('next')}</span>
               </Link>

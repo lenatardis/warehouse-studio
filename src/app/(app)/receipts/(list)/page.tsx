@@ -25,7 +25,7 @@ const FiltersSchema = z.object({
 });
 
 const linkClass =
-  'flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50';
+  'flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-hover hover:text-primary data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50';
 
 export default async function ReceiptsPage({
   searchParams,

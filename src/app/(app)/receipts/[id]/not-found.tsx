@@ -8,7 +8,7 @@ export default async function ReceiptNotFound() {
       <h1 className="text-xl font-semibold">{t('notFound')}</h1>
       <Link
         href="/receipts"
-        className="inline-flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
+        className="inline-flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-hover hover:text-primary"
       >
         {t('back')}
       </Link>

@@ -22,7 +22,7 @@ export function ScanButton({ compact = false }: { compact?: boolean }) {
         aria-label={compact ? t('button') : undefined}
         title={t('button')}
         className={cn(
-          'inline-flex items-center gap-2 rounded-md border border-input text-sm text-foreground hover:bg-muted',
+          'inline-flex items-center gap-2 rounded-md border border-input text-sm text-foreground hover:bg-hover',
           compact ? 'size-9 justify-center' : 'h-9 w-full px-3',
         )}
       >

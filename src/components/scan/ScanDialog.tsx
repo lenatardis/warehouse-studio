@@ -145,7 +145,7 @@ export function ScanDialog({
             type="button"
             onClick={onClose}
             aria-label={t('close')}
-            className="rounded p-1 text-muted-foreground hover:bg-muted"
+            className="rounded p-1 text-muted-foreground hover:bg-hover"
           >
             <X aria-hidden className="size-5" />
           </button>

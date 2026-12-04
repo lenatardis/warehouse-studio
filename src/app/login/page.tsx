@@ -55,7 +55,7 @@ export default async function LoginPage({
         </div>
       </section>
 
-      <main className="flex flex-col items-center justify-center gap-8 p-6 sm:p-10">
+      <main className="flex flex-col items-center justify-center gap-8 bg-canvas p-6 sm:p-10">
         <div className="w-full max-w-sm space-y-8">
           <div className="space-y-1">
             <h2 className="text-xl font-semibold">{t('title')}</h2>

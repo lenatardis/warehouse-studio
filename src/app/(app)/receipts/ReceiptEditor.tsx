@@ -594,7 +594,7 @@ export function ReceiptEditor({
                                     type="button"
                                     onClick={() => setLine(l.key, { cellId: String(c.id) })}
                                     title={t('useCell', { code: c.code })}
-                                    className="rounded border px-1.5 py-0.5 font-mono text-foreground hover:bg-muted"
+                                    className="rounded border px-1.5 py-0.5 font-mono text-foreground hover:bg-hover"
                                   >
                                     {c.code}
                                   </button>
@@ -681,7 +681,7 @@ export function ReceiptEditor({
                           onClick={() => removeLine(l.key)}
                           aria-label={t('removeLine', { n })}
                           title={t('removeLine', { n })}
-                          className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          className="rounded p-1.5 text-muted-foreground hover:bg-hover hover:text-foreground"
                         >
                           <Trash2 aria-hidden className="size-4" />
                         </button>

@@ -116,7 +116,7 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
         </div>
         <Link
           href="/products"
-          className="inline-flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
+          className="inline-flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-hover hover:text-primary"
         >
           {tc('back')}
         </Link>
@@ -174,7 +174,7 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
                               {u.cell ? (
                                 <Link
                                   href={cellHref(u.cell.warehouse.code, u.cell.code)}
-                                  className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 whitespace-nowrap hover:bg-muted"
+                                  className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 whitespace-nowrap hover:bg-hover"
                                 >
                                   <span className="text-xs text-muted-foreground">
                                     {u.cell.warehouse.code}

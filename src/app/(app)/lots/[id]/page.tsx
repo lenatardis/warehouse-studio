@@ -115,7 +115,7 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
         </div>
         <Link
           href={`/labels/lots?lot=${lot.id}`}
-          className="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
+          className="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-hover hover:text-primary"
         >
           <Printer aria-hidden className="size-4" />
           {t('printLabels')}
@@ -139,7 +139,7 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
                 <li key={u.id}>
                   <Link
                     href={cellHref(u.cell.warehouse.code, u.cell.code)}
-                    className="inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm hover:bg-muted"
+                    className="inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm hover:bg-hover"
                   >
                     <span className="text-muted-foreground">
                       {localName(u.cell.warehouse, locale)}

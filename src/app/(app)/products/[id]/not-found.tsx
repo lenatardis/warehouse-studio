@@ -9,7 +9,7 @@ export default async function NotFound() {
       <p className="text-sm text-muted-foreground">{t('description')}</p>
       <Link
         href="/products"
-        className="inline-flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
+        className="inline-flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-hover hover:text-primary"
       >
         {t('home')}
       </Link>

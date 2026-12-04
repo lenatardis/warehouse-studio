@@ -39,7 +39,7 @@ export function LanguageSwitcher() {
               'rounded px-2.5 py-1 font-medium transition-colors disabled:opacity-60',
               active
                 ? 'bg-primary text-primary-foreground'
-                : 'text-muted-foreground hover:bg-muted',
+                : 'text-muted-foreground hover:bg-hover',
             )}
           >
             {LABELS[locale].short}

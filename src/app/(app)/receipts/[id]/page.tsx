@@ -127,7 +127,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
         {receipt.status === 'POSTED' && (
           <Link
             href={`/labels/lots?receipt=${receipt.id}`}
-            className="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
+            className="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-hover hover:text-primary"
           >
             <Printer aria-hidden className="size-4" />
             {t('printLotLabels')}
@@ -135,7 +135,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
         )}
         <Link
           href="/receipts"
-          className="inline-flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
+          className="inline-flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-hover hover:text-primary"
         >
           {t('back')}
         </Link>

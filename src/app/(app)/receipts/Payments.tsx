@@ -110,7 +110,7 @@ export function DeletePaymentButton({
             } else toast.error(result.message);
           });
         }}
-        className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+        className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground disabled:opacity-50"
       >
         <Trash2 aria-hidden className="size-4" />
       </button>

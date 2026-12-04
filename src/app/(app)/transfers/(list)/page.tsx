@@ -78,7 +78,7 @@ export default async function TransfersPage({
             aria-current={s === status ? 'page' : undefined}
             className={cn(
               'inline-flex h-8 items-center rounded-full border px-3 text-sm',
-              s === status ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-muted',
+              s === status ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-hover',
             )}
           >
             {s ? ts(s) : t('all')}

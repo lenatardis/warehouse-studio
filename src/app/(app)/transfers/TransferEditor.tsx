@@ -279,7 +279,7 @@ export function TransferEditor({
                         onClick={() => set({ lines: value.lines.filter((x) => x.key !== l.key) })}
                         aria-label={t('removeLine', { n })}
                         title={t('removeLine', { n })}
-                        className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                        className="rounded p-1.5 text-muted-foreground hover:bg-hover hover:text-foreground"
                       >
                         <Trash2 aria-hidden className="size-4" />
                       </button>

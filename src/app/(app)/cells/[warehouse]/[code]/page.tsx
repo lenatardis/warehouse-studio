@@ -123,7 +123,7 @@ export default async function CellPage({
         <div className="flex flex-wrap gap-2">
           <Link
             href={`/labels/cells?warehouse=${cell.warehouse.code}&code=${cell.code}`}
-            className="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
+            className="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-hover hover:text-primary"
           >
             <Printer aria-hidden className="size-4" />
             {t('printShelfLabel')}
@@ -131,7 +131,7 @@ export default async function CellPage({
           {cell.units.length > 0 && (
             <Link
               href={`/labels/lots?cell=${cell.id}`}
-              className="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
+              className="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-hover hover:text-primary"
             >
               <Printer aria-hidden className="size-4" />
               {t('printLotLabels')}
@@ -139,7 +139,7 @@ export default async function CellPage({
           )}
           <Link
             href="/cells"
-            className="inline-flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
+            className="inline-flex h-9 items-center rounded-md border border-input bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-hover hover:text-primary"
           >
             {t('back')}
           </Link>
