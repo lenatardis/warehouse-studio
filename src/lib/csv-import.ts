@@ -14,7 +14,7 @@
 
 export const CSV_TEMPLATE =
   'sku,variant,cell,qty,unit_price,lot,expires\n' +
-  'PARACETAMOL,strength 500 mg · form tablets · pack 20,A-01-02,200,18.40,PR40125,03.2028\n';
+  'MED-101,strength 500 mg · form tablets · pack 20,A-01-02,200,18.40,PR40125,03.2028\n';
 
 export type CsvCatalog = {
   products: { sku: string; variants: { id: number; label: string }[] }[];

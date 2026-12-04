@@ -33,7 +33,7 @@ export function AddProductForm() {
     >
       <div className="grid gap-2">
         <Label htmlFor="sku">{tc('sku')}</Label>
-        <Input id="sku" name="sku" placeholder="PARA-500-20" />
+        <Input id="sku" name="sku" placeholder="MED-133" />
       </div>
 
       <div className="grid gap-2">

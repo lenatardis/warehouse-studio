@@ -142,7 +142,8 @@ const cellDefs = WAREHOUSES.flatMap((w, wh) =>
 
 type Attrs = Record<string, string | number>;
 type ProductDef = {
-  sku: string;
+  /** Seed-only key: the lot numbers' letters come from it. The SKU is an article code (skuOf). */
+  key: string;
   name: string;
   nameUk: string;
   category: Category;
@@ -165,7 +166,7 @@ const tabs = (strength: string, packs: number[], form = 'tablets') =>
 const CATALOGUE: ProductDef[] = [
   // --- Zone A: over-the-counter medicines ---
   {
-    sku: 'PARACETAMOL',
+    key: 'PARACETAMOL',
     nameUk: 'Парацетамол',
     name: 'Paracetamol',
     category: 'MEDICINES',
@@ -180,8 +181,8 @@ const CATALOGUE: ProductDef[] = [
     ],
   },
   {
-    sku: 'NUROFEN',
-    nameUk: 'Нурофєн (ібупрофен)',
+    key: 'NUROFEN',
+    nameUk: 'Нурофен (ібупрофен)',
     name: 'Nurofen (ibuprofen)',
     category: 'MEDICINES',
     zone: 'A',
@@ -195,7 +196,7 @@ const CATALOGUE: ProductDef[] = [
     ],
   },
   {
-    sku: 'CITRAMON',
+    key: 'CITRAMON',
     nameUk: 'Цитрамон',
     name: 'Citramon',
     category: 'MEDICINES',
@@ -207,7 +208,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ form: 'tablets', pack: 10 }],
   },
   {
-    sku: 'NO-SPA',
+    key: 'NO-SPA',
     nameUk: 'Но-шпа (дротаверин)',
     name: 'No-Spa (drotaverine)',
     category: 'MEDICINES',
@@ -219,7 +220,7 @@ const CATALOGUE: ProductDef[] = [
     variants: tabs('40 mg', [24, 64]),
   },
   {
-    sku: 'ANALGIN',
+    key: 'ANALGIN',
     nameUk: 'Анальгін (метамізол)',
     name: 'Analgin (metamizole)',
     category: 'MEDICINES',
@@ -231,7 +232,7 @@ const CATALOGUE: ProductDef[] = [
     variants: tabs('500 mg', [10]),
   },
   {
-    sku: 'ASPIRIN-CARDIO',
+    key: 'ASPIRIN-CARDIO',
     nameUk: 'Аспірин Кардіо',
     name: 'Aspirin Cardio',
     category: 'MEDICINES',
@@ -243,7 +244,7 @@ const CATALOGUE: ProductDef[] = [
     variants: tabs('100 mg', [28, 56], 'enteric tablets'),
   },
   {
-    sku: 'VALIDOL',
+    key: 'VALIDOL',
     nameUk: 'Валідол',
     name: 'Validol',
     category: 'MEDICINES',
@@ -255,7 +256,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ strength: '60 mg', form: 'sublingual tablets', pack: 10 }],
   },
   {
-    sku: 'CORVALOL',
+    key: 'CORVALOL',
     nameUk: 'Корвалол',
     name: 'Corvalol',
     category: 'MEDICINES',
@@ -270,7 +271,7 @@ const CATALOGUE: ProductDef[] = [
     ],
   },
   {
-    sku: 'LORATADINE',
+    key: 'LORATADINE',
     nameUk: 'Лоратадин',
     name: 'Loratadine',
     category: 'MEDICINES',
@@ -282,7 +283,7 @@ const CATALOGUE: ProductDef[] = [
     variants: tabs('10 mg', [10, 30]),
   },
   {
-    sku: 'SMECTA',
+    key: 'SMECTA',
     nameUk: 'Смекта (діосмектит)',
     name: 'Smecta (diosmectite)',
     category: 'MEDICINES',
@@ -297,7 +298,7 @@ const CATALOGUE: ProductDef[] = [
     ],
   },
   {
-    sku: 'ENTEROSGEL',
+    key: 'ENTEROSGEL',
     nameUk: 'Ентеросгель',
     name: 'Enterosgel',
     category: 'MEDICINES',
@@ -309,7 +310,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ form: 'oral paste', weight: '225 g' }],
   },
   {
-    sku: 'MEZYM',
+    key: 'MEZYM',
     nameUk: 'Мезим форте (панкреатин)',
     name: 'Mezym forte (pancreatin)',
     category: 'MEDICINES',
@@ -321,7 +322,7 @@ const CATALOGUE: ProductDef[] = [
     variants: tabs('10 000 units', [20, 80], 'coated tablets'),
   },
   {
-    sku: 'LINEX',
+    key: 'LINEX',
     nameUk: 'Лінекс',
     name: 'Linex',
     category: 'MEDICINES',
@@ -336,7 +337,7 @@ const CATALOGUE: ProductDef[] = [
     ],
   },
   {
-    sku: 'ACC',
+    key: 'ACC',
     nameUk: 'АЦЦ (ацетилцистеїн)',
     name: 'ACC (acetylcysteine)',
     category: 'MEDICINES',
@@ -351,7 +352,7 @@ const CATALOGUE: ProductDef[] = [
     ],
   },
   {
-    sku: 'AMBROXOL',
+    key: 'AMBROXOL',
     nameUk: 'Амброксол',
     name: 'Ambroxol',
     category: 'MEDICINES',
@@ -363,7 +364,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ strength: '15 mg/5 ml', form: 'syrup', volume: '100 ml' }, ...tabs('30 mg', [20])],
   },
   {
-    sku: 'ACTIVATED-CHARCOAL',
+    key: 'ACTIVATED-CHARCOAL',
     nameUk: 'Вугілля активоване',
     name: 'Activated charcoal',
     category: 'MEDICINES',
@@ -375,7 +376,7 @@ const CATALOGUE: ProductDef[] = [
     variants: tabs('250 mg', [10]),
   },
   {
-    sku: 'DICLOFENAC-GEL',
+    key: 'DICLOFENAC-GEL',
     nameUk: 'Диклофенак гель 1%',
     name: 'Diclofenac gel 1%',
     category: 'MEDICINES',
@@ -392,7 +393,7 @@ const CATALOGUE: ProductDef[] = [
 
   // --- Zone B: prescription medicines and vitamins ---
   {
-    sku: 'AMOXICILLIN',
+    key: 'AMOXICILLIN',
     nameUk: 'Амоксицилін',
     name: 'Amoxicillin',
     category: 'MEDICINES',
@@ -405,7 +406,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ strength: '500 mg', form: 'capsules', pack: 16 }],
   },
   {
-    sku: 'AUGMENTIN',
+    key: 'AUGMENTIN',
     nameUk: 'Аугментин (амоксицилін/клавуланат)',
     name: 'Augmentin (amoxicillin/clavulanate)',
     category: 'MEDICINES',
@@ -418,7 +419,7 @@ const CATALOGUE: ProductDef[] = [
     variants: tabs('875/125 mg', [14], 'coated tablets'),
   },
   {
-    sku: 'AZITHROMYCIN',
+    key: 'AZITHROMYCIN',
     nameUk: 'Азитроміцин',
     name: 'Azithromycin',
     category: 'MEDICINES',
@@ -431,7 +432,7 @@ const CATALOGUE: ProductDef[] = [
     variants: tabs('500 mg', [3]),
   },
   {
-    sku: 'CIPROFLOXACIN',
+    key: 'CIPROFLOXACIN',
     nameUk: 'Ципрофлоксацин',
     name: 'Ciprofloxacin',
     category: 'MEDICINES',
@@ -444,7 +445,7 @@ const CATALOGUE: ProductDef[] = [
     variants: tabs('500 mg', [10], 'coated tablets'),
   },
   {
-    sku: 'METFORMIN',
+    key: 'METFORMIN',
     nameUk: 'Метформін',
     name: 'Metformin',
     category: 'MEDICINES',
@@ -457,7 +458,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [...tabs('850 mg', [60]), ...tabs('1000 mg', [60])],
   },
   {
-    sku: 'BISOPROLOL',
+    key: 'BISOPROLOL',
     nameUk: 'Бісопролол',
     name: 'Bisoprolol',
     category: 'MEDICINES',
@@ -470,7 +471,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [...tabs('5 mg', [30]), ...tabs('10 mg', [30])],
   },
   {
-    sku: 'AMLODIPINE',
+    key: 'AMLODIPINE',
     nameUk: 'Амлодипін',
     name: 'Amlodipine',
     category: 'MEDICINES',
@@ -483,7 +484,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [...tabs('5 mg', [30]), ...tabs('10 mg', [30])],
   },
   {
-    sku: 'ATORVASTATIN',
+    key: 'ATORVASTATIN',
     nameUk: 'Аторвастатин',
     name: 'Atorvastatin',
     category: 'MEDICINES',
@@ -496,7 +497,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [...tabs('20 mg', [30], 'coated tablets'), ...tabs('40 mg', [30], 'coated tablets')],
   },
   {
-    sku: 'L-THYROXIN',
+    key: 'L-THYROXIN',
     nameUk: 'L-тироксин (левотироксин)',
     name: 'L-Thyroxin (levothyroxine)',
     category: 'MEDICINES',
@@ -509,7 +510,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [...tabs('50 mcg', [50]), ...tabs('100 mcg', [50])],
   },
   {
-    sku: 'OMEPRAZOLE',
+    key: 'OMEPRAZOLE',
     nameUk: 'Омепразол',
     name: 'Omeprazole',
     category: 'MEDICINES',
@@ -521,7 +522,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ strength: '20 mg', form: 'capsules', pack: 30 }],
   },
   {
-    sku: 'VIT-D3',
+    key: 'VIT-D3',
     nameUk: 'Вітамін D3',
     name: 'Vitamin D3',
     category: 'VITAMINS',
@@ -536,7 +537,7 @@ const CATALOGUE: ProductDef[] = [
     ],
   },
   {
-    sku: 'MAGNE-B6',
+    key: 'MAGNE-B6',
     nameUk: 'Магне-B6',
     name: 'Magne-B6',
     category: 'VITAMINS',
@@ -548,7 +549,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ form: 'coated tablets', pack: 50 }],
   },
   {
-    sku: 'OMEGA-3',
+    key: 'OMEGA-3',
     nameUk: "Омега-3, риб'ячий жир",
     name: 'Omega-3 fish oil',
     category: 'VITAMINS',
@@ -563,7 +564,7 @@ const CATALOGUE: ProductDef[] = [
     ],
   },
   {
-    sku: 'VIT-C',
+    key: 'VIT-C',
     nameUk: 'Вітамін C',
     name: 'Vitamin C',
     category: 'VITAMINS',
@@ -575,7 +576,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ strength: '500 mg', form: 'effervescent tablets', pack: 20 }],
   },
   {
-    sku: 'SUPRADYN',
+    key: 'SUPRADYN',
     nameUk: 'Супрадин',
     name: 'Supradyn',
     category: 'VITAMINS',
@@ -592,7 +593,7 @@ const CATALOGUE: ProductDef[] = [
 
   // --- Zone C: consumables and antiseptics (bulky, counted by the box) ---
   {
-    sku: 'SYRINGE',
+    key: 'SYRINGE',
     nameUk: 'Шприц одноразовий',
     name: 'Syringe, single use',
     category: 'CONSUMABLES',
@@ -605,7 +606,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ volume: '2 ml' }, { volume: '5 ml' }, { volume: '10 ml' }],
   },
   {
-    sku: 'GLOVES-NITRILE',
+    key: 'GLOVES-NITRILE',
     nameUk: 'Рукавички оглядові нітрилові',
     name: 'Nitrile examination gloves',
     category: 'CONSUMABLES',
@@ -620,7 +621,7 @@ const CATALOGUE: ProductDef[] = [
     ],
   },
   {
-    sku: 'MASK-3PLY',
+    key: 'MASK-3PLY',
     nameUk: 'Маска медична тришарова',
     name: 'Medical face mask, 3-ply',
     category: 'CONSUMABLES',
@@ -632,7 +633,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ pack: 50 }],
   },
   {
-    sku: 'GAUZE-BANDAGE',
+    key: 'GAUZE-BANDAGE',
     nameUk: 'Бинт марлевий стерильний',
     name: 'Gauze bandage, sterile',
     category: 'CONSUMABLES',
@@ -645,7 +646,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ size: '5 m × 10 cm' }, { size: '7 m × 14 cm' }],
   },
   {
-    sku: 'IV-CATHETER',
+    key: 'IV-CATHETER',
     nameUk: 'Канюля внутрішньовенна',
     name: 'IV cannula',
     category: 'CONSUMABLES',
@@ -658,7 +659,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ gauge: '20G' }, { gauge: '22G' }],
   },
   {
-    sku: 'CHLORHEXIDINE',
+    key: 'CHLORHEXIDINE',
     nameUk: 'Хлоргексидин 0,05%',
     name: 'Chlorhexidine 0.05%',
     category: 'ANTISEPTICS',
@@ -670,7 +671,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ volume: '100 ml' }, { volume: '500 ml' }],
   },
   {
-    sku: 'HYDROGEN-PEROXIDE',
+    key: 'HYDROGEN-PEROXIDE',
     nameUk: 'Перекис водню 3%',
     name: 'Hydrogen peroxide 3%',
     category: 'ANTISEPTICS',
@@ -682,7 +683,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ volume: '100 ml' }],
   },
   {
-    sku: 'ETHANOL-70',
+    key: 'ETHANOL-70',
     nameUk: 'Спирт етиловий 70%',
     name: 'Ethyl alcohol 70%',
     category: 'ANTISEPTICS',
@@ -694,7 +695,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ volume: '100 ml' }],
   },
   {
-    sku: 'IODINE',
+    key: 'IODINE',
     nameUk: 'Йоду розчин 5%',
     name: 'Iodine solution 5%',
     category: 'ANTISEPTICS',
@@ -706,7 +707,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ volume: '20 ml' }],
   },
   {
-    sku: 'SANITIZER',
+    key: 'SANITIZER',
     nameUk: 'Антисептичний гель для рук',
     name: 'Hand sanitizer gel',
     category: 'ANTISEPTICS',
@@ -718,7 +719,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ volume: '100 ml' }, { volume: '500 ml' }],
   },
   {
-    sku: 'COTTON-PADS',
+    key: 'COTTON-PADS',
     nameUk: 'Ватні диски',
     name: 'Cotton pads',
     category: 'HYGIENE',
@@ -730,7 +731,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ pack: 120 }],
   },
   {
-    sku: 'COTTON-WOOL',
+    key: 'COTTON-WOOL',
     nameUk: 'Вата медична стерильна',
     name: 'Cotton wool, sterile',
     category: 'HYGIENE',
@@ -744,7 +745,7 @@ const CATALOGUE: ProductDef[] = [
 
   // --- Zone D: devices and tests, mother & baby, dermocosmetics, orthopedics ---
   {
-    sku: 'ACCU-CHEK-STRIPS',
+    key: 'ACCU-CHEK-STRIPS',
     nameUk: 'Тест-смужки Акку-Чек Актив',
     name: 'Accu-Chek Active test strips',
     category: 'DIAGNOSTICS',
@@ -756,7 +757,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ pack: 50 }],
   },
   {
-    sku: 'THERMOMETER',
+    key: 'THERMOMETER',
     nameUk: 'Термометр електронний',
     name: 'Digital thermometer',
     category: 'DIAGNOSTICS',
@@ -769,7 +770,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ tip: 'rigid' }, { tip: 'flexible' }],
   },
   {
-    sku: 'OMRON-M2',
+    key: 'OMRON-M2',
     nameUk: 'Тонометр Omron M2',
     name: 'Omron M2 blood pressure monitor',
     category: 'DIAGNOSTICS',
@@ -782,7 +783,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ cuff: '22–32 cm' }],
   },
   {
-    sku: 'PREGNANCY-TEST',
+    key: 'PREGNANCY-TEST',
     nameUk: 'Тест на вагітність',
     name: 'Pregnancy test',
     category: 'DIAGNOSTICS',
@@ -795,7 +796,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ format: 'strip' }, { format: 'midstream' }],
   },
   {
-    sku: 'COVID-AG-TEST',
+    key: 'COVID-AG-TEST',
     nameUk: 'Експрес-тест на антиген COVID-19',
     name: 'COVID-19 rapid antigen test',
     category: 'DIAGNOSTICS',
@@ -808,7 +809,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ sample: 'nasal swab' }],
   },
   {
-    sku: 'NAN-1',
+    key: 'NAN-1',
     nameUk: 'Дитяча суміш NAN Optipro 1',
     name: 'NAN Optipro 1 infant formula',
     category: 'MOTHER_BABY',
@@ -820,7 +821,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ weight: '400 g' }, { weight: '800 g' }],
   },
   {
-    sku: 'PAMPERS-ACTIVE',
+    key: 'PAMPERS-ACTIVE',
     nameUk: 'Підгузки Pampers Active Baby',
     name: 'Pampers Active Baby diapers',
     category: 'MOTHER_BABY',
@@ -835,7 +836,7 @@ const CATALOGUE: ProductDef[] = [
     ],
   },
   {
-    sku: 'BEPANTHEN',
+    key: 'BEPANTHEN',
     nameUk: 'Бепантен мазь',
     name: 'Bepanthen ointment',
     category: 'MOTHER_BABY',
@@ -850,7 +851,7 @@ const CATALOGUE: ProductDef[] = [
     ],
   },
   {
-    sku: 'CICAPLAST-B5',
+    key: 'CICAPLAST-B5',
     nameUk: 'Бальзам La Roche-Posay Cicaplast B5',
     name: 'La Roche-Posay Cicaplast Baume B5',
     category: 'DERMOCOSMETICS',
@@ -862,7 +863,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ volume: '40 ml' }, { volume: '100 ml' }],
   },
   {
-    sku: 'SENSIBIO-H2O',
+    key: 'SENSIBIO-H2O',
     nameUk: 'Міцелярна вода Bioderma Sensibio H2O',
     name: 'Bioderma Sensibio H2O micellar water',
     category: 'DERMOCOSMETICS',
@@ -874,7 +875,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ volume: '250 ml' }, { volume: '500 ml' }],
   },
   {
-    sku: 'PANTHENOL-SPRAY',
+    key: 'PANTHENOL-SPRAY',
     nameUk: 'Пантенол спрей',
     name: 'Panthenol spray',
     category: 'DERMOCOSMETICS',
@@ -886,7 +887,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ strength: '5%', weight: '130 g' }],
   },
   {
-    sku: 'KNEE-SUPPORT',
+    key: 'KNEE-SUPPORT',
     nameUk: 'Бандаж колінний еластичний',
     name: 'Elastic knee support',
     category: 'ORTHOPEDICS',
@@ -899,7 +900,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ size: 'M' }, { size: 'L' }],
   },
   {
-    sku: 'COMPRESSION-STOCKINGS',
+    key: 'COMPRESSION-STOCKINGS',
     nameUk: 'Панчохи компресійні, 1 клас',
     name: 'Compression stockings, class 1',
     category: 'ORTHOPEDICS',
@@ -912,7 +913,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ size: 2 }, { size: 3 }, { size: 4 }],
   },
   {
-    sku: 'ELASTIC-BANDAGE',
+    key: 'ELASTIC-BANDAGE',
     nameUk: 'Бинт еластичний',
     name: 'Elastic bandage',
     category: 'ORTHOPEDICS',
@@ -927,7 +928,7 @@ const CATALOGUE: ProductDef[] = [
 
   // --- Zone K: cold chain, 2–8 °C ---
   {
-    sku: 'INSULIN-GLARGINE',
+    key: 'INSULIN-GLARGINE',
     nameUk: 'Інсулін гларгін',
     name: 'Insulin glargine',
     category: 'MEDICINES',
@@ -940,7 +941,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ strength: '100 U/ml', form: 'pre-filled pens', pack: '5 × 3 ml' }],
   },
   {
-    sku: 'INSULIN-ASPART',
+    key: 'INSULIN-ASPART',
     nameUk: 'Інсулін аспарт',
     name: 'Insulin aspart',
     category: 'MEDICINES',
@@ -953,7 +954,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ strength: '100 U/ml', form: 'pre-filled pens', pack: '5 × 3 ml' }],
   },
   {
-    sku: 'VAXIGRIP-TETRA',
+    key: 'VAXIGRIP-TETRA',
     nameUk: 'Ваксігрип Тетра (вакцина від грипу)',
     name: 'Vaxigrip Tetra (influenza vaccine)',
     category: 'MEDICINES',
@@ -967,7 +968,7 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ dose: '0.5 ml', form: 'pre-filled syringe' }],
   },
   {
-    sku: 'VIFERON',
+    key: 'VIFERON',
     nameUk: 'Віферон (інтерферон альфа-2b)',
     name: 'Viferon (interferon alfa-2b)',
     category: 'MEDICINES',
@@ -982,7 +983,7 @@ const CATALOGUE: ProductDef[] = [
     ],
   },
   {
-    sku: 'LACTOBACTERIN',
+    key: 'LACTOBACTERIN',
     nameUk: 'Лактобактерин',
     name: 'Lactobacterin',
     category: 'MEDICINES',
@@ -994,6 +995,28 @@ const CATALOGUE: ProductDef[] = [
     variants: [{ form: 'lyophilisate', pack: '10 vials' }],
   },
 ];
+
+/** Article codes as a distributor numbers them: category prefix + a number within it (MED-101). */
+const SKU_PREFIX: Record<Category, string> = {
+  MEDICINES: 'MED',
+  VITAMINS: 'VIT',
+  CONSUMABLES: 'CON',
+  ANTISEPTICS: 'ANT',
+  DIAGNOSTICS: 'DIA',
+  HYGIENE: 'HYG',
+  MOTHER_BABY: 'BAB',
+  DERMOCOSMETICS: 'DER',
+  ORTHOPEDICS: 'ORT',
+};
+const skuOf = new Map<string, string>();
+{
+  const next = new Map<Category, number>();
+  for (const p of CATALOGUE) {
+    const n = (next.get(p.category) ?? 100) + 1;
+    next.set(p.category, n);
+    skuOf.set(p.key, `${SKU_PREFIX[p.category]}-${n}`);
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Stock history simulation, per lot
@@ -1105,7 +1128,7 @@ for (const [wh, warehouse] of WAREHOUSES.entries()) {
             : Math.max(150, freshLife(product) - start);
       const first: SimUnit = {
         variantKey,
-        lotIdx: newLot(variantKey, product.sku, start, firstExpiry),
+        lotIdx: newLot(variantKey, product.key, start, firstExpiry),
         cellIdx: placed.cellIdx,
         qty: 0,
         moves: [],
@@ -1145,7 +1168,7 @@ for (const [wh, warehouse] of WAREHOUSES.entries()) {
           if (!target) continue;
           const unit: SimUnit = {
             variantKey,
-            lotIdx: newLot(variantKey, product.sku, day, freshLife(product) - day),
+            lotIdx: newLot(variantKey, product.key, day, freshLife(product) - day),
             cellIdx: target.cellIdx,
             qty: 0,
             moves: [],
@@ -1401,7 +1424,7 @@ const draftLines = (zone: Zone, count: number, currency: Currency): SimLine[] =>
 
   // New lot numbers for the drafts: they become lots when the draft is posted.
   for (const line of [...ready.lines, ...typo.lines])
-    line.newLot!.number = lotNumber(variantProduct[units[line.unitIdx]!.variantKey]!.sku, 0);
+    line.newLot!.number = lotNumber(variantProduct[units[line.unitIdx]!.variantKey]!.key, 0);
 }
 // ---------------------------------------------------------------------------
 // Transfers from Kyiv to the Lviv branch: received ones in the history, one
@@ -1578,8 +1601,8 @@ async function main() {
   );
 
   const products = await prisma.product.createManyAndReturn({
-    data: CATALOGUE.map(({ sku, name, nameUk, category, rx, uom, zone }) => ({
-      sku,
+    data: CATALOGUE.map(({ key, name, nameUk, category, rx, uom, zone }) => ({
+      sku: skuOf.get(key)!,
       name,
       nameUk,
       category,
@@ -1592,7 +1615,10 @@ async function main() {
   const productId = new Map(products.map((p) => [p.sku, p.id]));
 
   const variantRows = CATALOGUE.flatMap((p) =>
-    p.variants.map((attributes) => ({ productId: productId.get(p.sku)!, attributes })),
+    p.variants.map((attributes) => ({
+      productId: productId.get(skuOf.get(p.key)!)!,
+      attributes,
+    })),
   );
   const variants = await prisma.variant.createManyAndReturn({
     data: variantRows,

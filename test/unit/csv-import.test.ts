@@ -4,13 +4,13 @@ import { CSV_TEMPLATE, importReceiptLines, parseCsv, parseExpiry } from '@/lib/c
 const catalog = {
   products: [
     {
-      sku: 'PARACETAMOL',
+      sku: 'MED-101',
       variants: [
         { id: 1, label: 'strength 500 mg · form tablets · pack 20' },
         { id: 2, label: 'strength 200 mg · form tablets · pack 10' },
       ],
     },
-    { sku: 'INSULIN-GLARGINE', variants: [{ id: 3, label: 'pens 5 × 3 ml' }] },
+    { sku: 'MED-128', variants: [{ id: 3, label: 'pens 5 × 3 ml' }] },
   ],
   cells: [
     { id: 10, code: 'A-01-02' },
@@ -54,8 +54,8 @@ describe('importReceiptLines', () => {
   it('matches loosely: case, spacing, attribute order, decimal comma, one-variant products', () => {
     const csv =
       'SKU;Variant;Cell;Qty;Unit price;Lot;Expires\n' +
-      'paracetamol;Pack 10 · strength 200 mg · form tablets;a-01-02;1 000;0,5;ab-12;31.12.2027\n' +
-      'INSULIN-GLARGINE;;B-02-03;4;612,9;G7781;2027-06-30\n';
+      'med-101;Pack 10 · strength 200 mg · form tablets;a-01-02;1 000;0,5;ab-12;31.12.2027\n' +
+      'MED-128;;B-02-03;4;612,9;G7781;2027-06-30\n';
     expect(importReceiptLines(csv, catalog)).toEqual({
       ok: true,
       lines: [
@@ -83,8 +83,8 @@ describe('importReceiptLines', () => {
     const csv =
       'sku,variant,cell,qty,unit_price,lot,expires\n' +
       'NOPE,,A-01-02,1,1,L1,2027-01-31\n' +
-      'PARACETAMOL,,A-01-02,1,1,L1,2027-01-31\n' +
-      'PARACETAMOL,strength 9 g,Z-9,0,abc,,31.02.2027\n';
+      'MED-101,,A-01-02,1,1,L1,2027-01-31\n' +
+      'MED-101,strength 9 g,Z-9,0,abc,,31.02.2027\n';
     const r = importReceiptLines(csv, catalog);
     expect(r.ok).toBe(false);
     expect(!r.ok && r.problems.map((p) => `${p.row}:${p.code}`)).toEqual([
