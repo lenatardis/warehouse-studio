@@ -10,6 +10,7 @@ import { outstanding } from '@/lib/payables';
 import { centsToNumber } from '@/lib/money';
 import { SupplierForm } from '../SupplierForm';
 import { Panel } from '@/components/Panel';
+import { PageHelp } from '@/components/help/PageHelp';
 
 export default async function SuppliersPage() {
   const [t, format, locale, suppliers, posted] = await Promise.all([
@@ -45,6 +46,7 @@ export default async function SuppliersPage() {
   return (
     <div className="container space-y-8">
       <h1 className="text-2xl font-semibold">{t('title')}</h1>
+      <PageHelp page="suppliers" />
 
       {(await userCan('suppliers')) && (
         <Panel title={t('addTitle')} id="add-supplier">

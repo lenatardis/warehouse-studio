@@ -9,6 +9,8 @@ import { LotLabel, RxBadge, StorageBadge } from '@/components/Badges';
 import { cellHref } from '@/lib/cells';
 import { EditProductForm } from './EditProductForm';
 import { VariantActions, VariantDialog } from './VariantEditor';
+import { PageHelp } from '@/components/help/PageHelp';
+import { InfoTip } from '@/components/InfoTip';
 
 export default async function ProductDetails({ params }: { params: Promise<{ id: string }> }) {
   const { id: idStr } = await params;
@@ -55,8 +57,9 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
   if (!product) notFound();
 
   const [editable, locale] = await Promise.all([userCan('catalog'), getLocale()]);
-  const [t, tc, tu, tcat, format] = await Promise.all([
+  const [t, tt, tc, tu, tcat, format] = await Promise.all([
     getTranslations('ProductPage'),
+    getTranslations('Tips'),
     getTranslations('Common'),
     getTranslations('Units'),
     getTranslations('Category'),
@@ -121,12 +124,14 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
           {tc('back')}
         </Link>
       </div>
+      <PageHelp page="product" />
 
       <section aria-labelledby="stock-heading" className="panel space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <div className="space-y-1">
-            <h2 id="stock-heading" className="text-lg font-semibold">
+            <h2 id="stock-heading" className="flex items-center gap-1.5 text-lg font-semibold">
               {t('stock')}
+              <InfoTip>{tt('variants')}</InfoTip>
             </h2>
             <p className="text-sm text-muted-foreground tabular-nums">
               {t('stockSummary', { qty: qty(grandTotal), variants: variants.length })}

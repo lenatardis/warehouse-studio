@@ -5,6 +5,7 @@ import { loadEditorOptions, todayInKyiv } from '../data';
 import { ReceiptEditor } from '../ReceiptEditor';
 import { getScope } from '@/lib/warehouses';
 import { prisma } from '@/lib/prisma';
+import { PageHelp } from '@/components/help/PageHelp';
 
 export default async function NewReceiptPage({
   searchParams,
@@ -42,6 +43,7 @@ export default async function NewReceiptPage({
           {t('back')}
         </Link>
       </div>
+      <PageHelp page="receipt" />
       {!allowed ? (
         <p className="text-sm text-muted-foreground">{t('notAllowed')}</p>
       ) : (

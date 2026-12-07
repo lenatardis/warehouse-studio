@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 import { EmptyState } from '@/components/EmptyState';
 import { TransferStatusBadge } from '@/components/TransferStatusBadge';
 import { TransferStatus } from '@/generated/prisma/enums';
+import { PageHelp } from '@/components/help/PageHelp';
 
 const Filters = z.object({ status: z.enum(TransferStatus).optional().catch(undefined) });
 
@@ -69,6 +70,7 @@ export default async function TransfersPage({
           </Link>
         )}
       </div>
+      <PageHelp page="transfers" />
 
       <nav aria-label={t('filter')} className="flex flex-wrap gap-1.5">
         {[undefined, ...Object.values(TransferStatus)].map((s) => (

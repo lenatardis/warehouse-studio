@@ -13,6 +13,8 @@ import { centsToNumber } from '@/lib/money';
 import { formatAttributes } from '@/lib/variants';
 import { ActivityChart } from './_dashboard/ActivityChart';
 import { LOW_STOCK, loadDashboard } from './_dashboard/data';
+import { PageHelp } from '@/components/help/PageHelp';
+import { InfoTip } from '@/components/InfoTip';
 
 /** Stagger index for the load-in animations (see globals.css). */
 const stagger = (i: number) => ({ '--i': i }) as React.CSSProperties;
@@ -51,11 +53,14 @@ function Tile({
   children,
   href,
   index,
+  tip,
 }: {
   label: string;
   children: React.ReactNode;
   href?: string;
   index: number;
+  /** Explanation behind an "i" in the corner (kept outside the link). */
+  tip?: string;
 }) {
   const body = (
     <>
@@ -64,13 +69,24 @@ function Tile({
     </>
   );
   const box = 'block rounded-xl border bg-card p-4 shadow-sm anim-rise';
-  return href ? (
-    <Link href={href} className={cn(box, 'lift hover:bg-hover')} style={stagger(index)}>
+  const tile = href ? (
+    <Link
+      href={href}
+      className={cn(box, 'lift hover:bg-hover', tip && 'pr-9')}
+      style={stagger(index)}
+    >
       {body}
     </Link>
   ) : (
-    <div className={box} style={stagger(index)}>
+    <div className={cn(box, tip && 'pr-9')} style={stagger(index)}>
       {body}
+    </div>
+  );
+  if (!tip) return tile;
+  return (
+    <div className="relative">
+      {tile}
+      <InfoTip className="absolute top-3 right-3">{tip}</InfoTip>
     </div>
   );
 }
@@ -98,9 +114,10 @@ const moreLink = 'text-muted-foreground hover:text-primary';
 
 export default async function Dashboard() {
   const [scope, locale] = await Promise.all([getScope(), getLocale()]);
-  const [d, t, tu, tr, format] = await Promise.all([
+  const [d, t, tt, tu, tr, format] = await Promise.all([
     loadDashboard(scope),
     getTranslations('Dashboard'),
+    getTranslations('Tips'),
     getTranslations('Units'),
     getTranslations('Reason'),
     getFormatter(),
@@ -116,43 +133,52 @@ export default async function Dashboard() {
           {scope.current ? scope.current.name : t('allWarehouses')}
         </span>
       </h1>
+      <PageHelp page="dashboard" />
 
       {/* Headline + KPI row */}
       <section
         aria-label={t('overview')}
         className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"
       >
-        <Link
-          href="/cells"
-          className="flex lift anim-rise flex-col justify-between gap-4 rounded-xl border bg-card p-5 shadow-sm hover:bg-hover"
-        >
-          <div>
-            <div className="text-sm text-muted-foreground">{t('fillLabel')}</div>
-            <div className="mt-1 text-5xl font-semibold">
-              <CountUp value={d.fill} />%
+        <div className="relative flex">
+          <Link
+            href="/cells"
+            className="flex flex-1 lift anim-rise flex-col justify-between gap-4 rounded-xl border bg-card p-5 pr-10 shadow-sm hover:bg-hover"
+          >
+            <div>
+              <div className="text-sm text-muted-foreground">{t('fillLabel')}</div>
+              <div className="mt-1 text-5xl font-semibold">
+                <CountUp value={d.fill} />%
+              </div>
             </div>
-          </div>
-          <Meter pct={d.fill} label={t('fillLabel')} className="h-3" index={1} />
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-            <span>{t('cells', { count: d.cells })}</span>
-            {d.nearlyFull > 0 && (
-              <span className="inline-flex items-center gap-1 rounded bg-warning px-1.5 py-0.5 text-xs font-semibold text-fill-ink">
-                <TriangleAlert aria-hidden className="size-3" />
-                {t('nearlyFull', { count: d.nearlyFull })}
-              </span>
-            )}
-            <span>{t('emptyCells', { count: d.emptyCells })}</span>
-          </div>
-        </Link>
+            <Meter pct={d.fill} label={t('fillLabel')} className="h-3" index={1} />
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+              <span>{t('cells', { count: d.cells })}</span>
+              {d.nearlyFull > 0 && (
+                <span className="inline-flex items-center gap-1 rounded bg-warning px-1.5 py-0.5 text-xs font-semibold text-fill-ink">
+                  <TriangleAlert aria-hidden className="size-3" />
+                  {t('nearlyFull', { count: d.nearlyFull })}
+                </span>
+              )}
+              <span>{t('emptyCells', { count: d.emptyCells })}</span>
+            </div>
+          </Link>
+          <InfoTip className="absolute top-4 right-4">{tt('fill')}</InfoTip>
+        </div>
 
         <div className="grid grid-cols-2 gap-4">
-          <Tile label={t('inTransit')} href="/transfers?status=SHIPPED" index={1}>
+          <Tile
+            label={t('inTransit')}
+            href="/transfers?status=SHIPPED"
+            index={1}
+            tip={tt('inTransit')}
+          >
             <CountUp value={d.inTransit.qty} />{' '}
             <span className="text-base font-normal text-muted-foreground">
               {t('transfersCount', { count: d.shipped })}
             </span>
           </Tile>
-          <Tile label={t('owed')} href="/suppliers" index={2}>
+          <Tile label={t('owed')} href="/suppliers" index={2} tip={tt('owed')}>
             <CountUp value={Math.round(centsToNumber(d.owedBaseCents))} />{' '}
             <span className="text-base font-normal text-muted-foreground">UAH</span>
           </Tile>
@@ -182,7 +208,7 @@ export default async function Dashboard() {
               </span>
             </span>
           </Tile>
-          <Tile label={t('expiredTile')} href="#expiry" index={6}>
+          <Tile label={t('expiredTile')} href="#expiry" index={6} tip={tt('expired')}>
             <span
               className={cn(
                 'inline-flex items-center gap-2',
@@ -356,7 +382,8 @@ export default async function Dashboard() {
             {t('lowTitle')}{' '}
             <span className="text-sm font-normal text-muted-foreground">
               {t('lowSubtitle', { count: d.lowStockCount, min: LOW_STOCK })}
-            </span>
+            </span>{' '}
+            <InfoTip>{tt('lowStock', { min: LOW_STOCK })}</InfoTip>
           </SectionTitle>
           {d.lowStock.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t('lowEmpty')}</p>

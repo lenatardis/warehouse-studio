@@ -11,6 +11,7 @@ import { stockAction } from './actions';
 import { ScanLine } from 'lucide-react';
 import { ScanDialog } from '@/components/scan/ScanDialog';
 import { parseScan } from '@/lib/scan-codes';
+import { InfoTip } from '@/components/InfoTip';
 
 type Op = 'pick' | 'move' | 'adjust';
 const FIELD = 'h-9 w-full rounded-md border bg-background px-2 text-sm';
@@ -43,6 +44,7 @@ export function StockActions({
   cells: { id: number; code: string; free: number }[];
 }) {
   const t = useTranslations('Stock');
+  const tt = useTranslations('Tips');
   const format = useFormatter();
   const router = useRouter();
   const uid = useId();
@@ -169,7 +171,10 @@ export function StockActions({
 
           {op === 'move' && (
             <div className="grid gap-2">
-              <Label htmlFor={`${uid}-to`}>{t('toCell')}</Label>
+              <div className="flex h-3.5 items-center gap-1">
+                <Label htmlFor={`${uid}-to`}>{t('toCell')}</Label>
+                <InfoTip inline>{tt('moveTo')}</InfoTip>
+              </div>
               <div className="flex gap-2">
                 <select
                   id={`${uid}-to`}

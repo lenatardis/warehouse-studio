@@ -13,6 +13,8 @@ import { StatusBadge } from '../../CellParts';
 import { loadCells, toCellView, toUnitRow } from '../../data';
 import { StockActions } from '../../StockActions';
 import { AddGoodsButton } from '../../AddGoodsButton';
+import { PageHelp } from '@/components/help/PageHelp';
+import { InfoTip } from '@/components/InfoTip';
 
 export default async function CellPage({
   params,
@@ -59,7 +61,7 @@ export default async function CellPage({
     userCan('receipts'),
     getLocale(),
   ]);
-  const [movements, allCells, t, tc, tu, tr, tm, format] = await Promise.all([
+  const [movements, allCells, t, tt, tc, tu, tr, tm, format] = await Promise.all([
     prisma.movement.findMany({
       where: { unit: { cellId: cell.id } },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -84,6 +86,7 @@ export default async function CellPage({
     }),
     loadCells(cell.warehouseId),
     getTranslations('CellPage'),
+    getTranslations('Tips'),
     getTranslations('Cells'),
     getTranslations('Units'),
     getTranslations('Reason'),
@@ -150,6 +153,7 @@ export default async function CellPage({
           </Link>
         </div>
       </div>
+      <PageHelp page="cell" />
 
       <div className="max-w-xl space-y-2">
         <p className="text-sm tabular-nums">
@@ -175,7 +179,10 @@ export default async function CellPage({
       </div>
 
       <section className="panel space-y-3">
-        <h2 className="text-lg font-semibold">{t('contents')}</h2>
+        <h2 className="flex items-center gap-1.5 text-lg font-semibold">
+          {t('contents')}
+          <InfoTip>{tt('fefo')}</InfoTip>
+        </h2>
         {cell.units.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('emptyCell')}</p>
         ) : (

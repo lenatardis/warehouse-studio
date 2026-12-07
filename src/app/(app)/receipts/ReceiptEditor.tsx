@@ -27,6 +27,7 @@ import {
   saveReceipt,
   type ReceiptInput,
 } from './actions';
+import { InfoTip } from '@/components/InfoTip';
 
 type Line = ReceiptInput['lines'][number] & { key: string };
 export type EditorValue = Omit<ReceiptInput, 'id' | 'lines'> & { lines: Line[] };
@@ -73,6 +74,7 @@ export function ReceiptEditor({
   options: EditorOptions;
 }) {
   const t = useTranslations('Receipt');
+  const tt = useTranslations('Tips');
   const tlive = useTranslations('Live');
   const live = useLive();
   // Others with this same draft open right now (from presence).
@@ -355,7 +357,7 @@ export function ReceiptEditor({
       )}
       {/* ----- header ----- */}
       <section className="grid panel gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <div className="grid gap-2">
+        <div className="grid content-start gap-2">
           <Label htmlFor={field('warehouse')}>{t('warehouse')}</Label>
           <select
             id={field('warehouse')}
@@ -370,7 +372,7 @@ export function ReceiptEditor({
             ))}
           </select>
         </div>
-        <div className="grid gap-2">
+        <div className="grid content-start gap-2">
           <Label htmlFor={field('supplier')}>{t('supplier')}</Label>
           <select
             id={field('supplier')}
@@ -386,7 +388,7 @@ export function ReceiptEditor({
             ))}
           </select>
         </div>
-        <div className="grid gap-2">
+        <div className="grid content-start gap-2">
           <Label htmlFor={field('number')}>{t('number')}</Label>
           <Input
             id={field('number')}
@@ -396,7 +398,7 @@ export function ReceiptEditor({
             onChange={(e) => setHeader('number', e.target.value)}
           />
         </div>
-        <div className="grid gap-2">
+        <div className="grid content-start gap-2">
           <Label htmlFor={field('date')}>{t('date')}</Label>
           <Input
             id={field('date')}
@@ -405,7 +407,7 @@ export function ReceiptEditor({
             onChange={(e) => setHeader('date', e.target.value)}
           />
         </div>
-        <div className="grid gap-2">
+        <div className="grid content-start gap-2">
           <Label htmlFor={field('currency')}>{t('currency')}</Label>
           <select
             id={field('currency')}
@@ -421,8 +423,11 @@ export function ReceiptEditor({
           </select>
         </div>
         {cur !== 'UAH' && (
-          <div className="grid gap-2">
-            <Label htmlFor={field('rate')}>{t('rate', { currency: cur })}</Label>
+          <div className="grid content-start gap-2">
+            <div className="flex h-3.5 items-center gap-1">
+              <Label htmlFor={field('rate')}>{t('rate', { currency: cur })}</Label>
+              <InfoTip>{tt('rate', { currency: cur })}</InfoTip>
+            </div>
             <Input
               id={field('rate')}
               inputMode="decimal"
@@ -444,8 +449,11 @@ export function ReceiptEditor({
             </p>
           </div>
         )}
-        <div className="grid gap-2">
-          <Label htmlFor={field('total')}>{t('docTotal', { currency: cur })}</Label>
+        <div className="grid content-start gap-2">
+          <div className="flex h-3.5 items-center gap-1">
+            <Label htmlFor={field('total')}>{t('docTotal', { currency: cur })}</Label>
+            <InfoTip>{tt('docTotal')}</InfoTip>
+          </div>
           <Input
             id={field('total')}
             inputMode="decimal"
@@ -481,8 +489,18 @@ export function ReceiptEditor({
                 <tr className="border-b">
                   <th className="w-8 py-2 pr-2 font-normal">#</th>
                   <th className="py-2 pr-2 font-normal">{t('colVariant')}</th>
-                  <th className="w-44 py-2 pr-2 font-normal">{t('colCell')}</th>
-                  <th className="w-40 py-2 pr-2 font-normal">{t('colLot')}</th>
+                  <th className="w-44 py-2 pr-2 font-normal">
+                    <span className="inline-flex items-center gap-1">
+                      {t('colCell')}
+                      <InfoTip>{tt('cell')}</InfoTip>
+                    </span>
+                  </th>
+                  <th className="w-40 py-2 pr-2 font-normal">
+                    <span className="inline-flex items-center gap-1">
+                      {t('colLot')}
+                      <InfoTip>{tt('lot')}</InfoTip>
+                    </span>
+                  </th>
                   <th className="w-24 py-2 pr-2 font-normal">{t('colQty')}</th>
                   <th className="w-28 py-2 pr-2 font-normal">{t('colPrice')}</th>
                   <th className="w-28 py-2 pr-2 text-right font-normal">{t('colAmount')}</th>

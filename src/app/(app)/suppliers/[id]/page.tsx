@@ -8,6 +8,7 @@ import { centsToNumber } from '@/lib/money';
 import { prisma } from '@/lib/prisma';
 import { ReceiptsTable, receiptRowSelect } from '@/app/(app)/receipts/ReceiptsTable';
 import { SupplierForm } from '../SupplierForm';
+import { PageHelp } from '@/components/help/PageHelp';
 
 export default async function SupplierPage({ params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id);
@@ -56,6 +57,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
           {t('back')}
         </Link>
       </div>
+      <PageHelp page="suppliers" />
 
       <section className={(await userCan('suppliers')) ? 'panel space-y-3' : 'hidden'}>
         <h2 className="text-lg font-semibold">{t('edit')}</h2>

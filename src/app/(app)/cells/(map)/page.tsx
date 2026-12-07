@@ -14,6 +14,7 @@ import {
   type CellFilter,
 } from '@/lib/cell-search';
 import { CellSearch } from './CellSearch';
+import { PageHelp } from '@/components/help/PageHelp';
 
 const uniqueSorted = (values: number[], dir: 1 | -1) =>
   [...new Set(values)].sort((a, b) => (a - b) * dir);
@@ -194,6 +195,7 @@ export default async function CellsPage({ searchParams }: { searchParams: Search
         </div>
         <FillLegend />
       </div>
+      <PageHelp page="cells" />
 
       <section aria-labelledby="find-cell" className="panel space-y-4">
         <h2 id="find-cell" className="text-lg font-semibold">

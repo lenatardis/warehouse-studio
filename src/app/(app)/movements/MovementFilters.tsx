@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useId, useState, useTransition } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useDebouncedCallback } from 'use-debounce';
 import { MovementReason } from '@/generated/prisma/enums';
+import { InfoTip } from '@/components/InfoTip';
 
 const FIELD = 'h-9 rounded-md border bg-background px-2 text-sm';
 
@@ -18,6 +19,8 @@ export function MovementFilters({
 }) {
   const t = useTranslations('Movements');
   const tr = useTranslations('Reason');
+  const tt = useTranslations('Tips');
+  const qId = useId();
   const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
@@ -62,9 +65,15 @@ export function MovementFilters({
           </select>
         </label>
       )}
-      <label className="grid gap-1 text-sm">
-        <span className="text-muted-foreground">{t('filterProduct')}</span>
+      <div className="grid gap-1 text-sm">
+        <span className="flex items-center gap-1">
+          <label htmlFor={qId} className="text-muted-foreground">
+            {t('filterProduct')}
+          </label>
+          <InfoTip>{tt('lotSearch')}</InfoTip>
+        </span>
         <input
+          id={qId}
           className={`${FIELD} w-40`}
           value={q}
           placeholder={t('productPlaceholder')}
@@ -73,7 +82,7 @@ export function MovementFilters({
             setQDebounced(e.target.value);
           }}
         />
-      </label>
+      </div>
       <label className="grid gap-1 text-sm">
         <span className="text-muted-foreground">{t('filterCell')}</span>
         <select

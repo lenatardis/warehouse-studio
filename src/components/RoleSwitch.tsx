@@ -5,15 +5,20 @@ import { useTranslations } from 'next-intl';
 import { setDemoRole } from '@/app/(app)/role-actions';
 import { DEMO_ROLES, type DemoRole } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
+import { InfoTip } from '@/components/InfoTip';
 
 /** Demo account: "View as Storekeeper / Accountant". */
 export function RoleSwitch({ current }: { current: string }) {
   const t = useTranslations('Roles');
+  const tt = useTranslations('Tips');
   const [pending, startTransition] = useTransition();
   return (
     <div className="space-y-1.5">
-      <div id="view-as" className="text-xs text-muted-foreground">
-        {t('viewAs')}
+      <div className="flex items-center gap-1">
+        <div id="view-as" className="text-xs text-muted-foreground">
+          {t('viewAs')}
+        </div>
+        <InfoTip>{tt('roles')}</InfoTip>
       </div>
       <div
         role="group"

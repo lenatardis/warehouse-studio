@@ -13,6 +13,7 @@ import { TransferStatusBadge } from '@/components/TransferStatusBadge';
 import { loadDestinationCells, loadTransferOptions } from '../data';
 import { TransferEditor } from '../TransferEditor';
 import { ReceiveForm } from '../ReceiveForm';
+import { PageHelp } from '@/components/help/PageHelp';
 
 export default async function TransferPage({ params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id);
@@ -115,6 +116,7 @@ export default async function TransferPage({ params }: { params: Promise<{ id: s
     return (
       <div className="container space-y-6">
         {header}
+        <PageHelp page="transfer" />
         <TransferEditor
           id={transfer.id}
           options={options}
@@ -147,6 +149,7 @@ export default async function TransferPage({ params }: { params: Promise<{ id: s
   return (
     <div className="container space-y-8">
       {header}
+      <PageHelp page="transfer" />
 
       <section className="panel space-y-3">
         <h2 className="text-lg font-semibold">{t('lines')}</h2>

@@ -24,7 +24,8 @@
     "error": "Something went wrong",
     "loading": "Loading…",
     "print": "Print",
-    "ok": "OK"
+    "ok": "OK",
+    "moreInfo": "More information"
   },
   "Products": {
     "title": "Products",
@@ -882,5 +883,133 @@
     "notFoundTitle": "Lot not found",
     "notFoundText": "There is no lot with this number.",
     "searchMovements": "Search the movement log →"
+  },
+  "Help": {
+    "title": "How this page works",
+    "related": "See also:",
+    "dashboard": {
+      "intro": "A snapshot of the warehouse chosen in the sidebar, or of all of them: how full the cells are, what is running low, what expires soon and what happened lately.",
+      "steps": [
+        "Choose a warehouse in the sidebar, or \"All warehouses\" for totals and a breakdown by warehouse.",
+        "The tiles show what needs attention: receipts waiting to be posted, stock in transit, debts to suppliers, expired and expiring lots.",
+        "\"Low stock\" and \"Expiry\" are to-do lists: reorder the first, pick or write off the second.",
+        "Click a cell, product or lot to open it."
+      ]
+    },
+    "cells": {
+      "intro": "Every cell of the warehouse as a grid: aisle, then racks and shelves, top shelf first. The colour shows how full each cell is.",
+      "steps": [
+        "Find a cell by its code, or show only nearly full, empty, cold-chain cells or cells with expired stock.",
+        "The darker the colour, the fuller the cell. From 85% a cell is marked \"Nearly full\".",
+        "Aisle K is the pharmaceutical fridges (2–8 °C): only cold-chain products go there.",
+        "Open a cell to see its lots and to pick, move or adjust stock.",
+        "Print QR shelf labels for a whole aisle and scan them later to open a cell."
+      ]
+    },
+    "cell": {
+      "intro": "One cell: what is in it, lot by lot, and its latest movements.",
+      "steps": [
+        "Within each product the lot that expires first is on top: that is the one to pick (FEFO, first expired, first out).",
+        "Pick takes goods out for an order. Move sends them to another cell of this warehouse with the same storage condition. Adjust corrects a count and needs a reason.",
+        "New goods arrive only with a receipt: \"Add goods\" opens one with this cell already filled in.",
+        "Every change is written to the movement log below."
+      ]
+    },
+    "products": {
+      "intro": "The catalogue: every product with its variants (strength, form, pack size) and how much of it is in stock.",
+      "steps": [
+        "Search by SKU or name, filter by category, sort the list.",
+        "Add a product here, then its variants on the product page.",
+        "Stock appears only when a receipt with the product is posted."
+      ]
+    },
+    "product": {
+      "intro": "One product: its variants, where each one is stored, and the product details.",
+      "steps": [
+        "The stock section lists every cell and lot for each variant, split by warehouse.",
+        "A variant is one sellable version of the product, e.g. 500 mg tablets in a pack of 20.",
+        "A product or variant that has stock or history can't be deleted: the movement log must stay complete.",
+        "\"Movement history\" shows every operation with this SKU."
+      ]
+    },
+    "receipts": {
+      "intro": "Deliveries from suppliers. A receipt stays a draft until it is posted; posting puts its goods on stock.",
+      "steps": [
+        "Create a receipt: supplier, document number, currency and the total printed on the invoice.",
+        "Add lines (product, cell, lot, expiry, quantity, price) or import them from a CSV file.",
+        "Check that the lines add up to the document total, then post.",
+        "Record payments to the supplier as they are made.",
+        "Found a mistake after posting? An accountant cancels the receipt and it is entered again."
+      ]
+    },
+    "receipt": {
+      "intro": "One delivery document. A draft can be changed freely; a posted receipt is read-only.",
+      "steps": [
+        "Fill in the header from the supplier's invoice. For EUR or USD, take the NBU rate for the document date.",
+        "Each line: product, cell, lot number, expiry date, quantity and unit price.",
+        "\"Check totals\" compares the lines with the document total. A receipt whose totals differ can't be posted.",
+        "\"Post\" puts the goods into their cells and records a debt to the supplier.",
+        "A posted receipt can be printed, and its lots get QR labels."
+      ]
+    },
+    "movements": {
+      "intro": "The audit trail: every change to stock, newest first. Rows are never edited or deleted; a mistake is corrected by a new movement.",
+      "steps": [
+        "Filter by product or lot, cell, reason and dates.",
+        "Search by a lot number to see everything that happened to that batch: this is how a recall is traced.",
+        "Each row links its receipt or transfer and shows who made the change."
+      ]
+    },
+    "transfers": {
+      "intro": "Stock moving between warehouses, as a document: draft, then shipped (in transit), then received.",
+      "steps": [
+        "Create a transfer: from which warehouse to which, then the lots and quantities to send.",
+        "Ship it when the goods leave: the stock leaves its cells and is shown as in transit.",
+        "At the destination, choose a cell for each line and receive."
+      ]
+    },
+    "transfer": {
+      "intro": "One transfer between two warehouses.",
+      "steps": [
+        "In a draft, choose stock that hasn't expired. Lots keep their numbers and expiry dates.",
+        "Ship it when the goods leave: they are in transit and in neither warehouse's cells.",
+        "Receive it at the destination: choose a cell for each line. Suggested cells hold the same lot or product, have room and the right storage condition."
+      ]
+    },
+    "suppliers": {
+      "intro": "The companies that deliver goods, and how much is still owed to each.",
+      "steps": [
+        "Add a supplier before entering their first receipt.",
+        "What is owed = posted receipts minus the payments recorded on them.",
+        "Open a supplier to edit their details and see their receipts."
+      ]
+    },
+    "lot": {
+      "intro": "One batch of a product, with its number and expiry date, wherever it is now.",
+      "steps": [
+        "See where the lot is: by warehouse and cell, and how much is in transit.",
+        "The history lists every movement of this lot: useful when a batch is recalled.",
+        "Print QR labels for the lot to stick on its boxes."
+      ]
+    }
+  },
+  "Tips": {
+    "fill": "The average of each cell's own fill, so a small and a big cell count the same. A cell over its capacity counts as 100%.",
+    "inTransit": "Shipped on a transfer and not received yet: on its way, and in no warehouse's cells until it is received.",
+    "owed": "Posted receipts minus the payments recorded on them, converted to UAH at each receipt's own exchange rate.",
+    "expired": "Lots past their expiry date that are still in cells. They can't be picked or shipped: write them off with an adjustment.",
+    "lowStock": "Variants with fewer than {min} left, counted in their own unit (packs or pieces). The same threshold applies to every variant.",
+    "legend": "Fill is the quantity in a cell against its capacity. From 85% a cell is marked nearly full: a new delivery may not fit there.",
+    "fefo": "Within each product, lots are sorted by expiry date: the top one expires first and is the one to pick. Picking a later lot while an earlier one is in this warehouse is refused, and expired lots can't be picked at all.",
+    "moveTo": "Only cells of this warehouse with the same storage condition are listed: a 2–8 °C product can't go into a room-temperature cell. Stock goes to another warehouse on a transfer.",
+    "rate": "How many UAH one {currency} costs. It's prefilled with the last rate used; \"use the NBU rate\" takes the official rate for the document date. The rate is saved with the receipt, so later rate changes don't alter it.",
+    "docTotal": "The total printed on the supplier's invoice. Before posting, the lines must add up to exactly this amount: it catches typos in prices and quantities.",
+    "cell": "Only cells of the receipt's warehouse that suit the product's storage condition. \"free\" is the room left in the cell; if a line doesn't fit, cells with room are suggested.",
+    "lot": "The lot number and expiry date as printed on the box. A lot that is already on record has its expiry filled in, and a different date for the same lot is refused. Expired goods can't be received.",
+    "payments": "Payments are entered in the receipt's currency and can't be more than what is still owed. Accountants record them.",
+    "lotSearch": "Type a SKU or a lot number. A lot number lists everything that happened to that batch, in every cell and warehouse: this is how a recall is traced.",
+    "lotExpiry": "From {days} days before expiry, the days left are shown next to the date. An expired lot stays visible here, but it can't be picked or shipped.",
+    "variants": "Stock, lots and prices are kept per variant: one version of the product, such as a strength, form and pack size. Two variants of one product can't have the same attributes.",
+    "roles": "Demo only: try the app as each role. A storekeeper handles stock, receipts and the catalogue; an accountant handles payments, cancelling receipts and suppliers. Every role can see everything."
   }
 }

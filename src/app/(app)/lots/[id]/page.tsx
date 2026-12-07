@@ -10,6 +10,9 @@ import { cellHref } from '@/lib/cells';
 import { cn } from '@/lib/utils';
 import { formatAttributes } from '@/lib/variants';
 import { LotLabel, RxBadge, StorageBadge } from '@/components/Badges';
+import { PageHelp } from '@/components/help/PageHelp';
+import { InfoTip } from '@/components/InfoTip';
+import { EXPIRING_SOON_DAYS } from '@/lib/lots';
 
 /**
  * One lot: where it is now, in every warehouse, and everything that happened
@@ -60,7 +63,7 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
   });
   if (!lot) notFound();
 
-  const [movements, inTransit, t, tm, tr, tu, format, byName, locale] = await Promise.all([
+  const [movements, inTransit, t, tt, tm, tr, tu, format, byName, locale] = await Promise.all([
     prisma.movement.findMany({
       where: { unit: { lotId: id } },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -85,6 +88,7 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
       _sum: { qty: true },
     }),
     getTranslations('LotPage'),
+    getTranslations('Tips'),
     getTranslations('Movements'),
     getTranslations('Reason'),
     getTranslations('Units'),
@@ -111,7 +115,10 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
             <RxBadge rx={product.rx} />
             <StorageBadge storage={product.storage} />
           </p>
-          <LotLabel number={lot.number} expiresAt={lot.expiresAt} />
+          <div className="flex items-center gap-1.5">
+            <LotLabel number={lot.number} expiresAt={lot.expiresAt} />
+            <InfoTip>{tt('lotExpiry', { days: EXPIRING_SOON_DAYS })}</InfoTip>
+          </div>
         </div>
         <Link
           href={`/labels/lots?lot=${lot.id}`}
@@ -121,6 +128,7 @@ export default async function LotPage({ params }: { params: Promise<{ id: string
           {t('printLabels')}
         </Link>
       </div>
+      <PageHelp page="lot" />
 
       <section className="panel space-y-3">
         <h2 className="text-lg font-semibold">

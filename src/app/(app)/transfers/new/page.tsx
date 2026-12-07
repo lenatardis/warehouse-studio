@@ -4,6 +4,7 @@ import { userCan } from '@/lib/auth';
 import { getScope } from '@/lib/warehouses';
 import { loadTransferOptions } from '../data';
 import { TransferEditor } from '../TransferEditor';
+import { PageHelp } from '@/components/help/PageHelp';
 
 export default async function NewTransferPage() {
   const [t, options, allowed, scope] = await Promise.all([
@@ -26,6 +27,7 @@ export default async function NewTransferPage() {
           {t('back')}
         </Link>
       </div>
+      <PageHelp page="transfer" />
       {!allowed || !from || !to ? (
         <p className="text-sm text-muted-foreground">{t('notAllowed')}</p>
       ) : (

@@ -28,6 +28,8 @@ import { requireUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { loadEditorOptions } from '../data';
 import { ReceiptEditor } from '../ReceiptEditor';
+import { PageHelp } from '@/components/help/PageHelp';
+import { InfoTip } from '@/components/InfoTip';
 
 export default async function ReceiptPage({ params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id);
@@ -94,13 +96,14 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   const postedBy = byWhom('RECEIPT');
   const cancelledBy = byWhom('RECEIPT_REVERSAL');
 
-  const [t, tl, tu, tr, ta, tp, format, locale] = await Promise.all([
+  const [t, tl, tu, tr, ta, tp, tt, format, locale] = await Promise.all([
     getTranslations('Receipt'),
     getTranslations('Receipts'),
     getTranslations('Units'),
     getTranslations('Reason'),
     getTranslations('App'),
     getTranslations('Payments'),
+    getTranslations('Tips'),
     getFormatter(),
     getLocale(),
   ]);
@@ -150,6 +153,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
     return (
       <div className="container space-y-6">
         {header}
+        <PageHelp page="receipt" />
         <ReceiptEditor
           id={receipt.id}
           version={receipt.updatedAt.toISOString()}
@@ -199,6 +203,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
         <strong>{ta('name')}</strong> · {ta('tagline')} · {t('printTitle')}
       </p>
       {header}
+      <PageHelp page="receipt" />
 
       <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
         <div>
@@ -318,8 +323,9 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
       {receipt.status === 'POSTED' && (
         <section className="panel space-y-3 print:hidden" aria-labelledby="payments-title">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 id="payments-title" className="text-lg font-semibold">
+            <h2 id="payments-title" className="flex items-center gap-1.5 text-lg font-semibold">
               {tp('title')}
+              <InfoTip>{tt('payments')}</InfoTip>
             </h2>
             <PaymentStatusBadge status={paymentStatus(receipt.docTotal, paidCents)} />
             <p className="text-sm text-muted-foreground tabular-nums">

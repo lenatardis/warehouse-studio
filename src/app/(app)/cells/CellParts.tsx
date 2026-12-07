@@ -4,6 +4,7 @@ import { CircleAlert, Snowflake, TriangleAlert } from 'lucide-react';
 import { cellHref, FILL_STEP_CLASS, FILL_STEP_MAX, type FillStatus } from '@/lib/cells';
 import { cn } from '@/lib/utils';
 import type { CellView } from './data';
+import { InfoTip } from '@/components/InfoTip';
 
 /** Nearly-full / full flag: always icon + word, never colour alone. */
 export async function StatusBadge({ status }: { status: FillStatus }) {
@@ -89,7 +90,7 @@ export async function CellTile({
 }
 
 export async function FillLegend() {
-  const t = await getTranslations('Cells');
+  const [t, tt] = await Promise.all([getTranslations('Cells'), getTranslations('Tips')]);
   const steps = FILL_STEP_MAX.map((max, step) => ({
     step,
     label: step === 0 ? t('legendEmpty') : `${FILL_STEP_MAX[step - 1]! + 1}–${max}%`,
@@ -97,7 +98,10 @@ export async function FillLegend() {
 
   return (
     <figure className="space-y-1.5">
-      <figcaption className="text-xs text-muted-foreground">{t('legendTitle')}</figcaption>
+      <figcaption className="flex items-center gap-1 text-xs text-muted-foreground">
+        {t('legendTitle')}
+        <InfoTip>{tt('legend')}</InfoTip>
+      </figcaption>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
         {steps.map(({ step, label }) => (
           <span key={step} className="inline-flex items-center gap-1.5">

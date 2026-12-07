@@ -13,6 +13,7 @@ import type { Prisma } from '@/generated/prisma/client';
 import { centsToNumber, toBaseCents, toCents } from '@/lib/money';
 import { ReceiptFilters } from '../ReceiptFilters';
 import { ReceiptsTable, receiptRowSelect } from '../ReceiptsTable';
+import { PageHelp } from '@/components/help/PageHelp';
 
 const PAGE_SIZE = 20;
 const isoDate = z.iso.date().optional().catch(undefined);
@@ -111,6 +112,7 @@ export default async function ReceiptsPage({
           </Link>
         )}
       </div>
+      <PageHelp page="receipts" />
 
       <ReceiptFilters
         suppliers={suppliers}

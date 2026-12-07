@@ -16,6 +16,7 @@ import { cellHref } from '@/lib/cells';
 import { localName } from '@/lib/localized';
 import { localNote } from '@/lib/notes';
 import { getScope } from '@/lib/warehouses';
+import { PageHelp } from '@/components/help/PageHelp';
 
 const PAGE_SIZE = 50;
 const isoDate = z.iso.date().optional().catch(undefined);
@@ -132,6 +133,7 @@ export default async function MovementsPage({
         <h1 className="text-2xl font-semibold">{t('title')}</h1>
         <p className="text-sm text-muted-foreground">{t('subtitle', { count: total })}</p>
       </div>
+      <PageHelp page="movements" />
 
       <MovementFilters
         cells={cells.map((c) => c.code)}
