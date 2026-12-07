@@ -441,3 +441,15 @@ model TransferLine {
   @@unique([transferId, position])
   @@index([lotId])
 }
+
+/// One row per question to the warehouse assistant, for its usage limits
+/// (per visitor, per network, per day). Kept for two days.
+model AssistantRequest {
+  id        Int      @id @default(autoincrement())
+  /// "v:<visitor id>" or "ip:<hashed address>".
+  key       String
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+  @@index([createdAt])
+}

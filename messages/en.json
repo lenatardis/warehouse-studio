@@ -1013,5 +1013,30 @@
     "lotExpiry": "From {days} days before expiry, the days left are shown next to the date. An expired lot stays visible here, but it can't be picked or shipped.",
     "variants": "Stock, lots and prices are kept per variant: one version of the product, such as a strength, form and pack size. Two variants of one product can't have the same attributes.",
     "roles": "Demo only: try the app as each role. A storekeeper handles stock, receipts and the catalogue; an accountant handles payments, cancelling receipts and suppliers. Every role can see everything."
+  },
+  "Assistant": {
+    "open": "Ask the warehouse",
+    "close": "Close the assistant",
+    "title": "Warehouse assistant",
+    "subtitle": "Answers from this warehouse's data",
+    "intro": "Ask where a product is, what expires soon, what's in a cell or what we owe a supplier. I can also open pages for you. I only read data: I can't change anything.",
+    "suggestions": {
+      "s1": "Where is Nurofen?",
+      "s2": "What expires in the next 60 days in Lviv?",
+      "s3": "Open the page of supplier EuroMed"
+    },
+    "placeholder": "Ask about the warehouse…",
+    "send": "Send",
+    "thinking": "Looking it up…",
+    "clear": "Clear the chat",
+    "notice": "Powered by Google Gemini (free tier): questions are sent to Google and may be used to improve its products. Data here is fictional. No medical advice.",
+    "errors": {
+      "limit": "That's a lot of questions: please try again in an hour.",
+      "daily": "The assistant has reached today's limit for everyone. Please try again tomorrow.",
+      "busy": "The AI service is busy right now. Please try again in a minute.",
+      "unavailable": "The assistant couldn't answer this time. Please try again.",
+      "signedOut": "Your session has ended: reload the page and sign in again.",
+      "network": "No answer (network or timeout). Please try again."
+    }
   }
 }

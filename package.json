@@ -28,6 +28,7 @@
     "db:studio": "prisma studio"
   },
   "dependencies": {
+    "@google/genai": "^3.7.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@radix-ui/react-label": "^2.1.7",

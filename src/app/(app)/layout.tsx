@@ -12,6 +12,8 @@ import { DemoNotice } from '@/components/DemoNotice';
 import { WarehouseSwitch } from '@/components/WarehouseSwitch';
 import { ScanButton } from '@/components/scan/ScanButton';
 import { getScope } from '@/lib/warehouses';
+import { assistantEnabled } from '@/lib/assistant/chat';
+import { AssistantWidget } from '@/components/assistant/AssistantWidget';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const [user, t, scope] = await Promise.all([requireUser(), getTranslations('App'), getScope()]);
@@ -88,6 +90,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </main>
       </div>
       <HereNow />
+      {assistantEnabled() && <AssistantWidget />}
     </LiveProvider>
   );
 }

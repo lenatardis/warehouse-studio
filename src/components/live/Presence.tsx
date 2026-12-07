@@ -96,7 +96,7 @@ export function HereNow() {
   return (
     <div
       role="status"
-      className="fixed right-4 bottom-4 z-30 flex items-center gap-2 rounded-full border bg-background/95 py-1 pr-3 pl-1 text-sm shadow-md backdrop-blur print:hidden"
+      className="fixed right-20 bottom-5 z-30 flex items-center gap-2 rounded-full border bg-background/95 py-1 pr-3 pl-1 text-sm shadow-md backdrop-blur print:hidden"
     >
       <span className="flex -space-x-1.5">
         {live.here.slice(0, 3).map((v) => (
