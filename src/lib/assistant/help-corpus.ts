@@ -7,6 +7,7 @@
 import en from '../../../messages/en.json';
 import uk from '../../../messages/uk.json';
 import { EXPIRING_SOON_DAYS } from '@/lib/lots';
+import { can, type Permission } from '@/lib/permissions';
 
 export type HelpPassage = {
   /** "<locale>:<source>", stable across edits of the text. */
@@ -150,6 +151,30 @@ function passages(locale: 'en' | 'uk', m: Messages): HelpPassage[] {
     '/receipts',
   );
   add(
+    'rules.roles',
+    locale === 'uk'
+      ? 'Ролі: що може комірник, бухгалтер і адміністратор'
+      : 'Roles: what a storekeeper, an accountant and the admin can do',
+    rolesText(locale),
+    null,
+  );
+  // The same rules by action, one short passage each, for "who can…?" questions.
+  for (const p of Object.keys(ACTIONS) as Permission[]) {
+    const people = (Object.keys(ROLE_NAMES) as (keyof typeof ROLE_NAMES)[])
+      .filter((role) => can(role, p))
+      .map((role) => ROLE_NAMES[role][locale]);
+    const text =
+      locale === 'uk'
+        ? `${ACTIONS[p].uk[0]!.toUpperCase()}${ACTIONS[p].uk.slice(1)} може ${people.join(' і ').toLowerCase()} (і адміністратор). Інші ролі цього не можуть, але бачать результат.`
+        : `${people.join(' and ')} (and the admin) can ${ACTIONS[p].en}. Other roles can't, but they can see the result.`;
+    add(
+      `rules.who.${p}`,
+      locale === 'uk' ? `Хто може ${ACTIONS[p].uk}` : `Who can ${ACTIONS[p].en}`,
+      text,
+      null,
+    );
+  }
+  add(
     'rules.stockRefusals',
     locale === 'uk'
       ? 'Чому не вдається відібрати, перемістити або скоригувати товар'
@@ -158,6 +183,53 @@ function passages(locale: 'en' | 'uk', m: Messages): HelpPassage[] {
     '/cells',
   );
   return out;
+}
+
+/** What each permission lets a person do, in plain words. */
+const ACTIONS: Record<Permission, { en: string; uk: string }> = {
+  stock: {
+    en: 'pick, move and adjust stock in cells, and create, ship and receive transfers between warehouses',
+    uk: 'відбирати, переміщувати й коригувати товар у комірках, створювати, відвантажувати й отримувати переміщення між складами',
+  },
+  receipts: {
+    en: 'create receipts (also with "Add goods" on a cell page), import lines from CSV and post receipts',
+    uk: 'створювати надходження (також кнопкою «Додати товар» на сторінці комірки), імпортувати рядки з CSV і проводити надходження',
+  },
+  catalog: {
+    en: 'add, edit and delete products and their variants',
+    uk: 'додавати, змінювати й видаляти товари та їхні варіанти',
+  },
+  payments: {
+    en: 'record and remove payments to suppliers on posted receipts',
+    uk: 'вносити й видаляти оплати постачальникам у проведених надходженнях',
+  },
+  cancelReceipt: { en: 'cancel posted receipts', uk: 'скасовувати проведені надходження' },
+  suppliers: { en: 'add and edit suppliers', uk: 'додавати й змінювати постачальників' },
+};
+
+const ROLE_NAMES = {
+  STOREKEEPER: { en: 'A storekeeper', uk: 'Комірник' },
+  ACCOUNTANT: { en: 'An accountant', uk: 'Бухгалтер' },
+} as const;
+
+/** Built from the same rules the server enforces (src/lib/permissions.ts), so it can't drift. */
+function rolesText(locale: 'en' | 'uk') {
+  const all = Object.keys(ACTIONS) as Permission[];
+  const lines = (Object.keys(ROLE_NAMES) as (keyof typeof ROLE_NAMES)[]).map((role) => {
+    const yes = all.filter((p) => can(role, p)).map((p) => ACTIONS[p][locale]);
+    const no = all.filter((p) => !can(role, p)).map((p) => ACTIONS[p][locale]);
+    const name = ROLE_NAMES[role][locale];
+    return locale === 'uk'
+      ? `${name} може: ${yes.join('; ')}. ${name} не може: ${no.join('; ')}.`
+      : `${name} can: ${yes.join('; ')}. ${name} cannot: ${no.join('; ')}.`;
+  });
+  const admin = all.every((p) => can('ADMIN', p));
+  return [
+    ...lines,
+    locale === 'uk'
+      ? `${admin ? 'Адміністратор (власник) може все.' : ''} Переглядати все, друкувати етикетки, сканувати коди й питати асистента можуть усі ролі. У демо роль перемикають у «Переглянути як» на бічній панелі.`
+      : `${admin ? 'The admin (the owner) can do everything.' : ''} Every role can view everything, print labels, scan codes and ask the assistant. In the demo, switch roles with "View as" in the sidebar.`,
+  ].join('\n');
 }
 
 /** The rules behind the stock operations' refusals (src/lib/stock.ts), in plain words. */
