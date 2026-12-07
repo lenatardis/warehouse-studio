@@ -1,6 +1,9 @@
 import Link from 'next/link';
 import { RowChevron } from '@/components/RowChevron';
-import { Waypoints } from 'lucide-react';
+import { SearchX, Waypoints } from 'lucide-react';
+import { FilterBar } from '@/components/FilterBar';
+import { endOfDay, startOfDay } from '@/lib/dates';
+import type { Prisma } from '@/generated/prisma/client';
 import { z } from 'zod';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { localName } from '@/lib/localized';
@@ -13,25 +16,88 @@ import { TransferStatusBadge } from '@/components/TransferStatusBadge';
 import { TransferStatus } from '@/generated/prisma/enums';
 import { PageHelp } from '@/components/help/PageHelp';
 
-const Filters = z.object({ status: z.enum(TransferStatus).optional().catch(undefined) });
+const code = z
+  .string()
+  .regex(/^[A-Z]{2,10}$/)
+  .optional()
+  .catch(undefined);
+const isoDate = z.iso.date().optional().catch(undefined);
+const Filters = z.object({
+  status: z.enum(TransferStatus).optional().catch(undefined),
+  q: z.string().trim().max(60).optional().catch(undefined),
+  /** With one warehouse shown: going out of it, or coming into it. */
+  dir: z.enum(['out', 'in']).optional().catch(undefined),
+  /** With all warehouses shown: the route. */
+  src: code,
+  dst: code,
+  dateFrom: isoDate,
+  dateTo: isoDate,
+});
 
 export default async function TransfersPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { status } = Filters.parse(await searchParams);
+  const f = Filters.parse(await searchParams);
+  const { status } = f;
   const scope = await getScope();
-  const where = {
+  const here = scope.current?.id;
+  const byCode = (c?: string) => scope.warehouses.find((w) => w.code === c)?.id;
+  const where: Prisma.TransferWhereInput = {
     status,
-    // Going out of or coming into the warehouse being shown.
-    ...(scope.current && {
-      OR: [{ fromWarehouseId: scope.current.id }, { toWarehouseId: scope.current.id }],
-    }),
+    AND: [
+      // Going out of or coming into the warehouse being shown.
+      here
+        ? f.dir === 'out'
+          ? { fromWarehouseId: here }
+          : f.dir === 'in'
+            ? { toWarehouseId: here }
+            : { OR: [{ fromWarehouseId: here }, { toWarehouseId: here }] }
+        : { fromWarehouseId: byCode(f.src), toWarehouseId: byCode(f.dst) },
+      // Number, or a product (SKU or name) or lot on any of its lines.
+      f.q
+        ? {
+            OR: [
+              { number: { contains: f.q, mode: 'insensitive' } },
+              {
+                lines: {
+                  some: {
+                    lot: {
+                      OR: [
+                        { number: { contains: f.q, mode: 'insensitive' } },
+                        {
+                          variant: {
+                            product: {
+                              OR: [
+                                { sku: { contains: f.q, mode: 'insensitive' } },
+                                { name: { contains: f.q, mode: 'insensitive' } },
+                                { nameUk: { contains: f.q, mode: 'insensitive' } },
+                              ],
+                            },
+                          },
+                        },
+                      ],
+                    },
+                  },
+                },
+              },
+            ],
+          }
+        : {},
+      {
+        createdAt: {
+          ...(f.dateFrom && { gte: startOfDay(f.dateFrom) }),
+          ...(f.dateTo && { lt: endOfDay(f.dateTo) }),
+        },
+      },
+    ],
   };
-  const [t, ts, format, canEdit, locale, transfers] = await Promise.all([
+  const filtered = Boolean(f.q || f.dir || f.src || f.dst || f.dateFrom || f.dateTo || status);
+  const [t, ts, tf, format, canEdit, locale, transfers] = await Promise.all([
     getTranslations('Transfers'),
     getTranslations('Transfers.status'),
+    getTranslations('Filters'),
     getFormatter(),
     userCan('stock'),
     getLocale(),
@@ -52,7 +118,14 @@ export default async function TransfersPage({
       },
     }),
   ]);
-  const filterHref = (s?: TransferStatus) => (s ? `/transfers?status=${s}` : '/transfers');
+  // Status pills keep the other filters.
+  const filterHref = (s?: TransferStatus) => {
+    const sp = new URLSearchParams();
+    for (const [k, v] of Object.entries({ ...f, status: s })) if (v) sp.set(k, String(v));
+    const qs = sp.toString();
+    return qs ? `/transfers?${qs}` : '/transfers';
+  };
+  const warehouseOptions = scope.warehouses.map((w) => ({ value: w.code, label: w.name }));
 
   return (
     <div className="container space-y-6">
@@ -88,8 +161,58 @@ export default async function TransfersPage({
         ))}
       </nav>
 
+      <FilterBar
+        fields={[
+          {
+            kind: 'search',
+            param: 'q',
+            label: tf('search'),
+            placeholder: t('searchPlaceholder'),
+          },
+          ...(here
+            ? [
+                {
+                  kind: 'select' as const,
+                  param: 'dir',
+                  label: t('direction'),
+                  allLabel: tf('all'),
+                  options: [
+                    { value: 'out', label: t('dirOut') },
+                    { value: 'in', label: t('dirIn') },
+                  ],
+                },
+              ]
+            : [
+                {
+                  kind: 'select' as const,
+                  param: 'src',
+                  label: t('from'),
+                  allLabel: tf('all'),
+                  options: warehouseOptions,
+                },
+                {
+                  kind: 'select' as const,
+                  param: 'dst',
+                  label: t('to'),
+                  allLabel: tf('all'),
+                  options: warehouseOptions,
+                },
+              ]),
+          { kind: 'date', param: 'dateFrom', label: tf('dateFrom') },
+          { kind: 'date', param: 'dateTo', label: tf('dateTo') },
+        ]}
+      />
+
       {transfers.length === 0 ? (
-        <EmptyState icon={Waypoints} title={t('empty')} text={t('emptyText')} />
+        filtered ? (
+          <EmptyState
+            icon={SearchX}
+            title={t('noMatch')}
+            action={{ href: '/transfers', label: tf('reset') }}
+          />
+        ) : (
+          <EmptyState icon={Waypoints} title={t('empty')} text={t('emptyText')} />
+        )
       ) : (
         <div className="relative panel overflow-x-auto">
           <table className="w-full min-w-[40rem] text-sm">

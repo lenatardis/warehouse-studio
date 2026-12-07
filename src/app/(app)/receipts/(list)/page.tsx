@@ -9,9 +9,9 @@ import { getScope } from '@/lib/warehouses';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
 import { ReceiptStatus } from '@/generated/prisma/enums';
-import type { Prisma } from '@/generated/prisma/client';
+import { Prisma } from '@/generated/prisma/client';
 import { centsToNumber, toBaseCents, toCents } from '@/lib/money';
-import { ReceiptFilters } from '../ReceiptFilters';
+import { FilterBar } from '@/components/FilterBar';
 import { ReceiptsTable, receiptRowSelect } from '../ReceiptsTable';
 import { PageHelp } from '@/components/help/PageHelp';
 
@@ -20,6 +20,8 @@ const isoDate = z.iso.date().optional().catch(undefined);
 
 const FiltersSchema = z.object({
   wh: z.string().max(20).optional().catch(undefined),
+  q: z.string().trim().max(60).optional().catch(undefined),
+  pay: z.enum(['UNPAID', 'PARTLY_PAID', 'PAID']).optional().catch(undefined),
   supplier: z.coerce.number().int().positive().optional().catch(undefined),
   status: z.enum(ReceiptStatus).optional().catch(undefined),
   from: isoDate,
@@ -36,10 +38,54 @@ export default async function ReceiptsPage({
   const scope = await getScope();
   // The sidebar's warehouse, or with "all warehouses" the one picked in the filter.
   const warehouse = scope.current ?? scope.warehouses.find((w) => w.code === f.wh);
+  // Payment status is a sum over payments: the matching posted receipts, found in SQL.
+  const payIds = f.pay
+    ? (
+        await prisma.$queryRaw<{ id: number }[]>`
+          SELECT r.id FROM "Receipt" r
+          LEFT JOIN "Payment" p ON p."receiptId" = r.id
+          WHERE r.status = 'POSTED'
+          GROUP BY r.id
+          HAVING ${
+            f.pay === 'UNPAID'
+              ? Prisma.sql`COALESCE(SUM(p.amount), 0) <= 0`
+              : f.pay === 'PAID'
+                ? Prisma.sql`COALESCE(SUM(p.amount), 0) >= MAX(r."docTotal")`
+                : Prisma.sql`COALESCE(SUM(p.amount), 0) > 0 AND COALESCE(SUM(p.amount), 0) < MAX(r."docTotal")`
+          }`
+      ).map((r) => r.id)
+    : undefined;
   const where: Prisma.ReceiptWhereInput = {
     warehouseId: warehouse?.id,
     supplierId: f.supplier,
-    status: f.status,
+    status: f.pay ? 'POSTED' : f.status,
+    ...(payIds && { id: { in: payIds } }),
+    // Supplier's document number, or a product (SKU or name) or lot on any line.
+    ...(f.q && {
+      OR: [
+        { number: { contains: f.q, mode: 'insensitive' } },
+        {
+          lines: {
+            some: {
+              OR: [
+                { lotNumber: { contains: f.q, mode: 'insensitive' } },
+                {
+                  variant: {
+                    product: {
+                      OR: [
+                        { sku: { contains: f.q, mode: 'insensitive' } },
+                        { name: { contains: f.q, mode: 'insensitive' } },
+                        { nameUk: { contains: f.q, mode: 'insensitive' } },
+                      ],
+                    },
+                  },
+                },
+              ],
+            },
+          },
+        },
+      ],
+    }),
     date: {
       ...(f.from && { gte: new Date(`${f.from}T00:00:00Z`) }),
       ...(f.to && { lte: new Date(`${f.to}T00:00:00Z`) }),
@@ -48,8 +94,11 @@ export default async function ReceiptsPage({
 
   const showsPosted = !f.status || f.status === 'POSTED';
   const canEnter = await userCan('receipts');
-  const [t, format, suppliers, total, receipts, posted] = await Promise.all([
+  const [t, tf, tst, tpay, format, suppliers, total, receipts, posted] = await Promise.all([
     getTranslations('Receipts'),
+    getTranslations('Filters'),
+    getTranslations('Status'),
+    getTranslations('Payments.status'),
     getFormatter(),
     prisma.supplier
       .findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true, nameUk: true } })
@@ -114,13 +163,56 @@ export default async function ReceiptsPage({
       </div>
       <PageHelp page="receipts" />
 
-      <ReceiptFilters
-        suppliers={suppliers}
-        warehouses={scope.current ? undefined : scope.warehouses}
+      <FilterBar
+        fields={[
+          {
+            kind: 'search',
+            param: 'q',
+            label: tf('search'),
+            placeholder: t('searchPlaceholder'),
+          },
+          ...(scope.current
+            ? []
+            : [
+                {
+                  kind: 'select' as const,
+                  param: 'wh',
+                  label: t('filterWarehouse'),
+                  allLabel: t('all'),
+                  options: scope.warehouses.map((w) => ({ value: w.code, label: w.name })),
+                },
+              ]),
+          {
+            kind: 'select',
+            param: 'supplier',
+            label: t('filterSupplier'),
+            allLabel: t('all'),
+            options: suppliers.map((s) => ({ value: String(s.id), label: s.name })),
+          },
+          {
+            kind: 'select',
+            param: 'status',
+            label: t('filterStatus'),
+            allLabel: t('all'),
+            options: Object.values(ReceiptStatus).map((s) => ({ value: s, label: tst(s) })),
+          },
+          {
+            kind: 'select',
+            param: 'pay',
+            label: t('filterPayment'),
+            allLabel: t('all'),
+            options: (['UNPAID', 'PARTLY_PAID', 'PAID'] as const).map((s) => ({
+              value: s,
+              label: tpay(s),
+            })),
+          },
+          { kind: 'date', param: 'from', label: t('filterFrom') },
+          { kind: 'date', param: 'to', label: t('filterTo') },
+        ]}
       />
 
       {receipts.length === 0 ? (
-        f.wh || f.supplier || f.status || f.from || f.to ? (
+        f.wh || f.q || f.pay || f.supplier || f.status || f.from || f.to ? (
           <EmptyState
             icon={SearchX}
             title={t('empty')}

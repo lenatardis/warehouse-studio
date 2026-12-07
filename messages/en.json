@@ -251,7 +251,14 @@
     "nothingOwed": "Nothing owed",
     "nameUk": "Name in Ukrainian",
     "addTitle": "New supplier",
-    "addHint": "A company you buy from. Its receipts and what is owed to it appear on its page."
+    "addHint": "A company you buy from. Its receipts and what is owed to it appear on its page.",
+    "searchPlaceholder": "Name or contact…",
+    "debtOwed": "We owe them",
+    "debtClear": "Nothing owed",
+    "sortName": "Name",
+    "sortOwed": "Amount owed",
+    "sortLast": "Latest receipt",
+    "noMatch": "No suppliers match these filters."
   },
   "Receipts": {
     "title": "Receipts",
@@ -279,7 +286,9 @@
     "emptyNone": "No receipts yet",
     "emptyNoneText": "A receipt records goods arriving from a supplier. Posting it puts the stock into cells.",
     "summaryCount": "{count, plural, one {# receipt} other {# receipts}}",
-    "colPayment": "Payment"
+    "colPayment": "Payment",
+    "searchPlaceholder": "Document no., product or lot…",
+    "filterPayment": "Payment"
   },
   "Receipt": {
     "titleNew": "New receipt",
@@ -848,7 +857,12 @@
       "closed": "The transfer is closed: it no longer shows as in transit and can’t be changed.",
       "back": "Not yet",
       "confirm": "Receive"
-    }
+    },
+    "searchPlaceholder": "Number, product or lot…",
+    "direction": "Direction",
+    "dirOut": "Outgoing",
+    "dirIn": "Incoming",
+    "noMatch": "No transfers match these filters."
   },
   "Scan": {
     "button": "Scan",
@@ -1038,5 +1052,13 @@
       "signedOut": "Your session has ended: reload the page and sign in again.",
       "network": "No answer (network or timeout). Please try again."
     }
+  },
+  "Filters": {
+    "search": "Search",
+    "all": "All",
+    "sort": "Sort by",
+    "reset": "Reset",
+    "dateFrom": "From",
+    "dateTo": "To"
   }
 }

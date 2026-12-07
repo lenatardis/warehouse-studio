@@ -1,6 +1,8 @@
 import { userCan } from '@/lib/auth';
 import { localName } from '@/lib/localized';
-import { Truck } from 'lucide-react';
+import { SearchX, Truck } from 'lucide-react';
+import { z } from 'zod';
+import { FilterBar } from '@/components/FilterBar';
 import { EmptyState } from '@/components/EmptyState';
 import Link from 'next/link';
 import { RowChevron } from '@/components/RowChevron';
@@ -11,12 +13,33 @@ import { centsToNumber } from '@/lib/money';
 import { AddSupplierButton } from '../AddSupplierButton';
 import { PageHelp } from '@/components/help/PageHelp';
 
-export default async function SuppliersPage() {
-  const [t, format, locale, suppliers, posted] = await Promise.all([
+const FiltersSchema = z.object({
+  q: z.string().trim().max(60).optional().catch(undefined),
+  debt: z.enum(['owed', 'clear']).optional().catch(undefined),
+  sort: z.enum(['name', 'owed', 'last']).catch('name'),
+});
+
+export default async function SuppliersPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const f = FiltersSchema.parse(await searchParams);
+  const [t, tf, format, locale, rows, posted, total] = await Promise.all([
     getTranslations('Suppliers'),
+    getTranslations('Filters'),
     getFormatter(),
     getLocale(),
     prisma.supplier.findMany({
+      where: f.q
+        ? {
+            OR: [
+              { name: { contains: f.q, mode: 'insensitive' } },
+              { nameUk: { contains: f.q, mode: 'insensitive' } },
+              { contact: { contains: f.q, mode: 'insensitive' } },
+            ],
+          }
+        : {},
       orderBy: { name: 'asc' },
       select: {
         id: true,
@@ -38,9 +61,24 @@ export default async function SuppliersPage() {
         payments: { select: { amount: true } },
       },
     }),
+    prisma.supplier.count(),
   ]);
-  const owedBySupplier = (id: number) =>
-    outstanding(posted.filter((r) => r.supplierId === id)).byCurrency;
+  const owedOf = (id: number) => outstanding(posted.filter((r) => r.supplierId === id));
+  const owedBySupplier = (id: number) => owedOf(id).byCurrency;
+
+  // Debt and sorting need the computed balance: done here (a handful of suppliers).
+  const suppliers = rows
+    .map((s) => ({ ...s, owedBase: owedOf(s.id).baseCents }))
+    .filter((s) => !f.debt || (f.debt === 'owed' ? s.owedBase > 0n : s.owedBase === 0n))
+    .sort((a, b) => {
+      if (f.sort === 'owed')
+        return a.owedBase === b.owedBase ? 0 : a.owedBase > b.owedBase ? -1 : 1;
+      if (f.sort === 'last') {
+        return (b.receipts[0]?.date.getTime() ?? 0) - (a.receipts[0]?.date.getTime() ?? 0);
+      }
+      return localName(a, locale).localeCompare(localName(b, locale), locale);
+    });
+  const filtered = Boolean(f.q || f.debt);
 
   return (
     <div className="container space-y-8">
@@ -50,8 +88,50 @@ export default async function SuppliersPage() {
       </div>
       <PageHelp page="suppliers" />
 
+      {total > 0 && (
+        <FilterBar
+          fields={[
+            {
+              kind: 'search',
+              param: 'q',
+              label: tf('search'),
+              placeholder: t('searchPlaceholder'),
+            },
+            {
+              kind: 'select',
+              param: 'debt',
+              label: t('owed'),
+              allLabel: tf('all'),
+              options: [
+                { value: 'owed', label: t('debtOwed') },
+                { value: 'clear', label: t('debtClear') },
+              ],
+            },
+            {
+              kind: 'select',
+              param: 'sort',
+              label: tf('sort'),
+              fallback: 'name',
+              options: [
+                { value: 'name', label: t('sortName') },
+                { value: 'owed', label: t('sortOwed') },
+                { value: 'last', label: t('sortLast') },
+              ],
+            },
+          ]}
+        />
+      )}
+
       {suppliers.length === 0 ? (
-        <EmptyState icon={Truck} title={t('empty')} text={t('emptyText')} />
+        filtered ? (
+          <EmptyState
+            icon={SearchX}
+            title={t('noMatch')}
+            action={{ href: '/suppliers', label: tf('reset') }}
+          />
+        ) : (
+          <EmptyState icon={Truck} title={t('empty')} text={t('emptyText')} />
+        )
       ) : (
         <div className="relative panel overflow-x-auto">
           <table className="w-full min-w-[32rem] text-sm">
