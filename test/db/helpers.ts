@@ -8,6 +8,7 @@ export const db = new PrismaClient({
 });
 
 const TABLES = [
+  'HelpChunk',
   'AssistantRequest',
   'Activity',
   'Presence',

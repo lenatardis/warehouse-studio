@@ -19,6 +19,8 @@ import { centsToString } from '@/lib/money';
 import type { Scope } from '@/lib/warehouses';
 import { loadDashboard } from '@/app/(app)/(home)/_dashboard/data';
 import { bestMatches } from './match';
+import { searchHelp } from './help-index';
+import { geminiEmbedder } from './gemini';
 
 export type Link = { label: string; href: string };
 
@@ -480,6 +482,21 @@ async function listDocuments(args: unknown, ctx: ToolContext) {
   };
 }
 
+async function helpSearch(args: unknown, ctx: ToolContext) {
+  const { question } = z.object({ question: text(300) }).parse(args);
+  const passages = await searchHelp(prisma, geminiEmbedder, question, ctx.locale);
+  if (passages.length === 0) return { found: 0, note: 'The help texts do not cover this.' };
+  return {
+    passages: passages.map((p) => {
+      // Link only the best passage: the next ones are context for the model.
+      if (p.href && p === passages[0]) {
+        addLink(ctx, p.title.replace(/^[^:]+:\s*/, ''), p.href);
+      }
+      return { title: p.title, text: p.text, relevance: p.score };
+    }),
+  };
+}
+
 const LIST_PAGES = {
   dashboard: '/',
   products: '/products',
@@ -644,6 +661,18 @@ export const TOOLS: Record<string, Tool> = {
       ),
     },
     run: listDocuments,
+  },
+  search_help: {
+    declaration: {
+      name: 'search_help',
+      description:
+        "Search the app's own help texts by meaning: how to do something in the app, what a rule, status or number means, why something is refused. Returns the most relevant passages.",
+      parametersJsonSchema: obj(
+        { question: { type: 'string', description: "The user's question, in their words" } },
+        ['question'],
+      ),
+    },
+    run: helpSearch,
   },
   open_page: {
     declaration: {

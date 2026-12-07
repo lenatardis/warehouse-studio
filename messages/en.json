@@ -1019,10 +1019,10 @@
     "close": "Close the assistant",
     "title": "Warehouse assistant",
     "subtitle": "Answers from this warehouse's data",
-    "intro": "Ask where a product is, what expires soon, what's in a cell or what we owe a supplier. I can also open pages for you. I only read data: I can't change anything.",
+    "intro": "Ask where a product is, what expires soon, what's in a cell or what we owe a supplier, or how something works in the app. I can also open pages for you. I only read data: I can't change anything.",
     "suggestions": {
       "s1": "Where is Nurofen?",
-      "s2": "What expires in the next 60 days in Lviv?",
+      "s2": "Why can't I pick this lot?",
       "s3": "Open the page of supplier EuroMed"
     },
     "placeholder": "Ask about the warehouse…",

@@ -453,3 +453,22 @@ model AssistantRequest {
   @@index([key, createdAt])
   @@index([createdAt])
 }
+
+/// The app's own help texts (help panels, tips, dialog explanations), cut into
+/// passages with an embedding each, for the assistant's search_help tool.
+/// Rebuilt automatically when a text changes (see src/lib/assistant/help-index.ts).
+model HelpChunk {
+  /// "<locale>:<source>", e.g. "uk:help.receipts".
+  id        String   @id
+  locale    String
+  title     String
+  text      String
+  /// The page the passage is about, if any.
+  href      String?
+  /// sha256 of model + title + text: a changed text gets a new embedding.
+  hash      String
+  embedding Float[]
+  updatedAt DateTime @updatedAt
+
+  @@index([locale])
+}
