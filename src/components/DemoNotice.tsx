@@ -11,9 +11,12 @@ export async function DemoNotice({ className }: { className?: string }) {
   return (
     <p
       role="note"
-      className={cn('flex items-start gap-2 text-xs text-muted-foreground print:hidden', className)}
+      className={cn(
+        'flex items-start gap-2 rounded-lg border border-primary/15 bg-primary/5 px-3 py-2 text-xs text-muted-foreground print:hidden',
+        className,
+      )}
     >
-      <Info aria-hidden className="mt-px size-3.5 shrink-0" />
+      <Info aria-hidden className="mt-px size-3.5 shrink-0 text-primary" />
       <span>{t('demoNotice')}</span>
     </p>
   );

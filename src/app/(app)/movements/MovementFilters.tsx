@@ -8,7 +8,14 @@ import { MovementReason } from '@/generated/prisma/enums';
 
 const FIELD = 'h-9 rounded-md border bg-background px-2 text-sm';
 
-export function MovementFilters({ cells }: { cells: string[] }) {
+export function MovementFilters({
+  cells,
+  warehouses,
+}: {
+  cells: string[];
+  /** Given only when the sidebar shows all warehouses. */
+  warehouses?: { code: string; name: string }[];
+}) {
   const t = useTranslations('Movements');
   const tr = useTranslations('Reason');
   const router = useRouter();
@@ -25,18 +32,36 @@ export function MovementFilters({ cells }: { cells: string[] }) {
     setQ(urlQ);
   }
 
-  const set = (key: string, value: string) => {
+  const set = (key: string, value: string, clear?: string) => {
     const next = new URLSearchParams(sp.toString());
     if (value) next.set(key, value);
     else next.delete(key);
+    if (clear) next.delete(clear);
     next.delete('page');
     startTransition(() => router.replace(`${pathname}?${next.toString()}`, { scroll: false }));
   };
   const setQDebounced = useDebouncedCallback((v: string) => set('q', v.trim()), 300);
-  const hasFilters = ['q', 'cell', 'reason', 'from', 'to'].some((k) => sp.get(k));
+  const hasFilters = ['wh', 'q', 'cell', 'reason', 'from', 'to'].some((k) => sp.get(k));
 
   return (
     <div className="flex flex-wrap items-end gap-3" aria-busy={pending}>
+      {warehouses && (
+        <label className="grid gap-1 text-sm">
+          <span className="text-muted-foreground">{t('filterWarehouse')}</span>
+          <select
+            className={FIELD}
+            value={sp.get('wh') ?? ''}
+            onChange={(e) => set('wh', e.target.value, 'cell')}
+          >
+            <option value="">{t('all')}</option>
+            {warehouses.map((w) => (
+              <option key={w.code} value={w.code}>
+                {w.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label className="grid gap-1 text-sm">
         <span className="text-muted-foreground">{t('filterProduct')}</span>
         <input

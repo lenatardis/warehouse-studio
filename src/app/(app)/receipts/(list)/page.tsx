@@ -18,6 +18,7 @@ const PAGE_SIZE = 20;
 const isoDate = z.iso.date().optional().catch(undefined);
 
 const FiltersSchema = z.object({
+  wh: z.string().max(20).optional().catch(undefined),
   supplier: z.coerce.number().int().positive().optional().catch(undefined),
   status: z.enum(ReceiptStatus).optional().catch(undefined),
   from: isoDate,
@@ -32,8 +33,10 @@ export default async function ReceiptsPage({
 }) {
   const f = FiltersSchema.parse(await searchParams);
   const scope = await getScope();
+  // The sidebar's warehouse, or with "all warehouses" the one picked in the filter.
+  const warehouse = scope.current ?? scope.warehouses.find((w) => w.code === f.wh);
   const where: Prisma.ReceiptWhereInput = {
-    warehouseId: scope.current?.id,
+    warehouseId: warehouse?.id,
     supplierId: f.supplier,
     status: f.status,
     date: {
@@ -109,10 +112,13 @@ export default async function ReceiptsPage({
         )}
       </div>
 
-      <ReceiptFilters suppliers={suppliers} />
+      <ReceiptFilters
+        suppliers={suppliers}
+        warehouses={scope.current ? undefined : scope.warehouses}
+      />
 
       {receipts.length === 0 ? (
-        f.supplier || f.status || f.from || f.to ? (
+        f.wh || f.supplier || f.status || f.from || f.to ? (
           <EmptyState
             icon={SearchX}
             title={t('empty')}

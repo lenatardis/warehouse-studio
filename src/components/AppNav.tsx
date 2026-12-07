@@ -23,8 +23,8 @@ const LINKS: {
   { href: '/', key: 'dashboard', icon: LayoutDashboard },
   { href: '/products', key: 'products', icon: Package },
   { href: '/cells', key: 'cells', icon: Grid3x3 },
-  { href: '/movements', key: 'movements', icon: ArrowLeftRight },
   { href: '/receipts', key: 'receipts', icon: PackagePlus },
+  { href: '/movements', key: 'movements', icon: ArrowLeftRight },
   { href: '/transfers', key: 'transfers', icon: Waypoints },
   { href: '/suppliers', key: 'suppliers', icon: Truck },
 ];

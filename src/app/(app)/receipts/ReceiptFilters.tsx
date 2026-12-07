@@ -7,7 +7,14 @@ import { ReceiptStatus } from '@/generated/prisma/enums';
 
 const FIELD = 'h-9 rounded-md border bg-background px-2 text-sm';
 
-export function ReceiptFilters({ suppliers }: { suppliers: { id: number; name: string }[] }) {
+export function ReceiptFilters({
+  suppliers,
+  warehouses,
+}: {
+  suppliers: { id: number; name: string }[];
+  /** Given only when the sidebar shows all warehouses. */
+  warehouses?: { code: string; name: string }[];
+}) {
   const t = useTranslations('Receipts');
   const ts = useTranslations('Status');
   const router = useRouter();
@@ -22,10 +29,27 @@ export function ReceiptFilters({ suppliers }: { suppliers: { id: number; name: s
     next.delete('page'); // a new filter starts from page 1
     startTransition(() => router.replace(`${pathname}?${next.toString()}`, { scroll: false }));
   };
-  const hasFilters = ['supplier', 'status', 'from', 'to'].some((k) => sp.get(k));
+  const hasFilters = ['wh', 'supplier', 'status', 'from', 'to'].some((k) => sp.get(k));
 
   return (
     <div className="flex flex-wrap items-end gap-3" aria-busy={pending}>
+      {warehouses && (
+        <label className="grid gap-1 text-sm">
+          <span className="text-muted-foreground">{t('filterWarehouse')}</span>
+          <select
+            className={FIELD}
+            value={sp.get('wh') ?? ''}
+            onChange={(e) => set('wh', e.target.value)}
+          >
+            <option value="">{t('all')}</option>
+            {warehouses.map((w) => (
+              <option key={w.code} value={w.code}>
+                {w.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label className="grid gap-1 text-sm">
         <span className="text-muted-foreground">{t('filterSupplier')}</span>
         <select

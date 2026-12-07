@@ -4,8 +4,23 @@ import { userCan } from '@/lib/auth';
 import { loadEditorOptions, todayInKyiv } from '../data';
 import { ReceiptEditor } from '../ReceiptEditor';
 import { getScope } from '@/lib/warehouses';
+import { prisma } from '@/lib/prisma';
 
-export default async function NewReceiptPage() {
+export default async function NewReceiptPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  // From a cell page ("Add goods"): that cell on the first line, its warehouse on the receipt.
+  const { cell: cellParam } = await searchParams;
+  const cellId =
+    typeof cellParam === 'string' && /^\d{1,9}$/.test(cellParam) ? Number(cellParam) : null;
+  const fromCell = cellId
+    ? await prisma.cell.findUnique({
+        where: { id: cellId },
+        select: { id: true, warehouseId: true },
+      })
+    : null;
   const [t, options, allowed, scope] = await Promise.all([
     getTranslations('Receipt'),
     getLocale().then(loadEditorOptions),
@@ -13,7 +28,9 @@ export default async function NewReceiptPage() {
     getScope(),
   ]);
   // Delivered to the warehouse being shown (the main one when showing all).
-  const warehouseId = String((scope.current ?? scope.warehouses[0])?.id ?? '');
+  const warehouseId = String(
+    fromCell?.warehouseId ?? (scope.current ?? scope.warehouses[0])?.id ?? '',
+  );
   return (
     <div className="container space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -43,7 +60,7 @@ export default async function NewReceiptPage() {
               {
                 key: 'first',
                 variantId: '',
-                cellId: '',
+                cellId: fromCell ? String(fromCell.id) : '',
                 qty: '',
                 unitPrice: '',
                 lotNumber: '',

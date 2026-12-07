@@ -81,7 +81,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </header>
 
         <main id="main" tabIndex={-1} className="min-w-0 pt-2 pb-16 outline-none lg:pt-4">
-          <DemoNotice className="container mb-4" />
+          <div className="container pb-0 print:hidden">
+            <DemoNotice />
+          </div>
           {children}
         </main>
       </div>

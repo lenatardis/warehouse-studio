@@ -21,6 +21,7 @@ const PAGE_SIZE = 50;
 const isoDate = z.iso.date().optional().catch(undefined);
 
 const FiltersSchema = z.object({
+  wh: z.string().max(20).optional().catch(undefined),
   q: z.string().trim().max(50).optional().catch(undefined),
   cell: z
     .string()
@@ -40,6 +41,8 @@ export default async function MovementsPage({
 }) {
   const f = FiltersSchema.parse(await searchParams);
   const [scope, locale] = await Promise.all([getScope(), getLocale()]);
+  // The sidebar's warehouse, or with "all warehouses" the one picked in the filter.
+  const warehouse = scope.current ?? scope.warehouses.find((w) => w.code === f.wh);
   // Dates are Kyiv calendar days, and "to" includes the whole day.
   const where: Prisma.MovementWhereInput = {
     reason: f.reason,
@@ -48,7 +51,7 @@ export default async function MovementsPage({
       ...(f.to && { lt: endOfDay(f.to) }),
     },
     unit: {
-      cell: { warehouseId: scope.current?.id, code: f.cell },
+      cell: { warehouseId: warehouse?.id, code: f.cell },
       // SKU or lot number: a lot search lists everything that happened to one
       // batch, which is how a recall is traced.
       ...(f.q && {
@@ -98,7 +101,7 @@ export default async function MovementsPage({
       },
     }),
     prisma.cell.findMany({
-      where: { warehouseId: scope.current?.id },
+      where: { warehouseId: warehouse?.id },
       distinct: ['code'],
       orderBy: { code: 'asc' },
       select: { code: true },
@@ -130,10 +133,13 @@ export default async function MovementsPage({
         <p className="text-sm text-muted-foreground">{t('subtitle', { count: total })}</p>
       </div>
 
-      <MovementFilters cells={cells.map((c) => c.code)} />
+      <MovementFilters
+        cells={cells.map((c) => c.code)}
+        warehouses={scope.current ? undefined : scope.warehouses}
+      />
 
       {movements.length === 0 ? (
-        f.q || f.cell || f.reason || f.from || f.to ? (
+        f.wh || f.q || f.cell || f.reason || f.from || f.to ? (
           <EmptyState
             icon={SearchX}
             title={t('empty')}
@@ -185,7 +191,7 @@ export default async function MovementsPage({
                           href={cellHref(m.unit.cell.warehouse.code, m.unit.cell.code)}
                           className="font-mono link"
                         >
-                          {!scope.current && `${m.unit.cell.warehouse.code} · `}
+                          {!warehouse && `${m.unit.cell.warehouse.code} · `}
                           {m.unit.cell.code}
                         </Link>
                       )}

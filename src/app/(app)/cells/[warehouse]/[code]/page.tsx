@@ -12,6 +12,7 @@ import { LotLabel, StorageBadge } from '@/components/Badges';
 import { StatusBadge } from '../../CellParts';
 import { loadCells, toCellView, toUnitRow } from '../../data';
 import { StockActions } from '../../StockActions';
+import { AddGoodsButton } from '../../AddGoodsButton';
 
 export default async function CellPage({
   params,
@@ -53,7 +54,11 @@ export default async function CellPage({
   });
   if (!cell) notFound();
 
-  const [allowStock, locale] = await Promise.all([userCan('stock'), getLocale()]);
+  const [allowStock, allowReceipts, locale] = await Promise.all([
+    userCan('stock'),
+    userCan('receipts'),
+    getLocale(),
+  ]);
   const [movements, allCells, t, tc, tu, tr, tm, format] = await Promise.all([
     prisma.movement.findMany({
       where: { unit: { cellId: cell.id } },
@@ -120,6 +125,7 @@ export default async function CellPage({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {allowReceipts && <AddGoodsButton cellId={cell.id} />}
           <Link
             href={`/labels/cells?warehouse=${cell.warehouse.code}&code=${cell.code}`}
             className="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:bg-hover hover:text-primary"

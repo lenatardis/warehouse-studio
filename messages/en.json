@@ -181,6 +181,10 @@
     "printAisle": "Print shelf labels"
   },
   "CellPage": {
+    "addGoods": "Add goods",
+    "addGoodsTitle": "Add goods to this cell?",
+    "addGoodsSummary": "To add goods that are not in this cell yet, post a new receipt. Go to a new receipt with this cell already filled in?",
+    "addGoodsConfirm": "Go to receipts",
     "title": "Cell <mono>{code}</mono>",
     "back": "← Cell map",
     "location": "Aisle {aisle} · rack {rack} · shelf {shelf}",
@@ -204,7 +208,7 @@
   },
   "Reason": {
     "RECEIPT": "Receipt",
-    "RECEIPT_REVERSAL": "Receipt reversal",
+    "RECEIPT_REVERSAL": "Receipt cancellation",
     "PICK": "Pick",
     "MOVE": "Move",
     "ADJUST": "Adjustment",
@@ -250,6 +254,7 @@
     "title": "Receipts",
     "new": "New receipt",
     "empty": "No receipts match these filters.",
+    "filterWarehouse": "Warehouse",
     "filterSupplier": "Supplier",
     "filterStatus": "Status",
     "filterFrom": "From",
@@ -374,7 +379,8 @@
     "signReceived": "Received by (warehouse)",
     "csv": {
       "import": "Import lines from CSV",
-      "template": "Download a CSV template",
+      "template": "Download a sample CSV",
+      "templateHint": "The sample has a header row and one example line. Replace the example with your own lines, then import the file.",
       "imported": "{count, plural, one {# line imported} other {# lines imported}}. Check them, then save.",
       "failed": "Nothing was imported. Fix these rows in the file and try again:",
       "row": "Row {row}",
@@ -479,6 +485,7 @@
     "subtitle": "{count, plural, one {# movement} other {# movements}} · every change of stock, newest first",
     "filterProduct": "Product or lot",
     "productPlaceholder": "SKU or lot number…",
+    "filterWarehouse": "Warehouse",
     "filterCell": "Cell",
     "filterReason": "Reason",
     "from": "From",

@@ -719,6 +719,7 @@ export function ReceiptEditor({
           >
             {t('csv.template')}
           </a>
+          <p className="basis-full text-xs text-muted-foreground">{t('csv.templateHint')}</p>
         </div>
         {csvProblems.length > 0 && (
           <div role="alert" className="space-y-1 rounded-md border border-rose-300 p-3 text-sm">
