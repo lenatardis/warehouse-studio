@@ -18,8 +18,17 @@ type Supplier = {
 };
 const initial: ActionState = { ok: false, message: '' };
 
-/** Create form (no `supplier`) or edit form (with `supplier`). */
-export function SupplierForm({ supplier }: { supplier?: Supplier }) {
+/**
+ * Create form (no `supplier`) or edit form (with `supplier`). In the "Add a
+ * supplier" dialog it's one column, with Cancel, and closes on success.
+ */
+export function SupplierForm({
+  supplier,
+  inDialog,
+}: {
+  supplier?: Supplier;
+  inDialog?: { onDone: () => void };
+}) {
   const t = useTranslations('Suppliers');
   const tc = useTranslations('Common');
   const formRef = useRef<HTMLFormElement>(null);
@@ -32,6 +41,7 @@ export function SupplierForm({ supplier }: { supplier?: Supplier }) {
       if (result.ok) {
         toast.success(result.message);
         if (!supplier) formRef.current?.reset();
+        inDialog?.onDone();
       } else {
         toast.error(result.message);
       }
@@ -41,7 +51,11 @@ export function SupplierForm({ supplier }: { supplier?: Supplier }) {
   );
 
   return (
-    <form ref={formRef} action={formAction} className="grid gap-4 md:grid-cols-2">
+    <form
+      ref={formRef}
+      action={formAction}
+      className={inDialog ? 'grid gap-4' : 'grid gap-4 md:grid-cols-2'}
+    >
       {supplier && <input type="hidden" name="id" value={supplier.id} />}
       <div className="grid gap-2">
         <Label htmlFor="supplier-name">{t('name')}</Label>
@@ -87,10 +101,21 @@ export function SupplierForm({ supplier }: { supplier?: Supplier }) {
           />
         </div>
       )}
-      <div className="flex items-center gap-3 md:col-span-2">
+      <div
+        className={
+          inDialog
+            ? 'flex flex-row-reverse flex-wrap items-center gap-2 pt-1'
+            : 'flex items-center gap-3 md:col-span-2'
+        }
+      >
         <Button type="submit" disabled={pending} aria-busy={pending}>
           {supplier ? (pending ? tc('saving') : tc('save')) : pending ? t('adding') : t('add')}
         </Button>
+        {inDialog && (
+          <Button type="button" variant="ghost" onClick={inDialog.onDone}>
+            {tc('cancel')}
+          </Button>
+        )}
         {!state.ok && state.message && (
           <p role="alert" className="text-sm text-rose-600">
             {state.message}

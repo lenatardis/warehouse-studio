@@ -9,7 +9,7 @@ import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
 import { cn } from '@/lib/utils';
 import { Category } from '@/generated/prisma/client';
-import { AddProductForm } from '../AddProductForm';
+import { AddProductButton } from '../AddProductForm';
 import { Panel } from '@/components/Panel';
 import { ProductItem } from '../ProductItem';
 import { SearchControls } from '../SearchControl';
@@ -87,14 +87,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Q> 
 
   return (
     <div className="container space-y-6">
-      <h1 className="text-2xl font-semibold">{t('title')}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold">{t('title')}</h1>
+        {editable && <AddProductButton />}
+      </div>
       <PageHelp page="products" />
-
-      {editable && (
-        <Panel title={t('addTitle')} description={t('addHint')} id="add-product">
-          <AddProductForm />
-        </Panel>
-      )}
 
       <Panel title={t('catalogue')} id="catalogue" className="space-y-4">
         <SearchControls />

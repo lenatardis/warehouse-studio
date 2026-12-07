@@ -18,7 +18,11 @@ import {
   type DeleteError,
 } from '@/lib/variants';
 
-export type ActionState = { ok: boolean; message: string };
+export type ActionState = {
+  ok: boolean;
+  message: string;
+  /** A created record's id. */ id?: number;
+};
 
 type T = Awaited<ReturnType<typeof getTranslations<'Actions'>>>;
 
@@ -47,8 +51,9 @@ export async function createProduct(_prev: ActionState, formData: FormData): Pro
     return { ok: false, message: parsed.error.issues[0]?.message ?? t('createFailed') };
   }
 
+  let id: number;
   try {
-    await prisma.product.create({ data: parsed.data });
+    id = (await prisma.product.create({ data: parsed.data, select: { id: true } })).id;
   } catch (e) {
     if (isUniqueViolation(e)) return { ok: false, message: t('skuTaken') };
     return { ok: false, message: t('createFailed') };
@@ -57,7 +62,7 @@ export async function createProduct(_prev: ActionState, formData: FormData): Pro
   revalidatePath('/products');
   revalidatePath('/');
   await recordActivity(user, 'productChanged');
-  return { ok: true, message: t('created') };
+  return { ok: true, message: t('created'), id };
 }
 
 export async function updateProduct(_prev: ActionState, formData: FormData): Promise<ActionState> {

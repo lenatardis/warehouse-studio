@@ -44,8 +44,6 @@
     "storage": "Storage",
     "uom": "Counted in",
     "nameUk": "Name in Ukrainian",
-    "addTitle": "Add a product",
-    "addHint": "SKU, name and category; strength, form and pack size are added as variants on the product’s page.",
     "catalogue": "Catalogue"
   },
   "Search": {
@@ -62,7 +60,10 @@
     "namePlaceholder": "Paracetamol",
     "submit": "Add",
     "submitting": "Adding…",
-    "category": "Category"
+    "category": "Category",
+    "open": "Add a product",
+    "title": "New product",
+    "hint": "SKU, name and category; strength, form and pack size are added as variants on the product’s page."
   },
   "ProductPage": {
     "created": "Product #{id} · created {date}",
@@ -249,7 +250,8 @@
     "owedLine": "Owed: {amount}",
     "nothingOwed": "Nothing owed",
     "nameUk": "Name in Ukrainian",
-    "addTitle": "Add a supplier"
+    "addTitle": "New supplier",
+    "addHint": "A company you buy from. Its receipts and what is owed to it appear on its page."
   },
   "Receipts": {
     "title": "Receipts",

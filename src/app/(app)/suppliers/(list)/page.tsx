@@ -8,8 +8,7 @@ import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
 import { outstanding } from '@/lib/payables';
 import { centsToNumber } from '@/lib/money';
-import { SupplierForm } from '../SupplierForm';
-import { Panel } from '@/components/Panel';
+import { AddSupplierButton } from '../AddSupplierButton';
 import { PageHelp } from '@/components/help/PageHelp';
 
 export default async function SuppliersPage() {
@@ -45,14 +44,11 @@ export default async function SuppliersPage() {
 
   return (
     <div className="container space-y-8">
-      <h1 className="text-2xl font-semibold">{t('title')}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold">{t('title')}</h1>
+        {(await userCan('suppliers')) && <AddSupplierButton />}
+      </div>
       <PageHelp page="suppliers" />
-
-      {(await userCan('suppliers')) && (
-        <Panel title={t('addTitle')} id="add-supplier">
-          <SupplierForm />
-        </Panel>
-      )}
 
       {suppliers.length === 0 ? (
         <EmptyState icon={Truck} title={t('empty')} text={t('emptyText')} />
