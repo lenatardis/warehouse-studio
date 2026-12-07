@@ -55,7 +55,8 @@ suppliers are fictional.
   official rate for the document's date). Lines can be imported from a CSV file, and a posted
   receipt prints as a document with signature lines.
   Posting adds every line to stock in one transaction. A posted receipt can be cancelled,
-  which writes reversal movements, but only while its stock is still in the cells.
+  which writes reversal movements, but only while its stock is still in the cells and
+  nothing has been paid on it.
 - **Payables.** Payments to suppliers are recorded against posted receipts, in the receipt's
   currency, and can't exceed what's owed. Receipts show Unpaid / Partly paid / Paid; suppliers
   and the dashboard show what's still owed.
@@ -100,7 +101,7 @@ database test, the suite checks that each quantity still equals the sum of its m
 `DRAFT → SHIPPED → RECEIVED`. A posted receipt is
 read-only. To correct one you cancel it, which writes `RECEIPT_REVERSAL` movements instead of
 deleting history, and enter it again. Cancelling is refused if some of that stock has
-already been picked.
+already left its cells, or if the receipt has payments.
 
 **Concurrency is handled by the database.** Each operation is one Postgres transaction that
 locks the rows its checks depend on (`SELECT … FOR UPDATE`), always in the same order
@@ -119,7 +120,8 @@ that a stock record's lot matches its variant with a composite foreign key. Expi
 calendar dates compared against "today" in Kyiv, so a lot expiring today can still be picked
 until local midnight.
 
-**Money is integers.** Amounts are BigInt cents, and unit prices have 4 decimals, because
+**Money is integers.** Amounts are stored as exact decimals and calculated as BigInt cents,
+and unit prices have 4 decimals, because
 imported goods are invoiced in fractions of a cent per unit. Line totals round half away from zero, as invoices do. Floats
 never touch an amount. The exchange rate is stored on each receipt, so the history doesn't
 change when rates do.
@@ -226,7 +228,8 @@ erDiagram
     }
 ```
 
-`Unit` has one row per lot per cell (`@@unique([lotId, cellId])`); it also keeps the variant,
+`Unit` has one row per lot per cell (`@@unique([lotId, cellId])`), or no cell while the stock
+is in transit between warehouses; it also keeps the variant,
 and the composite key `(lotId, variantId) → Lot(id, variantId)` keeps the two consistent.
 A receipt line carries the lot as printed on the delivery; the `Lot` row is created when the
 receipt is posted. Better Auth's own
@@ -247,7 +250,7 @@ tables (`Session`, `Account`, `Verification`) are left out.
 
 ```bash
 pnpm test        # unit tests + database tests (needs the local Postgres)
-pnpm test:e2e    # builds the app and runs the browser test
+pnpm test:e2e    # builds the app and runs the browser tests
 ```
 
 - **Unit tests** cover money arithmetic and rounding, attribute validation, cell fill levels,
