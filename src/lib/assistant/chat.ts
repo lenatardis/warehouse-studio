@@ -48,6 +48,8 @@ const tidy = (text: string) =>
   text
     .replace(/\*\*|__|`/g, '')
     .replace(/^#+\s*/gm, '')
+    // House style: plain hyphens, never long dashes.
+    .replace(/\s*[—–]\s*(?=\D|$)/g, ' - ')
     .trim()
     .slice(0, 2000);
 
