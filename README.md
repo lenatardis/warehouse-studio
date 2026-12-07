@@ -79,6 +79,13 @@ suppliers are fictional.
   complete.
 - **Dashboard.** Expiring and expired lots, average cell fill, what's owed to suppliers, fill
   by aisle, low stock, weekly activity and the latest operations.
+- **Warehouse assistant.** A chat in the corner of every page answers questions about the
+  warehouse in English or Ukrainian: "where is Nurofen?" (typos are fine), "what expires in
+  Lviv within 60 days?", "how much do we owe EuroMed?", "why can't I pick this lot?". It
+  answers from the live data and the app's own help texts, can open the page you ask for,
+  and only reads: it can't change anything. See [The AI assistant](#the-ai-assistant).
+- **Help on every page.** A collapsible "How this page works" panel with the usual flow, and
+  info tips next to the rules that aren't obvious (FEFO, in-transit stock, document totals).
 - English and Ukrainian UI, usable on a phone.
 
 | Receipt with a total that doesn't match the invoice   | Movement log                                    |
@@ -139,6 +146,65 @@ There's no sign-up: the seed creates the owner's account and a shared demo accou
 
 **Time zone.** The warehouse works in Kyiv time. Date filters and weekly charts use Kyiv
 calendar days, including the nights the clocks change.
+
+## The AI assistant
+
+The assistant is a small retrieval-augmented system on top of Google Gemini (the free
+tier, `gemini-3.5-flash-lite`). The model never sees the database and never answers from its
+own memory: it decides which lookup it needs, the server runs it, and the model writes the
+answer from what came back. Page links under an answer show which records it used.
+
+**Two kinds of retrieval, because there are two kinds of data.**
+
+- _Structured data_ (stock, cells, lots, suppliers, documents) is retrieved with **function
+  calling**: eight read-only lookup tools (`src/lib/assistant/tools.ts`) such as
+  `search_products`, `product_locations`, `cell_contents`, `expiring_lots`, `search_suppliers`
+  and `warehouse_summary`, plus `open_page` for navigation. They are ordinary Prisma queries, so answers are exact and current:
+  "15 packs in LVIV A-01-03, lot NU2607940, expires 2028-09-01". Product and supplier names
+  are matched with a small typo-tolerant search (edit distance over both the English and the
+  Ukrainian name), so "Nuofen" finds Нурофен. A vector search would be the wrong tool here:
+  it returns what is _similar_, and a quantity has to be _right_.
+- _Unstructured text_ (how the app works and why it refuses things) is retrieved with
+  **embeddings**. The help panels, info tips, dialog explanations and stock rules, in both
+  languages, are cut into passages straight from the translation files, embedded with
+  `gemini-embedding-2` (768 dimensions) and stored in Postgres (`HelpChunk`). A question is
+  embedded the same way and the closest passages in the visitor's language are passed to the
+  model with the `search_help` tool. Each passage is stored with a hash of its text, so after
+  a deploy only the passages that changed are re-embedded. With about 35 passages per
+  language, cosine similarity is computed in memory; `pgvector` would be the next step for a
+  much larger corpus.
+
+**Keeping the answers honest.** The model only gets compact, pre-formatted results: one
+finished line per stock record (place, quantity, lot, expiry), because a smaller model
+asked to rearrange separate fields once swapped two lots' dates. The system prompt tells it
+to copy those lines whole, to answer only from tool results, and to say when nothing was
+found. Answers are plain text; the server strips formatting.
+
+**Keeping it safe.**
+
+- _Read-only by construction._ No tool writes anything. An unknown tool name or invalid
+  arguments (every argument is validated with zod) come back to the model as an error, not
+  as a crash. Asked to move or pick something, it says where in the app to do it.
+- _It can only send you to real pages._ Links and "open this page" are built by the server
+  from ids that exist in the database, never from the model's text, and the browser accepts
+  only same-site paths.
+- _Prompt injection has nothing to grab._ Free text that visitors type (notes, comments,
+  contacts) is never passed to the model, and the help passages come from the app's own
+  files. Instructions hidden in a question are ignored by the system prompt, and even if
+  one got through, the worst case is a wrong sentence in the chat.
+- _Warehouse questions only, no medical advice._ The data mentions real medicines, so the
+  assistant refuses doses, side effects and "what should I take", and points to a doctor or
+  pharmacist. Off-topic requests get a one-line refusal.
+- _The endpoint is locked down._ `/api/assistant` needs a signed-in session, a same-origin
+  JSON request and a small body. The API key stays on the server.
+- _Usage limits_ keep the free quota from being used up by one visitor or a script:
+  10 questions per visitor per hour, 30 per network address (stored only as a salted hash)
+  and 200 per day overall. They are counted in Postgres under an advisory lock, so parallel
+  requests can't slip past a limit, and a test fires 15 at once to prove it.
+- _Failure is contained._ If Gemini is busy or down, the chat says so and the rest of the
+  app is untouched. Without an API key the assistant simply isn't shown.
+- _Privacy notice._ The chat says that questions go to Google, whose free tier may use them
+  to improve its products, and that the data is fictional.
 
 ## Data model
 
@@ -233,7 +299,8 @@ is in transit between warehouses; it also keeps the variant,
 and the composite key `(lotId, variantId) → Lot(id, variantId)` keeps the two consistent.
 A receipt line carries the lot as printed on the delivery; the `Lot` row is created when the
 receipt is posted. Better Auth's own
-tables (`Session`, `Account`, `Verification`) are left out.
+tables (`Session`, `Account`, `Verification`) are left out, and so are the assistant's two
+(`AssistantRequest` for usage limits, `HelpChunk` for the embedded help passages).
 
 ## Tech stack
 
@@ -244,6 +311,8 @@ tables (`Session`, `Account`, `Verification`) are left out.
 - **Tailwind CSS 4**, shadcn/ui components, lucide icons; **next-intl** (EN / UK); **zod**
 - **Vitest** (unit tests and database tests against a real Postgres), **Playwright**
   (end-to-end test against a production build)
+- **Google Gemini** (`@google/genai`): `gemini-3.5-flash-lite` with function calling for the
+  assistant, `gemini-embedding-2` for searching the help texts
 - **GitHub Actions** CI; deployed on **Vercel** (Frankfurt, next to the database)
 
 ## Tests
@@ -260,6 +329,11 @@ pnpm test:e2e    # builds the app and runs the browser tests
   conditions and lot numbers, including races where two operations hit the same stock or
   cell at once, and transfers: shipping, receiving, in-transit stock, and that warehouses
   keep their stock and FEFO apart. Unit tests also cover reading scanned codes.
+- **Assistant tests** cover the typo-tolerant name matching, the help passages (same set in
+  both languages, no unfilled placeholders, links only to app pages), the usage limits
+  (including 15 parallel questions against a limit of 10) and the help index (only changed
+  passages are re-embedded, stale ones are removed). They use a fake embedder, so the test
+  suite never calls Google.
 - **The end-to-end tests** sign in with the demo button, enter and post a receipt, move part
   of the stock and pick some of it, check that over-picking is refused and read the result in
   the movement log; pay the receipt as an accountant; ship a lot to the branch and receive
@@ -285,6 +359,9 @@ pnpm dev                          # http://localhost:3000
 The seed is deterministic: the same products, cells and history every time, with dates that
 end "today". It replaces the stock data but keeps user accounts. To also get your own login,
 fill in `ADMIN_NAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` before seeding.
+
+The assistant is optional: add a free key from
+[Google AI Studio](https://aistudio.google.com/apikey) as `GEMINI_API_KEY` in `.env` to see it.
 
 Other scripts: `pnpm check` (lint, type check and formatting), `pnpm db:studio` (Prisma
 Studio).
