@@ -4,6 +4,7 @@ import { useOptimistic, useState, useTransition } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useDebouncedCallback } from 'use-debounce';
 import { useTranslations } from 'next-intl';
+import { InfoTip } from '@/components/InfoTip';
 
 type Sort = 'createdAt' | 'sku' | 'name';
 type Dir = 'asc' | 'desc';
@@ -110,9 +111,12 @@ export function SearchControls() {
       </div>
 
       <div className="grid gap-1">
-        <label htmlFor="reg" className="text-sm text-muted-foreground">
-          {tr('listFilter')}
-        </label>
+        <span className="flex h-5 items-center gap-1">
+          <label htmlFor="reg" className="text-sm text-muted-foreground">
+            {tr('listFilter')}
+          </label>
+          <InfoTip>{tr('listFilterTip')}</InfoTip>
+        </span>
         <select
           id="reg"
           value={sp.get('reg') ?? ''}

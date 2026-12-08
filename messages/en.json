@@ -442,7 +442,7 @@
       "confirm": "Cancel the receipt",
       "back": "Keep it"
     },
-    "registrationEnded": "Registration in the State Register ended {date}: check before receiving.",
+    "registrationEnded": "Registration in Ukraine's State Register ended {date}: check before receiving.",
     "shelfLifeExceeded": "Longer than the registered shelf life ({life}): at most {latest}; check the date."
   },
   "Stock": {
@@ -1099,14 +1099,14 @@
     "terminated": "The registration was withdrawn on {date}",
     "more": "Register details",
     "instruction": "Official instruction for use",
-    "instructionNote": "(.mht file on the State Expert Centre's site)",
+    "instructionNote": "(in Ukrainian; .mht file on the site of Ukraine's State Expert Centre)",
     "unlinked": "Not linked to the register: {variants}. To link one, use \"{edit}\" in its row.",
     "source": "Source: <link>State Register of Medicines of Ukraine</link>, Ministry of Health, data.gov.ua ({licence}).",
     "asOf": "Copy downloaded {fetched}; newest registration in it: {latest}.",
     "field": "Registration certificate",
-    "fieldHint": "Search by name or UA/… number",
+    "fieldHint": "Names are in Ukrainian, as in the register: e.g. Нурофєн, or the UA/… number.",
     "searchPlaceholder": "e.g. Нурофєн or UA/6313/02/02",
-    "noMatches": "Nothing found in the register.",
+    "noMatches": "Nothing found. The register lists names in Ukrainian.",
     "clear": "Remove the link",
     "notLinked": "Not linked",
     "unknownNumber": "This registration number isn't in the register.",
@@ -1115,6 +1115,7 @@
     "listIssues": "Disagrees with the register",
     "listUnlinked": "Medicines not linked",
     "listIssue": "Register",
-    "listIssueLong": "Disagrees with the State Register of Medicines: see the product page."
+    "listIssueLong": "Disagrees with the State Register of Medicines: see the product page.",
+    "listFilterTip": "Compares the catalogue with Ukraine's State Register of Medicines."
   }
 }
