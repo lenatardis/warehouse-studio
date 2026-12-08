@@ -12,7 +12,13 @@ import { cn } from '@/lib/utils';
  * Inside a native modal <dialog> (the mobile drawer, forms) the tip is portaled
  * into that dialog, since anything on <body> sits under the dialog's top layer.
  */
-export function InfoTip({ children, className }: { children: React.ReactNode; className?: string }) {
+export function InfoTip({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
   const t = useTranslations('Common');
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
