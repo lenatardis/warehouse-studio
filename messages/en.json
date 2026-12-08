@@ -78,11 +78,17 @@
     "colActions": "Actions",
     "notStocked": "Not in stock",
     "noCell": "No cell",
-    "details": "Details",
+    "details": "Product card (our catalogue)",
     "blockedStock": "This variant can't be deleted while it's in stock. Pick or adjust the stock out first.",
     "blockedHistory": "This variant can't be deleted: it has movements, and the history has to stay complete.",
     "blockedReceipts": "This variant can't be deleted: it's used on a receipt. Remove it from the receipt first.",
-    "colLots": "Stock by lot (first to expire on top)"
+    "colLots": "Stock by lot (first to expire on top)",
+    "detailsText": "Applies to the whole product. Its variants (strength, form, pack) are listed above: stock, lots and the link to the State Register are kept per variant.",
+    "detailsTip": "These are our own catalogue settings, not data from the Ministry of Health. The SKU is our internal article code (category + number, e.g. MED-102). Names, category, storage condition and unit are ours too. Only the Rx flag follows Ukraine's State Register of Medicines, when the variants' registrations agree.",
+    "skuHint": "Our internal article code. Registration numbers (UA/…) are linked per variant, in \"Edit\".",
+    "rxFromRegister": "Set by Ukraine's State Register of Medicines (from the variants' registrations), so it can't be changed here.",
+    "rxManual": "Set by hand: no variant is linked to the register, or the register says it depends on the pack.",
+    "rxPending": "Not applied yet: press \"Save\"."
   },
   "NotFound": {
     "title": "Product not found",
@@ -123,7 +129,9 @@
     "variantSaved": "Variant saved",
     "variantDeleted": "Variant deleted",
     "storageInUse": "Can’t change the storage condition while this product is stored in cells of the other kind. Move the stock first.",
-    "unknownRegNumber": "That registration number isn't in the State Register of Medicines."
+    "unknownRegNumber": "That registration number isn't in the State Register of Medicines.",
+    "registerRxApplied": "Rx flag set from the State Register.",
+    "registerRxUndecided": "The register doesn't give one answer for this product's variants."
   },
   "Nav": {
     "dashboard": "Dashboard",
@@ -1099,7 +1107,6 @@
     "terminated": "The registration was withdrawn on {date}",
     "more": "Register details",
     "instruction": "Official instruction for use",
-    "instructionNote": "(in Ukrainian; .mht file on the site of Ukraine's State Expert Centre)",
     "unlinked": "Not linked to the register: {variants}. To link one, use \"{edit}\" in its row.",
     "source": "Source: <link>State Register of Medicines of Ukraine</link>, Ministry of Health, data.gov.ua ({licence}).",
     "asOf": "Copy downloaded {fetched}; newest registration in it: {latest}.",
@@ -1116,6 +1123,16 @@
     "listUnlinked": "Medicines not linked",
     "listIssue": "Register",
     "listIssueLong": "Disagrees with the State Register of Medicines: see the product page.",
-    "listFilterTip": "Compares the catalogue with Ukraine's State Register of Medicines."
+    "listFilterTip": "Compares the catalogue with Ukraine's State Register of Medicines.",
+    "suggest": "Try:",
+    "applyRx": "Use the register's value"
+  },
+  "Instruction": {
+    "kicker": "Official instruction for medical use",
+    "notice": "The official text from <link>Ukraine's State Register of Medicines</link> (State Expert Centre of the Ministry of Health), shown as published, in Ukrainian. The app doesn't change or interpret it and gives no medical advice.",
+    "loading": "Loading the instruction from the register…",
+    "failed": "The register's site didn't send the instruction just now. Try again later, or download the original file.",
+    "original": "Original file (.mht)",
+    "originalNote": "(opens in Chrome or Edge: drag the downloaded file into a tab)"
   }
 }

@@ -46,3 +46,24 @@ export function exceedsShelfLife(
 ): boolean {
   return shelfLifeMonths !== null && expires > latestExpiry(received, shelfLifeMonths);
 }
+
+/**
+ * What the register says about a product's Rx flag, from its linked variants:
+ * true / false when every linked registration agrees, null when there is no
+ * link, the answer depends on the pack, or the registrations disagree.
+ */
+export function registerRx(dispensings: Dispensing[]): boolean | null {
+  if (dispensings.length === 0) return null;
+  if (dispensings.every((d) => d === 'RX' || d === 'HOSPITAL')) return true;
+  if (dispensings.every((d) => d === 'OTC')) return false;
+  return null;
+}
+
+const FOLD: Record<string, string> = { є: 'е', ї: 'и', і: 'и', ґ: 'г' };
+/**
+ * Lower-case and fold the letters people mix up when typing Ukrainian names
+ * (Нурофен / НУРОФЄН, і / и / ї), dropping apostrophes. The register search
+ * applies the same folding in SQL (see REGISTER_FOLD_SQL).
+ */
+export const foldName = (s: string) =>
+  s.toLowerCase().replace(/[єїіґʼ’'`]/g, (ch) => FOLD[ch] ?? '');

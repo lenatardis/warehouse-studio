@@ -12,6 +12,7 @@ import { VariantActions, VariantDialog } from './VariantEditor';
 import { PageHelp } from '@/components/help/PageHelp';
 import { InfoTip } from '@/components/InfoTip';
 import { RegisterPanel } from './RegisterPanel';
+import { registerRx } from '@/lib/register/checks';
 
 /** Categories that are registered as medicines (the register panel shows even when nothing is linked). */
 const REGISTERED_CATEGORIES = new Set(['MEDICINES', 'VITAMINS', 'ANTISEPTICS']);
@@ -133,6 +134,19 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
     };
   });
   const grandTotal = variants.reduce((s, v) => s + v.total, 0);
+  // The register's answer for the Rx flag, when the linked registrations agree.
+  const rxFromRegister = registerRx(
+    variants.flatMap((v) => (v.register ? [v.register.dispensing] : [])),
+  );
+  // Words from our names to search the register with one click: "Нурофен", "ібупрофен", "ibuprofen".
+  const registerHints = [
+    ...new Set(
+      [product.nameUk ?? '', product.name]
+        .flatMap((n) => n.split(/[^\p{L}-]+/u))
+        .filter((w) => w.length >= 4)
+        .map((w) => w.toLowerCase()),
+    ),
+  ].slice(0, 4);
   // Attribute names already used on this product, offered while typing.
   const keySuggestions = [...new Set(variants.flatMap((v) => v.pairs.map((p) => p.key)))];
 
@@ -182,6 +196,7 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
               productId={product.id}
               sku={product.sku}
               keySuggestions={keySuggestions}
+              registerHints={registerHints}
             />
           )}
         </div>
@@ -261,6 +276,7 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
                           pairs={v.pairs}
                           keySuggestions={keySuggestions}
                           blockedReason={v.blockedReason}
+                          registerHints={registerHints}
                           linked={
                             v.register
                               ? { regNumber: v.register.regNumber, tradeName: v.register.tradeName }
@@ -279,16 +295,26 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
 
       {(REGISTERED_CATEGORIES.has(product.category) || variants.some((v) => v.register)) &&
         variants.length > 0 && (
-          <RegisterPanel productRx={product.rx} variants={variants} source={registerSource} />
+          <RegisterPanel
+            productId={product.id}
+            productRx={product.rx}
+            rxFromRegister={editable ? rxFromRegister : null}
+            variants={variants}
+            source={registerSource}
+          />
         )}
 
       <section
         aria-labelledby="details-heading"
         className={editable ? 'panel space-y-3' : 'hidden'}
       >
-        <h2 id="details-heading" className="text-lg font-semibold">
-          {t('details')}
-        </h2>
+        <div className="space-y-1">
+          <h2 id="details-heading" className="flex items-center gap-1.5 text-lg font-semibold">
+            {t('details')}
+            <InfoTip>{t('detailsTip')}</InfoTip>
+          </h2>
+          <p className="max-w-2xl text-sm text-muted-foreground">{t('detailsText')}</p>
+        </div>
         <EditProductForm
           id={product.id}
           sku={product.sku}
@@ -298,6 +324,7 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
           storage={product.storage}
           uom={product.uom}
           rx={product.rx}
+          rxFromRegister={rxFromRegister}
         />
       </section>
     </div>

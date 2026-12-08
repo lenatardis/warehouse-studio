@@ -1,11 +1,13 @@
 import { getFormatter, getTranslations } from 'next-intl/server';
-import { CircleAlert, ExternalLink, FileText } from 'lucide-react';
+import Link from 'next/link';
+import { CircleAlert, FileText } from 'lucide-react';
 import type { Dispensing } from '@/generated/prisma/client';
 import { InfoTip } from '@/components/InfoTip';
 import { isoDate, today } from '@/lib/lots';
 import { registrationState, rxMismatch } from '@/lib/register/checks';
 import { REGISTER_SOURCE } from '@/lib/register/parse';
 import { cn } from '@/lib/utils';
+import { ApplyRegisterRx } from './ApplyRegisterRx';
 
 export type RegisterEntryView = {
   regNumber: string;
@@ -44,10 +46,15 @@ const DISPENSING_STYLE: Record<Dispensing, string> = {
  * as published (Ukrainian); nothing here is rewritten or summarised.
  */
 export async function RegisterPanel({
+  productId,
+  rxFromRegister,
   productRx,
   variants,
   source,
 }: {
+  productId: number;
+  /** The register's answer for the Rx flag (null: undecided, or the visitor can't edit). */
+  rxFromRegister: boolean | null;
   productRx: boolean;
   variants: { id: number; label: string; register: RegisterEntryView | null }[];
   source: { fetchedOn: Date; latestRegistration: Date } | null;
@@ -138,6 +145,9 @@ export async function RegisterPanel({
                       catalogue: t(productRx ? 'catalogueRx' : 'catalogueOtc'),
                       register: t(`dispensing.${e.dispensing}`),
                     })}
+                    {rxFromRegister !== null && rxFromRegister !== productRx && (
+                      <ApplyRegisterRx productId={productId} />
+                    )}
                   </Warning>
                 )}
                 {e.dispensing === 'MIXED' && <Warning>{t('mixed')}</Warning>}
@@ -171,17 +181,13 @@ export async function RegisterPanel({
 
             {e.instructionUrl && (
               <p className="text-sm">
-                <a
-                  href={e.instructionUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <Link
+                  href={`/instructions/${e.regNumber}`}
                   className="inline-flex items-center gap-1.5 link"
                 >
                   <FileText aria-hidden className="size-4" />
                   {t('instruction')}
-                  <ExternalLink aria-hidden className="size-3" />
-                </a>
-                <span className="ml-2 text-xs text-muted-foreground">{t('instructionNote')}</span>
+                </Link>
               </p>
             )}
           </article>

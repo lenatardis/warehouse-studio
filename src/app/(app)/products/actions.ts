@@ -18,6 +18,7 @@ import {
   type DeleteError,
 } from '@/lib/variants';
 import { REG_NUMBER } from '@/lib/register/parse';
+import { foldName, registerRx } from '@/lib/register/checks';
 
 export type ActionState = {
   ok: boolean;
@@ -118,6 +119,11 @@ export async function updateProduct(_prev: ActionState, formData: FormData): Pro
         },
       });
       if (misplaced > 0) return { ok: false, message: t('storageInUse') };
+    }
+    // The register decides the Rx flag when the linked registrations agree.
+    if (data.rx !== undefined) {
+      const fromRegister = await registerRxOfProduct(id);
+      if (fromRegister !== null) data.rx = fromRegister;
     }
     await prisma.product.update({ where: { id }, data });
   } catch (e) {
@@ -263,34 +269,26 @@ export type RegisterMatch = {
 };
 
 /**
- * Search the State Register of Medicines by trade name, international name
- * or registration number (for linking a variant). At most 8 matches.
+ * Search the State Register of Medicines by trade name (spelling-tolerant:
+ * see foldName), international name or registration number. At most 8 matches.
  */
 export async function searchRegisterAction(query: string): Promise<RegisterMatch[]> {
   const user = await requireUser();
   if (await forbidden(user, 'catalog')) return [];
   const q = z.string().trim().min(2).max(60).safeParse(query);
   if (!q.success) return [];
-  const text = { contains: q.data, mode: 'insensitive' as const };
-  const rows = await prisma.registerEntry.findMany({
-    where: /^ua\//i.test(q.data)
-      ? { regNumber: { startsWith: q.data.toUpperCase() } }
-      : { OR: [{ tradeName: text }, { inn: text }] },
-    orderBy: [
-      { terminatedOn: { sort: 'desc', nulls: 'first' } },
-      { tradeName: 'asc' },
-      { regNumber: 'asc' },
-    ],
-    take: 8,
-    select: {
-      regNumber: true,
-      tradeName: true,
-      form: true,
-      dispensing: true,
-      validUntil: true,
-      terminatedOn: true,
-    },
-  });
+  const like = (s: string) => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const rows = /^ua\//i.test(q.data)
+    ? await prisma.$queryRaw<RegisterRowLite[]>`
+        SELECT "regNumber", "tradeName", form, dispensing::text, "validUntil", "terminatedOn"
+        FROM "RegisterEntry" WHERE "regNumber" LIKE ${`${q.data.toUpperCase().replace(/[\\%_]/g, '')}%`}
+        ORDER BY "terminatedOn" DESC NULLS FIRST, "tradeName", "regNumber" LIMIT 8`
+    : await prisma.$queryRaw<RegisterRowLite[]>`
+        SELECT "regNumber", "tradeName", form, dispensing::text, "validUntil", "terminatedOn"
+        FROM "RegisterEntry"
+        WHERE translate(lower("tradeName"), 'єїіґʼ’''\`', 'еииг') LIKE ${like(foldName(q.data))}
+           OR lower(coalesce(inn, '')) LIKE ${like(q.data.toLowerCase())}
+        ORDER BY "terminatedOn" DESC NULLS FIRST, "tradeName", "regNumber" LIMIT 8`;
   const now = new Date();
   return rows.map((r) => ({
     regNumber: r.regNumber,
@@ -299,4 +297,37 @@ export async function searchRegisterAction(query: string): Promise<RegisterMatch
     dispensing: r.dispensing,
     inactive: Boolean(r.terminatedOn || (r.validUntil && r.validUntil < now)),
   }));
+}
+
+type RegisterRowLite = {
+  regNumber: string;
+  tradeName: string;
+  form: string;
+  dispensing: string;
+  validUntil: Date | null;
+  terminatedOn: Date | null;
+};
+
+/** Set a product's Rx flag to what its linked registrations say (when they agree). */
+export async function applyRegisterRxAction(productId: number): Promise<ActionState> {
+  const user = await requireUser();
+  const denied = await forbidden(user, 'catalog');
+  if (denied) return { ok: false, message: denied };
+  const t = await getTranslations('Actions');
+  if (!Number.isInteger(productId) || productId <= 0) return { ok: false, message: t('notFound') };
+  const rx = await registerRxOfProduct(productId);
+  if (rx === null) return { ok: false, message: t('registerRxUndecided') };
+  await prisma.product.update({ where: { id: productId }, data: { rx } });
+  revalidatePath('/products');
+  revalidatePath(`/products/${productId}`);
+  await recordActivity(user, 'productChanged');
+  return { ok: true, message: t('registerRxApplied') };
+}
+
+async function registerRxOfProduct(productId: number) {
+  const linked = await prisma.registerEntry.findMany({
+    where: { variants: { some: { productId } } },
+    select: { dispensing: true },
+  });
+  return registerRx(linked.map((r) => r.dispensing));
 }

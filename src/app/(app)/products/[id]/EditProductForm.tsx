@@ -24,6 +24,7 @@ export function EditProductForm({
   storage,
   uom,
   rx,
+  rxFromRegister,
 }: {
   id: number;
   sku: string;
@@ -33,9 +34,12 @@ export function EditProductForm({
   storage: Storage;
   uom: UnitOfMeasure;
   rx: boolean;
+  /** Set when the linked registrations agree: the box follows the register. */
+  rxFromRegister: boolean | null;
 }) {
   const t = useTranslations('Common');
   const tp = useTranslations('Products');
+  const tpp = useTranslations('ProductPage');
   const tcat = useTranslations('Category');
   const tst = useTranslations('Storage');
   const tu = useTranslations('Units');
@@ -71,7 +75,10 @@ export function EditProductForm({
 
         <div className="grid gap-2">
           <Label htmlFor="sku">{t('sku')}</Label>
-          <Input id="sku" name="sku" defaultValue={sku} />
+          <Input id="sku" name="sku" defaultValue={sku} aria-describedby="sku-hint" />
+          <p id="sku-hint" className="text-xs text-muted-foreground">
+            {tpp('skuHint')}
+          </p>
         </div>
 
         <div className="grid gap-2">
@@ -117,10 +124,25 @@ export function EditProductForm({
           </div>
         </div>
 
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="rx" defaultChecked={rx} className="size-4" />
-          {tp('rxLong')}
-        </label>
+        <div className="grid gap-1">
+          <label className="flex items-center gap-2 text-sm">
+            {/* A disabled box isn't submitted: the server sets the register's value itself. */}
+            <input
+              key={String(rxFromRegister)}
+              type="checkbox"
+              name="rx"
+              defaultChecked={rxFromRegister ?? rx}
+              disabled={rxFromRegister !== null}
+              aria-describedby="rx-hint"
+              className="size-4"
+            />
+            {tp('rxLong')}
+          </label>
+          <p id="rx-hint" className="text-xs text-muted-foreground">
+            {rxFromRegister === null ? tpp('rxManual') : tpp('rxFromRegister')}
+            {rxFromRegister !== null && rxFromRegister !== rx && ` ${tpp('rxPending')}`}
+          </p>
+        </div>
 
         <div className="flex gap-2">
           <Button type="submit" disabled={pending} aria-busy={pending}>

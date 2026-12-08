@@ -52,6 +52,7 @@ function AttributesDialog({
   keySuggestions,
   registration,
   setRegistration,
+  registerHints,
 }: {
   dialog: React.RefObject<HTMLDialogElement | null>;
   productId: number;
@@ -62,6 +63,7 @@ function AttributesDialog({
   keySuggestions: string[];
   registration: LinkedRegistration;
   setRegistration: (r: LinkedRegistration) => void;
+  registerHints: string[];
 }) {
   const t = useTranslations('Variants');
   const router = useRouter();
@@ -197,7 +199,11 @@ function AttributesDialog({
           {t('addAttribute')}
         </Button>
 
-        <RegisterPicker value={registration} onChange={setRegistration} />
+        <RegisterPicker
+          value={registration}
+          onChange={setRegistration}
+          suggestions={registerHints}
+        />
 
         {error && (
           <p role="alert" className="text-sm text-rose-700">
@@ -223,10 +229,12 @@ export function VariantDialog({
   productId,
   sku,
   keySuggestions,
+  registerHints,
 }: {
   productId: number;
   sku: string;
   keySuggestions: string[];
+  registerHints: string[];
 }) {
   const t = useTranslations('Variants');
   const locale = useLocale();
@@ -264,6 +272,7 @@ export function VariantDialog({
         keySuggestions={keySuggestions}
         registration={registration}
         setRegistration={setRegistration}
+        registerHints={registerHints}
       />
     </>
   );
@@ -279,6 +288,7 @@ export function VariantActions({
   keySuggestions,
   blockedReason,
   linked,
+  registerHints,
 }: {
   productId: number;
   sku: string;
@@ -290,6 +300,7 @@ export function VariantActions({
   linked: LinkedRegistration;
   /** Why it can't be deleted (stock, history…), or null. The server checks again. */
   blockedReason: string | null;
+  registerHints: string[];
 }) {
   const t = useTranslations('Variants');
   const router = useRouter();
@@ -362,6 +373,7 @@ export function VariantActions({
         keySuggestions={keySuggestions}
         registration={registration}
         setRegistration={setRegistration}
+        registerHints={registerHints}
       />
     </>
   );

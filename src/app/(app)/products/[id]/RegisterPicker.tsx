@@ -15,9 +15,12 @@ export type LinkedRegistration = { regNumber: string; tradeName: string } | null
 export function RegisterPicker({
   value,
   onChange,
+  suggestions = [],
 }: {
   value: LinkedRegistration;
   onChange: (v: LinkedRegistration) => void;
+  /** Words from the product's names to search with one click (e.g. Нурофен, ibuprofen). */
+  suggestions?: string[];
 }) {
   const t = useTranslations('Register');
   const uid = useId();
@@ -79,6 +82,25 @@ export function RegisterPicker({
           <p id={`${uid}-hint`} className="text-xs text-muted-foreground">
             {t('fieldHint')}
           </p>
+          {suggestions.length > 0 && (
+            <p className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-muted-foreground">{t('suggest')}</span>
+              {suggestions.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => {
+                    setQuery(s);
+                    search(s);
+                    search.flush();
+                  }}
+                  className="rounded-full border px-2 py-0.5 hover:bg-hover hover:text-primary"
+                >
+                  {s}
+                </button>
+              ))}
+            </p>
+          )}
           {matches &&
             (matches.length === 0 ? (
               <p className="text-muted-foreground">{t('noMatches')}</p>

@@ -149,3 +149,21 @@ describe('register checks', () => {
     expect(exceedsShelfLife('2099-01-01', '2026-12-08', null)).toBe(false);
   });
 });
+
+describe('register helpers for the catalogue', () => {
+  it('decides the Rx flag only when the linked registrations agree', async () => {
+    const { registerRx } = await import('@/lib/register/checks');
+    expect(registerRx([])).toBeNull();
+    expect(registerRx(['RX', 'HOSPITAL'])).toBe(true);
+    expect(registerRx(['OTC', 'OTC'])).toBe(false);
+    expect(registerRx(['OTC', 'RX'])).toBeNull();
+    expect(registerRx(['MIXED'])).toBeNull();
+  });
+
+  it('folds the letters people mix up in Ukrainian names', async () => {
+    const { foldName } = await import('@/lib/register/checks');
+    expect(foldName('НУРОФЄН')).toBe(foldName('Нурофен'));
+    expect(foldName('Ібупрофен')).toBe(foldName('ибупрофен'));
+    expect(foldName("М'ята")).toBe('мята');
+  });
+});

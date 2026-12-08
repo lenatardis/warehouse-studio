@@ -287,6 +287,15 @@ html.reveal :is(.panel, .anim-rise, .anim-pop, .anim-grow-x, .anim-grow-y, .coun
   [contenteditable='true'] {
     user-select: text;
   }
+  /* Data people copy (names, codes, numbers, register text) can be selected;
+     the interface around it (menus, buttons, labels, headers) can't, so a
+     double-click or a drag never paints the whole page. */
+  main :is(h1, h2, h3, td, dd, .font-mono, .selectable) {
+    user-select: text;
+  }
+  main :is(button, label, th, select, summary, [role='button']) {
+    user-select: none;
+  }
   ::selection {
     background: color-mix(in oklch, var(--primary) 30%, transparent);
   }
@@ -359,5 +368,48 @@ html.reveal :is(.panel, .anim-rise, .anim-pop, .anim-grow-x, .anim-grow-y, .coun
   a {
     color: inherit;
     text-decoration: none;
+  }
+}
+
+/* The official instruction for use (cleaned Word HTML, see src/lib/register/mht.ts). */
+@layer components {
+  .instruction-text {
+    user-select: text;
+    max-width: 48rem;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+  }
+  .instruction-text > * + * {
+    margin-top: 0.6em;
+  }
+  .instruction-text :is(h1, h2, h3, h4, h5, h6) {
+    margin-top: 1.2em;
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+  .instruction-text :is(ul, ol) {
+    padding-left: 1.5em;
+  }
+  .instruction-text ul {
+    list-style: disc;
+  }
+  .instruction-text ol {
+    list-style: decimal;
+  }
+  .instruction-text table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+  }
+  .instruction-text :is(td, th) {
+    border: 1px solid var(--color-border);
+    padding: 0.35em 0.5em;
+    vertical-align: top;
+    text-align: left;
+  }
+  .instruction-text img {
+    display: inline-block;
+    max-width: 100%;
+    height: auto;
   }
 }
