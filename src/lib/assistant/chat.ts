@@ -5,6 +5,7 @@
  */
 import 'server-only';
 import { ApiError, type Content } from '@google/genai';
+import { isDailyQuota } from './errors';
 import { gemini } from './gemini';
 import { env } from '@/env';
 import { isoDate, today } from '@/lib/lots';
@@ -17,7 +18,7 @@ const MAX_ROUNDS = 5;
 export type ChatTurn = { role: 'user' | 'assistant'; text: string };
 export type ChatResult =
   | { ok: true; text: string; links: Link[]; navigate: string | null }
-  | { ok: false; error: 'busy' | 'unavailable' };
+  | { ok: false; error: 'busy' | 'daily' | 'unavailable' };
 
 export const assistantEnabled = () => Boolean(env.GEMINI_API_KEY);
 
@@ -95,6 +96,9 @@ export async function askAssistant(
     }
     return { ok: true, text: fallback(locale), links: ctx.links, navigate: ctx.navigate };
   } catch (e) {
+    // Google's daily quota is used up: nothing to do until it resets.
+    if (e instanceof ApiError && e.status === 429 && isDailyQuota(e.message))
+      return { ok: false, error: 'daily' };
     // Rate-limited, overloaded or timed out at Google: worth trying again shortly.
     if (e instanceof ApiError && [429, 503, 504].includes(e.status))
       return { ok: false, error: 'busy' };

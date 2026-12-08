@@ -78,6 +78,8 @@ export async function POST(request: Request) {
 
   const [locale, scope] = await Promise.all([getLocale(), getScope()]);
   const result = await askAssistant(parsed.data.messages, locale, scope);
+  // Google's daily quota reads like our own daily limit to the visitor.
+  if (!result.ok && result.error === 'daily') return json({ error: 'limit', reason: 'daily' }, 429);
   if (!result.ok) return json({ error: result.error }, result.error === 'busy' ? 503 : 502);
   return json({ text: result.text, links: result.links, navigate: result.navigate });
 }
