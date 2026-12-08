@@ -1125,7 +1125,8 @@
     "listIssueLong": "Disagrees with the State Register of Medicines: see the product page.",
     "listFilterTip": "Compares the catalogue with Ukraine's State Register of Medicines.",
     "suggest": "Try:",
-    "applyRx": "Use the register's value"
+    "applyRx": "Use the register's value",
+    "newTab": "(opens in a new tab)"
   },
   "Instruction": {
     "kicker": "Official instruction for medical use",

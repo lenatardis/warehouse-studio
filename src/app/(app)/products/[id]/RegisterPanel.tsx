@@ -1,6 +1,6 @@
 import { getFormatter, getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { CircleAlert, FileText } from 'lucide-react';
+import { CircleAlert, ExternalLink, FileText } from 'lucide-react';
 import type { Dispensing } from '@/generated/prisma/client';
 import { InfoTip } from '@/components/InfoTip';
 import { isoDate, today } from '@/lib/lots';
@@ -183,10 +183,14 @@ export async function RegisterPanel({
               <p className="text-sm">
                 <Link
                   href={`/instructions/${e.regNumber}`}
+                  target="_blank"
+                  rel="noopener"
                   className="inline-flex items-center gap-1.5 link"
                 >
                   <FileText aria-hidden className="size-4" />
                   {t('instruction')}
+                  <ExternalLink aria-hidden className="size-3" />
+                  <span className="sr-only">{t('newTab')}</span>
                 </Link>
               </p>
             )}
