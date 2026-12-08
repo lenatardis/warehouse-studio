@@ -78,7 +78,7 @@
     "colActions": "Actions",
     "notStocked": "Not in stock",
     "noCell": "No cell",
-    "details": "Product card (our catalogue)",
+    "details": "Product card",
     "blockedStock": "This variant can't be deleted while it's in stock. Pick or adjust the stock out first.",
     "blockedHistory": "This variant can't be deleted: it has movements, and the history has to stay complete.",
     "blockedReceipts": "This variant can't be deleted: it's used on a receipt. Remove it from the receipt first.",
