@@ -1,5 +1,6 @@
 'use client';
 
+import { useRef, useState } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { useTranslations } from 'next-intl';
 import { Info } from 'lucide-react';
@@ -8,21 +9,22 @@ import { cn } from '@/lib/utils';
 /**
  * A small "i" next to something whose rule isn't obvious. Opens on click or
  * tap (not hover only, so it works on phones); Escape or a click outside closes it.
+ * Inside a native modal <dialog> (the mobile drawer, forms) the tip is portaled
+ * into that dialog, since anything on <body> sits under the dialog's top layer.
  */
-export function InfoTip({
-  children,
-  className,
-  inline = false,
-}: {
-  children: React.ReactNode;
-  className?: string;
-  /** Inside a native modal <dialog>: render in place, since a portal would sit under the modal. */
-  inline?: boolean;
-}) {
+export function InfoTip({ children, className }: { children: React.ReactNode; className?: string }) {
   const t = useTranslations('Common');
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [container, setContainer] = useState<HTMLElement | null>(null);
+  const onOpenChange = (next: boolean) => {
+    if (next) setContainer(trigger.current?.closest('dialog') ?? null);
+    setOpen(next);
+  };
   return (
-    <Popover.Root>
+    <Popover.Root open={open} onOpenChange={onOpenChange}>
       <Popover.Trigger
+        ref={trigger}
         type="button"
         aria-label={t('moreInfo')}
         className={cn(
@@ -32,7 +34,7 @@ export function InfoTip({
       >
         <Info aria-hidden className="size-3.5" />
       </Popover.Trigger>
-      <MaybePortal inline={inline}>
+      <Popover.Portal container={container ?? undefined}>
         <Popover.Content
           sideOffset={6}
           collisionPadding={12}
@@ -41,10 +43,7 @@ export function InfoTip({
           {children}
           <Popover.Arrow className="fill-popover" />
         </Popover.Content>
-      </MaybePortal>
+      </Popover.Portal>
     </Popover.Root>
   );
 }
-
-const MaybePortal = ({ inline, children }: { inline: boolean; children: React.ReactNode }) =>
-  inline ? children : <Popover.Portal>{children}</Popover.Portal>;

@@ -173,7 +173,7 @@ export function StockActions({
             <div className="grid gap-2">
               <div className="flex h-3.5 items-center gap-1">
                 <Label htmlFor={`${uid}-to`}>{t('toCell')}</Label>
-                <InfoTip inline>{tt('moveTo')}</InfoTip>
+                <InfoTip>{tt('moveTo')}</InfoTip>
               </div>
               <div className="flex gap-2">
                 <select
