@@ -14,6 +14,8 @@ import { Panel } from '@/components/Panel';
 import { ProductItem } from '../ProductItem';
 import { SearchControls } from '../SearchControl';
 import { PageHelp } from '@/components/help/PageHelp';
+import { registerIssue, registerUnlinked } from '@/lib/register/queries';
+import { today } from '@/lib/lots';
 
 type Q = Record<string, string | string[] | undefined>;
 const PAGE_SIZE = 10;
@@ -24,6 +26,8 @@ const SearchSchema = z.object({
   dir: z.enum(['asc', 'desc']).default('desc'),
   page: z.coerce.number().int().min(1).default(1),
   cat: z.enum(Category).optional().catch(undefined),
+  /** State Register checks: products with an issue, or medicines not linked yet. */
+  reg: z.enum(['issues', 'unlinked']).optional().catch(undefined),
 });
 
 export default async function Page({ searchParams }: { searchParams: Promise<Q> }) {
@@ -34,10 +38,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Q> 
   ]);
   const sp = SearchSchema.parse(await searchParams);
   const q = sp.q ?? '';
-  const { sort, dir, page, cat } = sp;
+  const { sort, dir, page, cat, reg } = sp;
+  const issueWhere = registerIssue(today());
 
   const where = {
     ...(cat ? { category: cat } : {}),
+    ...(reg === 'issues' ? issueWhere : reg === 'unlinked' ? registerUnlinked : {}),
     ...(q
       ? {
           OR: [
@@ -50,7 +56,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Q> 
   };
 
   const editable = await userCan('catalog');
-  const [total, products, counts] = await Promise.all([
+  const [total, products, counts, issues] = await Promise.all([
     prisma.product.count({ where }),
     prisma.product.findMany({
       where,
@@ -69,7 +75,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Q> 
       },
     }),
     prisma.product.groupBy({ by: ['category'], _count: { _all: true } }),
+    prisma.product.findMany({ where: issueWhere, select: { id: true } }),
   ]);
+  const withIssue = new Set(issues.map((p) => p.id));
   const countOf = new Map(counts.map((c) => [c.category, c._count._all]));
   const allCount = counts.reduce((s, c) => s + c._count._all, 0);
 
@@ -79,6 +87,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Q> 
     const s = new URLSearchParams();
     if (q) s.set('q', q);
     if (category) s.set('cat', category);
+    if (reg) s.set('reg', reg);
     if (sort !== 'createdAt') s.set('sort', sort);
     if (dir !== 'desc') s.set('dir', dir);
     s.set('page', String(p));
@@ -119,10 +128,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Q> 
         </nav>
 
         {products.length === 0 ? (
-          q ? (
+          q || reg ? (
             <EmptyState
               icon={SearchX}
-              title={t('emptySearch', { q })}
+              title={q ? t('emptySearch', { q }) : t('emptyRegister')}
               action={{ href: '/products', label: t('clearSearch') }}
             />
           ) : (
@@ -137,6 +146,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Q> 
                 label={localName(p, locale)}
                 category={tcat(p.category)}
                 editable={editable}
+                registerIssue={withIssue.has(p.id)}
               />
             ))}
           </ul>

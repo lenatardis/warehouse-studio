@@ -8,6 +8,8 @@ export const db = new PrismaClient({
 });
 
 const TABLES = [
+  'RegisterSource',
+  'RegisterEntry',
   'HelpChunk',
   'AssistantRequest',
   'Activity',

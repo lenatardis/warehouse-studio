@@ -11,6 +11,10 @@ import { EditProductForm } from './EditProductForm';
 import { VariantActions, VariantDialog } from './VariantEditor';
 import { PageHelp } from '@/components/help/PageHelp';
 import { InfoTip } from '@/components/InfoTip';
+import { RegisterPanel } from './RegisterPanel';
+
+/** Categories that are registered as medicines (the register panel shows even when nothing is linked). */
+const REGISTERED_CATEGORIES = new Set(['MEDICINES', 'VITAMINS', 'ANTISEPTICS']);
 
 export default async function ProductDetails({ params }: { params: Promise<{ id: string }> }) {
   const { id: idStr } = await params;
@@ -34,6 +38,29 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
         select: {
           id: true,
           attributes: true,
+          regNumber: true,
+          register: {
+            select: {
+              regNumber: true,
+              tradeName: true,
+              inn: true,
+              form: true,
+              dispensing: true,
+              dispensingText: true,
+              composition: true,
+              pharmGroup: true,
+              atc: true,
+              applicant: true,
+              applicantCountry: true,
+              manufacturer: true,
+              manufacturerCountry: true,
+              validUntil: true,
+              terminatedOn: true,
+              terminationReason: true,
+              shelfLifeText: true,
+              instructionUrl: true,
+            },
+          },
           _count: { select: { receiptLines: true } },
           units: {
             // The lot to pick first (FEFO) on top.
@@ -56,7 +83,14 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
   });
   if (!product) notFound();
 
-  const [editable, locale] = await Promise.all([userCan('catalog'), getLocale()]);
+  const [editable, locale, registerSource] = await Promise.all([
+    userCan('catalog'),
+    getLocale(),
+    prisma.registerSource.findUnique({
+      where: { id: 1 },
+      select: { fetchedOn: true, latestRegistration: true },
+    }),
+  ]);
   const [t, tt, tc, tu, tcat, format] = await Promise.all([
     getTranslations('ProductPage'),
     getTranslations('Tips'),
@@ -91,6 +125,8 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
       split: [...split],
       label: formatAttributes(v.attributes, locale),
       pairs: toPairs(v.attributes),
+      regNumber: v.regNumber,
+      register: v.register,
       stocked,
       total,
       blockedReason,
@@ -225,6 +261,11 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
                           pairs={v.pairs}
                           keySuggestions={keySuggestions}
                           blockedReason={v.blockedReason}
+                          linked={
+                            v.register
+                              ? { regNumber: v.register.regNumber, tradeName: v.register.tradeName }
+                              : null
+                          }
                         />
                       )}
                     </td>
@@ -235,6 +276,11 @@ export default async function ProductDetails({ params }: { params: Promise<{ id:
           </div>
         )}
       </section>
+
+      {(REGISTERED_CATEGORIES.has(product.category) || variants.some((v) => v.register)) &&
+        variants.length > 0 && (
+          <RegisterPanel productRx={product.rx} variants={variants} source={registerSource} />
+        )}
 
       <section
         aria-labelledby="details-heading"

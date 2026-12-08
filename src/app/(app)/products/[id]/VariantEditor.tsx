@@ -16,6 +16,7 @@ import {
   localValue,
 } from '@/lib/attribute-names';
 import { deleteVariantAction, saveVariantAction } from '../actions';
+import { RegisterPicker, type LinkedRegistration } from './RegisterPicker';
 
 type Pair = { key: string; value: string };
 /** `custom`: the name is typed (an attribute not in the list) rather than chosen. */
@@ -49,6 +50,8 @@ function AttributesDialog({
   rows,
   setRows,
   keySuggestions,
+  registration,
+  setRegistration,
 }: {
   dialog: React.RefObject<HTMLDialogElement | null>;
   productId: number;
@@ -57,6 +60,8 @@ function AttributesDialog({
   rows: Row[];
   setRows: (rows: Row[]) => void;
   keySuggestions: string[];
+  registration: LinkedRegistration;
+  setRegistration: (r: LinkedRegistration) => void;
 }) {
   const t = useTranslations('Variants');
   const router = useRouter();
@@ -78,6 +83,7 @@ function AttributesDialog({
         productId,
         variantId,
         pairs: rows.map(({ key, value }) => ({ key, value })),
+        regNumber: registration?.regNumber ?? null,
       });
       if (result.ok) {
         toast.success(result.message);
@@ -191,6 +197,8 @@ function AttributesDialog({
           {t('addAttribute')}
         </Button>
 
+        <RegisterPicker value={registration} onChange={setRegistration} />
+
         {error && (
           <p role="alert" className="text-sm text-rose-700">
             {error}
@@ -224,8 +232,10 @@ export function VariantDialog({
   const locale = useLocale();
   const dialog = useRef<HTMLDialogElement>(null);
   const [rows, setRows] = useState<Row[]>([]);
+  const [registration, setRegistration] = useState<LinkedRegistration>(null);
 
   const open = () => {
+    setRegistration(null);
     // Start from the attribute names this product already uses.
     setRows(
       toRows(
@@ -252,6 +262,8 @@ export function VariantDialog({
         rows={rows}
         setRows={setRows}
         keySuggestions={keySuggestions}
+        registration={registration}
+        setRegistration={setRegistration}
       />
     </>
   );
@@ -266,6 +278,7 @@ export function VariantActions({
   pairs,
   keySuggestions,
   blockedReason,
+  linked,
 }: {
   productId: number;
   sku: string;
@@ -273,6 +286,8 @@ export function VariantActions({
   label: string;
   pairs: Pair[];
   keySuggestions: string[];
+  /** Its current registration in the State Register of Medicines. */
+  linked: LinkedRegistration;
   /** Why it can't be deleted (stock, history…), or null. The server checks again. */
   blockedReason: string | null;
 }) {
@@ -280,11 +295,13 @@ export function VariantActions({
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [rows, setRows] = useState<Row[]>([]);
+  const [registration, setRegistration] = useState<LinkedRegistration>(null);
   const [deleting, startDelete] = useTransition();
 
   const locale = useLocale();
   const edit = () => {
     setRows(toRows(pairs, locale));
+    setRegistration(linked);
     dialog.current?.showModal();
   };
 
@@ -343,6 +360,8 @@ export function VariantActions({
         rows={rows}
         setRows={setRows}
         keySuggestions={keySuggestions}
+        registration={registration}
+        setRegistration={setRegistration}
       />
     </>
   );

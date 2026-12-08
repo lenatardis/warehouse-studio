@@ -31,6 +31,7 @@ import { centsToString, sumLinesCents, toCents } from '../src/lib/money';
 import { hashPassword } from 'better-auth/crypto';
 import { DEMO_USER } from '../src/lib/demo';
 import { today as kyivToday } from '../src/lib/lots';
+import { loadRegister, readRegisterFileSync } from '../src/lib/register/load';
 
 const url = process.env.DIRECT_URL;
 if (!url) throw new Error('DIRECT_URL is not set (see .env.example)');
@@ -515,6 +516,7 @@ const CATALOGUE: ProductDef[] = [
     name: 'Omeprazole',
     category: 'MEDICINES',
     zone: 'B',
+    rx: true,
     lot: [150, 400],
     pickSize: [10, 40],
     life: [24, 36],
@@ -996,6 +998,67 @@ const CATALOGUE: ProductDef[] = [
   },
 ];
 
+/**
+ * Registration certificates in the State Register of Medicines, per variant
+ * (same order as `variants`; null = not linked). Chosen by hand: one brand
+ * has many registrations (forms, strengths, manufacturers). Some products
+ * show the register checks on purpose: ethanol 70% and the vitamin D3 drops
+ * are prescription-only in the register, Corvalol depends on the pack, and
+ * the amoxicillin registration has ended.
+ */
+const REGISTRATIONS: Record<string, (string | null)[]> = {
+  PARACETAMOL: ['UA/4369/01/03', 'UA/4369/01/03', 'UA/11525/01/01'],
+  NUROFEN: ['UA/6313/02/02', 'UA/6313/02/02', 'UA/8233/01/01'],
+  CITRAMON: ['UA/6550/01/01'],
+  'NO-SPA': ['UA/0391/01/02', 'UA/0391/01/02'],
+  ANALGIN: ['UA/8299/01/01'],
+  'ASPIRIN-CARDIO': ['UA/7802/01/01', 'UA/7802/01/01'],
+  VALIDOL: ['UA/2993/01/01'],
+  CORVALOL: ['UA/2554/01/01', 'UA/2554/01/01'],
+  LORATADINE: ['UA/5404/01/01', 'UA/5404/01/01'],
+  SMECTA: ['UA/10103/01/01', 'UA/10103/01/01'],
+  ENTEROSGEL: ['UA/4415/02/01'],
+  MEZYM: ['UA/7977/01/01', 'UA/7977/01/01'],
+  LINEX: ['UA/14267/01/01', 'UA/14267/01/01'],
+  ACC: ['UA/8272/01/02', 'UA/6568/01/01'],
+  AMBROXOL: ['UA/8134/01/01', 'UA/0438/01/01'],
+  'ACTIVATED-CHARCOAL': ['UA/9148/01/01'],
+  'DICLOFENAC-GEL': ['UA/0708/02/01', 'UA/0708/02/01'],
+  AMOXICILLIN: ['UA/18798/01/02'],
+  AUGMENTIN: ['UA/0987/02/01'],
+  AZITHROMYCIN: ['UA/0137/02/01'],
+  CIPROFLOXACIN: ['UA/8660/01/02'],
+  METFORMIN: ['UA/15739/01/02', 'UA/15739/01/03'],
+  BISOPROLOL: ['UA/14025/01/02', 'UA/14025/01/03'],
+  AMLODIPINE: ['UA/1427/01/01', 'UA/1427/01/02'],
+  ATORVASTATIN: ['UA/16377/01/02', 'UA/16377/01/03'],
+  'L-THYROXIN': ['UA/2551/01/02', 'UA/2551/01/03'],
+  OMEPRAZOLE: ['UA/0966/01/01'],
+  'VIT-D3': ['UA/16441/01/01', null],
+  'MAGNE-B6': ['UA/5476/02/01'],
+  CHLORHEXIDINE: ['UA/14616/01/01', 'UA/14616/01/01'],
+  'HYDROGEN-PEROXIDE': ['UA/15006/01/01'],
+  'ETHANOL-70': ['UA/17310/01/01'],
+  IODINE: ['UA/3043/01/01'],
+  BEPANTHEN: ['UA/4157/02/01', 'UA/4157/02/01'],
+  'PANTHENOL-SPRAY': ['UA/15317/01/01'],
+  'INSULIN-GLARGINE': ['UA/8106/01/01'],
+  'INSULIN-ASPART': ['UA/4863/01/01'],
+  'VAXIGRIP-TETRA': ['UA/16141/01/01'],
+};
+
+const REGISTER = readRegisterFileSync();
+/** Lots never keep longer than the registered shelf life (the receipt editor checks it). */
+const lifeCap = (() => {
+  const months = new Map(REGISTER.rows.map((r) => [r.regNumber, r.shelfLifeMonths]));
+  const cap = new Map<string, number>();
+  for (const [key, regs] of Object.entries(REGISTRATIONS)) {
+    const lives = regs.flatMap((n) => (n && months.get(n) ? [months.get(n)!] : []));
+    if (lives.length) cap.set(key, Math.min(...lives));
+  }
+  return cap;
+})();
+
 /** Article codes as a distributor numbers them: category prefix + a number within it (MED-101). */
 const SKU_PREFIX: Record<Category, string> = {
   MEDICINES: 'MED',
@@ -1098,7 +1161,8 @@ function book(u: SimUnit, delta: number, reason: Reason, daysAgo: number) {
 }
 
 /** Remaining shelf life of a fresh delivery, in days. */
-const freshLife = (p: ProductDef) => int(...p.life) * 30 - int(0, 60);
+const freshLife = (p: ProductDef) =>
+  Math.min(int(...p.life), lifeCap.get(p.key) ?? Infinity) * 30 - int(0, 60);
 
 const variantProduct: ProductDef[] = [];
 for (const [wh, warehouse] of WAREHOUSES.entries()) {
@@ -1590,11 +1654,19 @@ async function seedUsers() {
   return owner.id;
 }
 
+async function seedRegister() {
+  const { loaded, rows } = await loadRegister(prisma, REGISTER);
+  console.log(
+    `  Register of medicines: ${rows} registrations${loaded ? ' loaded' : ' (already loaded)'}.`,
+  );
+}
+
 async function main() {
   const host = new URL(url!).hostname;
   console.log(`Seeding ${host} …`);
 
   const ownerId = await seedUsers();
+  await seedRegister();
 
   await prisma.$executeRawUnsafe(
     'TRUNCATE "Activity", "Presence", "Payment", "Movement", "TransferLine", "Transfer", "ReceiptLine", "Receipt", "Supplier", "Unit", "Lot", "Cell", "Warehouse", "Variant", "Product" RESTART IDENTITY CASCADE',
@@ -1615,9 +1687,10 @@ async function main() {
   const productId = new Map(products.map((p) => [p.sku, p.id]));
 
   const variantRows = CATALOGUE.flatMap((p) =>
-    p.variants.map((attributes) => ({
+    p.variants.map((attributes, i) => ({
       productId: productId.get(skuOf.get(p.key)!)!,
       attributes,
+      regNumber: REGISTRATIONS[p.key]?.[i] ?? null,
     })),
   );
   const variants = await prisma.variant.createManyAndReturn({

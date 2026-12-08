@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useConfirm } from '@/components/ConfirmDialog';
-import { ChevronRight, Pencil, Snowflake, Trash2 } from 'lucide-react';
+import { ChevronRight, CircleAlert, Pencil, Snowflake, Trash2 } from 'lucide-react';
 
 type P = { id: number; sku: string; name: string; rx: boolean; storage: 'ROOM' | 'COLD' };
 const initial: ActionState = { ok: false, message: '' };
@@ -19,6 +19,7 @@ export function ProductItem({
   label,
   category,
   editable,
+  registerIssue = false,
 }: {
   p: P;
   /** The name in the visitor's language. */
@@ -26,8 +27,11 @@ export function ProductItem({
   /** Translated category name. */
   category: string;
   editable: boolean;
+  /** Disagrees with the State Register of Medicines (see the product page). */
+  registerIssue?: boolean;
 }) {
   const ts = useTranslations('Storage');
+  const tr = useTranslations('Register');
   const t = useTranslations('Common');
   const tp = useTranslations('Products');
   const [editing, setEditing] = useState(false);
@@ -83,6 +87,15 @@ export function ProductItem({
                 className="rounded bg-violet-100 px-1.5 py-0.5 text-[11px] leading-none font-semibold text-violet-900"
               >
                 Rx
+              </span>
+            )}
+            {registerIssue && (
+              <span
+                title={tr('listIssueLong')}
+                className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] leading-none font-semibold text-amber-900"
+              >
+                <CircleAlert aria-hidden className="size-3" />
+                {tr('listIssue')}
               </span>
             )}
             {p.storage === 'COLD' && (

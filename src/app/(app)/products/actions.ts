@@ -17,6 +17,7 @@ import {
   saveVariant,
   type DeleteError,
 } from '@/lib/variants';
+import { REG_NUMBER } from '@/lib/register/parse';
 
 export type ActionState = {
   ok: boolean;
@@ -168,6 +169,7 @@ const VariantInput = z.object({
   productId: z.number().int().positive(),
   variantId: z.number().int().positive().optional(),
   pairs: z.array(z.object({ key: z.string().max(200), value: z.string().max(200) })).max(50),
+  regNumber: z.string().regex(REG_NUMBER).nullable().optional(),
 });
 export type VariantInput = z.input<typeof VariantInput>;
 
@@ -178,7 +180,7 @@ export async function saveVariantAction(input: VariantInput): Promise<ActionStat
   const t = await getTranslations('Actions');
   const parsed = VariantInput.safeParse(input);
   if (!parsed.success) return { ok: false, message: t('variantFailed') };
-  const { productId, variantId, pairs } = parsed.data;
+  const { productId, variantId, pairs, regNumber } = parsed.data;
 
   const attrs = normalizeAttributes(pairs);
   if (!attrs.ok) {
@@ -200,7 +202,12 @@ export async function saveVariantAction(input: VariantInput): Promise<ActionStat
   }
 
   try {
-    const r = await saveVariant(prisma, { productId, variantId, attributes: attrs.attributes });
+    const r = await saveVariant(prisma, {
+      productId,
+      variantId,
+      attributes: attrs.attributes,
+      regNumber,
+    });
     if (!r.ok) {
       switch (r.error.code) {
         case 'NOT_FOUND':
@@ -209,6 +216,8 @@ export async function saveVariantAction(input: VariantInput): Promise<ActionStat
           return { ok: false, message: t('variantDuplicate') };
         case 'UNCHANGED':
           return { ok: false, message: t('variantUnchanged') };
+        case 'UNKNOWN_REG':
+          return { ok: false, message: t('unknownRegNumber') };
       }
     }
   } catch (e) {
@@ -242,4 +251,52 @@ export async function deleteVariantAction(
   revalidatePath(`/products/${productId}`);
   await recordActivity(user, 'productChanged');
   return { ok: true, message: t('variantDeleted') };
+}
+
+export type RegisterMatch = {
+  regNumber: string;
+  tradeName: string;
+  form: string;
+  dispensing: string;
+  /** Registration ended or withdrawn. */
+  inactive: boolean;
+};
+
+/**
+ * Search the State Register of Medicines by trade name, international name
+ * or registration number (for linking a variant). At most 8 matches.
+ */
+export async function searchRegisterAction(query: string): Promise<RegisterMatch[]> {
+  const user = await requireUser();
+  if (await forbidden(user, 'catalog')) return [];
+  const q = z.string().trim().min(2).max(60).safeParse(query);
+  if (!q.success) return [];
+  const text = { contains: q.data, mode: 'insensitive' as const };
+  const rows = await prisma.registerEntry.findMany({
+    where: /^ua\//i.test(q.data)
+      ? { regNumber: { startsWith: q.data.toUpperCase() } }
+      : { OR: [{ tradeName: text }, { inn: text }] },
+    orderBy: [
+      { terminatedOn: { sort: 'desc', nulls: 'first' } },
+      { tradeName: 'asc' },
+      { regNumber: 'asc' },
+    ],
+    take: 8,
+    select: {
+      regNumber: true,
+      tradeName: true,
+      form: true,
+      dispensing: true,
+      validUntil: true,
+      terminatedOn: true,
+    },
+  });
+  const now = new Date();
+  return rows.map((r) => ({
+    regNumber: r.regNumber,
+    tradeName: r.tradeName,
+    form: r.form.length > 90 ? `${r.form.slice(0, 90)}…` : r.form,
+    dispensing: r.dispensing,
+    inactive: Boolean(r.terminatedOn || (r.validUntil && r.validUntil < now)),
+  }));
 }

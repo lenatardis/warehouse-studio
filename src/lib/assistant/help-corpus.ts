@@ -38,8 +38,14 @@ const PAGES: Record<HelpPage, { en: string; uk: string; href: string | null }> =
   lot: { en: 'A lot page', uk: 'Сторінка серії', href: null },
 };
 
-/** Tips: a title per language and the page they sit on. */
-const TIPS: Record<keyof Messages['Tips'], { en: string; uk: string; href: string | null }> = {
+/**
+ * Tips: a title per language and the page they sit on. The register tip is left
+ * out on purpose: the assistant doesn't deal with medicine information.
+ */
+const TIPS: Record<
+  Exclude<keyof Messages['Tips'], 'register'>,
+  { en: string; uk: string; href: string | null }
+> = {
   fill: { en: 'Average cell fill', uk: 'Середня заповненість комірок', href: '/' },
   inTransit: { en: 'Stock in transit', uk: 'Товар у дорозі', href: '/transfers' },
   owed: { en: 'Owed to suppliers', uk: 'Борг постачальникам', href: '/suppliers' },

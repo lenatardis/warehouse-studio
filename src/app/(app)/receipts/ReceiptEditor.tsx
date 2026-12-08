@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { centsToNumber, isDecimal, lineTotalCents, toBaseCents, toCents } from '@/lib/money';
 import { suggestCells } from '@/lib/cells';
+import { exceedsShelfLife, latestExpiry } from '@/lib/register/checks';
 import { CSV_TEMPLATE, importReceiptLines, type CsvProblem } from '@/lib/csv-import';
 import { useLive } from '@/components/live/LiveProvider';
 import { ConfirmDialog, useConfirm } from '@/components/ConfirmDialog';
@@ -136,6 +137,11 @@ export function ReceiptEditor({
   const storageOf = new Map(
     options.products.flatMap((p) => p.variants.map((v) => [String(v.id), p.storage] as const)),
   );
+  const variantById = new Map(
+    options.products.flatMap((p) => p.variants.map((v) => [String(v.id), v] as const)),
+  );
+  const day = (iso: string) =>
+    format.dateTime(new Date(iso), { dateStyle: 'medium', timeZone: 'UTC' });
   const today = todayInKyiv();
   /** The expiry already on record for this lot number, if the lot is known. */
   const knownExpiry = (l: Line) =>
@@ -533,6 +539,14 @@ export function ReceiptEditor({
                   const known = knownExpiry(l);
                   const expiryConflict = !!known && !!l.expiresAt && known !== l.expiresAt;
                   const expired = !!l.expiresAt && l.expiresAt < today;
+                  // Checks against the State Register of Medicines: warnings, not refusals.
+                  const variant = variantById.get(l.variantId);
+                  const receivedOn = value.date || today;
+                  const tooLong =
+                    !!variant &&
+                    !!l.expiresAt &&
+                    !expired &&
+                    exceedsShelfLife(l.expiresAt, receivedOn, variant.shelfLifeMonths);
                   const n = i + 1;
                   return (
                     <tr key={l.key} className="border-b align-top last:border-0">
@@ -555,6 +569,11 @@ export function ReceiptEditor({
                             </optgroup>
                           ))}
                         </select>
+                        {variant?.registrationEnded && (
+                          <p className="mt-1 text-xs text-amber-800">
+                            {t('registrationEnded', { date: day(variant.registrationEnded) })}
+                          </p>
+                        )}
                       </td>
                       <td className="py-2 pr-2">
                         <select
@@ -652,6 +671,14 @@ export function ReceiptEditor({
                           className={cn((expired || expiryConflict) && 'border-rose-500')}
                         />
                         {expired && <p className="text-xs text-rose-600">{t('lineExpired')}</p>}
+                        {tooLong && variant.shelfLifeMonths !== null && (
+                          <p className="text-xs text-amber-800">
+                            {t('shelfLifeExceeded', {
+                              life: variant.shelfLifeText ?? String(variant.shelfLifeMonths),
+                              latest: day(latestExpiry(receivedOn, variant.shelfLifeMonths)),
+                            })}
+                          </p>
+                        )}
                         {expiryConflict && (
                           <p className="text-xs text-rose-600">
                             {t('lotKnown', {

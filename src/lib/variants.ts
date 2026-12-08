@@ -93,7 +93,7 @@ function sameAttributes(a: unknown, b: Attributes): boolean {
 }
 
 export type SaveVariantError =
-  { code: 'NOT_FOUND' } | { code: 'DUPLICATE' } | { code: 'UNCHANGED' };
+  { code: 'NOT_FOUND' } | { code: 'DUPLICATE' } | { code: 'UNCHANGED' } | { code: 'UNKNOWN_REG' };
 
 export type SaveVariantResult =
   { ok: true; variantId: number } | { ok: false; error: SaveVariantError };
@@ -105,7 +105,13 @@ export type SaveVariantResult =
  */
 export async function saveVariant(
   db: PrismaClient,
-  input: { productId: number; variantId?: number; attributes: Attributes },
+  input: {
+    productId: number;
+    variantId?: number;
+    attributes: Attributes;
+    /** Registration in the State Register of Medicines; null unlinks, undefined keeps it. */
+    regNumber?: string | null;
+  },
 ): Promise<SaveVariantResult> {
   return db.$transaction(async (tx) => {
     const product = await tx.$queryRaw<{ id: number }[]>`
@@ -114,13 +120,21 @@ export async function saveVariant(
 
     const variants = await tx.variant.findMany({
       where: { productId: input.productId },
-      select: { id: true, attributes: true },
+      select: { id: true, attributes: true, regNumber: true },
     });
+
+    if (input.regNumber) {
+      const known = await tx.registerEntry.count({ where: { regNumber: input.regNumber } });
+      if (!known) return { ok: false, error: { code: 'UNKNOWN_REG' } };
+    }
 
     if (input.variantId !== undefined) {
       const current = variants.find((v) => v.id === input.variantId);
       if (!current) return { ok: false, error: { code: 'NOT_FOUND' } };
-      if (sameAttributes(current.attributes, input.attributes)) {
+      if (
+        sameAttributes(current.attributes, input.attributes) &&
+        (input.regNumber === undefined || input.regNumber === current.regNumber)
+      ) {
         return { ok: false, error: { code: 'UNCHANGED' } };
       }
     }
@@ -135,12 +149,16 @@ export async function saveVariant(
     const saved =
       input.variantId === undefined
         ? await tx.variant.create({
-            data: { productId: input.productId, attributes: input.attributes },
+            data: {
+              productId: input.productId,
+              attributes: input.attributes,
+              regNumber: input.regNumber ?? null,
+            },
             select: { id: true },
           })
         : await tx.variant.update({
             where: { id: input.variantId },
-            data: { attributes: input.attributes },
+            data: { attributes: input.attributes, regNumber: input.regNumber },
             select: { id: true },
           });
     return { ok: true, variantId: saved.id };

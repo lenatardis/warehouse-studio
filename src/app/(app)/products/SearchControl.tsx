@@ -14,6 +14,7 @@ const normalizeDir = (v: string | null): Dir => (v === 'asc' ? 'asc' : 'desc');
 
 export function SearchControls() {
   const t = useTranslations('Search');
+  const tr = useTranslations('Register');
   const tc = useTranslations('Common');
   const router = useRouter();
   const pathname = usePathname();
@@ -105,6 +106,30 @@ export function SearchControls() {
         >
           <option value="desc">{t('desc')}</option>
           <option value="asc">{t('asc')}</option>
+        </select>
+      </div>
+
+      <div className="grid gap-1">
+        <label htmlFor="reg" className="text-sm text-muted-foreground">
+          {tr('listFilter')}
+        </label>
+        <select
+          id="reg"
+          value={sp.get('reg') ?? ''}
+          onChange={(e) => {
+            const next = new URLSearchParams(sp.toString());
+            if (e.target.value) next.set('reg', e.target.value);
+            else next.delete('reg');
+            next.set('page', '1');
+            startTransition(() =>
+              router.replace(`${pathname}?${next.toString()}`, { scroll: false }),
+            );
+          }}
+          className="h-9 rounded-md border bg-background px-2"
+        >
+          <option value="">{tr('listAll')}</option>
+          <option value="issues">{tr('listIssues')}</option>
+          <option value="unlinked">{tr('listUnlinked')}</option>
         </select>
       </div>
 

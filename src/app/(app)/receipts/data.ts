@@ -3,6 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { Currency } from '@/generated/prisma/enums';
 import type { Storage, UnitOfMeasure } from '@/generated/prisma/enums';
 import { formatAttributes } from '@/lib/variants';
+import { isoDate, today } from '@/lib/lots';
+import { registrationState } from '@/lib/register/checks';
 import { localName, NAMES } from '@/lib/localized';
 
 export type EditorOptions = {
@@ -14,7 +16,16 @@ export type EditorOptions = {
     uom: UnitOfMeasure;
     storage: Storage;
     /** `label` in the visitor's language; `csvLabel` in English, as CSV files spell it. */
-    variants: { id: number; label: string; csvLabel: string }[];
+    variants: {
+      id: number;
+      label: string;
+      csvLabel: string;
+      /** From the State Register of Medicines, when the variant is linked. */
+      shelfLifeMonths: number | null;
+      shelfLifeText: string | null;
+      /** The registration ended or was withdrawn on this day (`YYYY-MM-DD`), else null. */
+      registrationEnded: string | null;
+    }[];
   }[];
   /** `used` = stock already in the cell (drafts don't count: they haven't moved anything). */
   cells: {
@@ -49,7 +60,21 @@ export async function loadEditorOptions(locale = 'en'): Promise<EditorOptions> {
         ...NAMES,
         uom: true,
         storage: true,
-        variants: { orderBy: { id: 'asc' }, select: { id: true, attributes: true } },
+        variants: {
+          orderBy: { id: 'asc' },
+          select: {
+            id: true,
+            attributes: true,
+            register: {
+              select: {
+                shelfLifeMonths: true,
+                shelfLifeText: true,
+                validUntil: true,
+                terminatedOn: true,
+              },
+            },
+          },
+        },
       },
     }),
     prisma.cell.findMany({
@@ -92,6 +117,9 @@ export async function loadEditorOptions(locale = 'en'): Promise<EditorOptions> {
         id: v.id,
         label: formatAttributes(v.attributes, locale),
         csvLabel: formatAttributes(v.attributes),
+        shelfLifeMonths: v.register?.shelfLifeMonths ?? null,
+        shelfLifeText: v.register?.shelfLifeText ?? null,
+        registrationEnded: registrationEnded(v.register),
       })),
     })),
     cells: cells.map((c) => ({ ...c, used: usedByCell.get(c.id) ?? 0 })),
@@ -105,3 +133,17 @@ export async function loadEditorOptions(locale = 'en'): Promise<EditorOptions> {
 /** Today's date in Kyiv as YYYY-MM-DD (the default for a new document). */
 export const todayInKyiv = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' }).format(new Date());
+
+/** The day a registration stopped being valid (ended or withdrawn), if it has. */
+function registrationEnded(
+  r: { validUntil: Date | null; terminatedOn: Date | null } | null,
+): string | null {
+  if (!r) return null;
+  const now = isoDate(today());
+  const entry = {
+    validUntil: r.validUntil && isoDate(r.validUntil),
+    terminatedOn: r.terminatedOn && isoDate(r.terminatedOn),
+  };
+  const state = registrationState(entry, now);
+  return state === 'terminated' ? entry.terminatedOn : state === 'ended' ? entry.validUntil : null;
+}

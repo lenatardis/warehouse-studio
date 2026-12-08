@@ -52,16 +52,20 @@ model Product {
 }
 
 model Variant {
-  id           Int           @id @default(autoincrement())
-  product      Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  id           Int            @id @default(autoincrement())
+  product      Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
   productId    Int
   /// Attributes that tell variants apart, e.g. { "strength": "500 mg", "form": "tablets", "pack": "20" }.
-  attributes   Json          @default("{}")
+  attributes   Json           @default("{}")
   lots         Lot[]
   units        Unit[]
   receiptLines ReceiptLine[]
+  /// Its registration certificate in the State Register of Medicines (medicines only).
+  register     RegisterEntry? @relation(fields: [regNumber], references: [regNumber], onDelete: SetNull)
+  regNumber    String?
 
   @@index([productId])
+  @@index([regNumber])
 }
 
 /// A manufacturer's batch (series) of one variant, with its expiry date.
@@ -471,4 +475,58 @@ model HelpChunk {
   updatedAt DateTime @updatedAt
 
   @@index([locale])
+}
+
+/// How a medicine may be sold, per the State Register of Medicines.
+enum Dispensing {
+  RX
+  OTC
+  /// Depends on the pack (e.g. 25 ml without a prescription, 50 ml with one).
+  MIXED
+  /// Prescription, hospitals only.
+  HOSPITAL
+  UNKNOWN
+}
+
+/// One registration certificate from Ukraine's State Register of Medicines
+/// (Ministry of Health open data, CC BY 4.0). Loaded from
+/// prisma/data/medicine-register.json.gz by the seed; never edited in the app.
+model RegisterEntry {
+  /// "UA/6313/02/02"
+  regNumber           String     @id
+  tradeName           String
+  inn                 String?
+  form                String
+  dispensing          Dispensing
+  dispensingText      String?
+  composition         String?
+  pharmGroup          String?
+  atc                 String?
+  applicant           String?
+  applicantCountry    String?
+  manufacturer        String?
+  manufacturerCountry String?
+  validFrom           DateTime?  @db.Date
+  /// Null = no end date.
+  validUntil          DateTime?  @db.Date
+  terminatedOn        DateTime?  @db.Date
+  terminationReason   String?
+  shelfLifeMonths     Int?
+  shelfLifeText       String?
+  instructionUrl      String?
+  variants            Variant[]
+
+  @@index([tradeName])
+}
+
+/// Which copy of the register is loaded (one row).
+model RegisterSource {
+  id                 Int      @id @default(1)
+  version            String
+  source             String
+  licence            String
+  fetchedOn          DateTime @db.Date
+  latestRegistration DateTime @db.Date
+  rows               Int
+  loadedAt           DateTime @default(now())
 }

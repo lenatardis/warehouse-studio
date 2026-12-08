@@ -44,7 +44,8 @@
     "storage": "Storage",
     "uom": "Counted in",
     "nameUk": "Name in Ukrainian",
-    "catalogue": "Catalogue"
+    "catalogue": "Catalogue",
+    "emptyRegister": "No products match this register check."
   },
   "Search": {
     "label": "Search",
@@ -121,7 +122,8 @@
     "variantAdded": "Variant added",
     "variantSaved": "Variant saved",
     "variantDeleted": "Variant deleted",
-    "storageInUse": "Can’t change the storage condition while this product is stored in cells of the other kind. Move the stock first."
+    "storageInUse": "Can’t change the storage condition while this product is stored in cells of the other kind. Move the stock first.",
+    "unknownRegNumber": "That registration number isn't in the State Register of Medicines."
   },
   "Nav": {
     "dashboard": "Dashboard",
@@ -439,7 +441,9 @@
       "kept": "The receipt stays in the list, marked as cancelled; enter a corrected one if needed.",
       "confirm": "Cancel the receipt",
       "back": "Keep it"
-    }
+    },
+    "registrationEnded": "Registration in the State Register ended {date}: check before receiving.",
+    "shelfLifeExceeded": "Longer than the registered shelf life ({life}): at most {latest}; check the date."
   },
   "Stock": {
     "pick": "Pick",
@@ -933,7 +937,8 @@
       "steps": [
         "Search by SKU or name, filter by category, sort the list.",
         "Add a product here, then its variants on the product page.",
-        "Stock appears only when a receipt with the product is posted."
+        "Stock appears only when a receipt with the product is posted.",
+        "The \"Register check\" filter lists products that disagree with the State Register of Medicines, and medicines not linked to it yet."
       ]
     },
     "product": {
@@ -942,7 +947,8 @@
         "The stock section lists every cell and lot for each variant, split by warehouse.",
         "A variant is one sellable version of the product, e.g. 500 mg tablets in a pack of 20.",
         "A product or variant that has stock or history can't be deleted: the movement log must stay complete.",
-        "\"Movement history\" shows every operation with this SKU."
+        "\"Movement history\" shows every operation with this SKU.",
+        "The State Register of Medicines panel shows the official data for each variant (registration, active ingredients, a link to the official instruction) and flags what disagrees with our catalogue. A variant is linked to its registration in \"Edit\"."
       ]
     },
     "receipts": {
@@ -962,7 +968,8 @@
         "Each line: product, cell, lot number, expiry date, quantity and unit price.",
         "\"Check totals\" compares the lines with the document total. A receipt whose totals differ can't be posted.",
         "\"Post\" puts the goods into their cells and records a debt to the supplier.",
-        "A posted receipt can be printed, and its lots get QR labels."
+        "A posted receipt can be printed, and its lots get QR labels.",
+        "For medicines linked to the State Register, a line warns when the expiry date is later than the registered shelf life allows, or when the registration has ended."
       ]
     },
     "movements": {
@@ -1023,7 +1030,8 @@
     "lotSearch": "Type a SKU, a product name, a lot number or a receipt or transfer number. A lot number lists everything that happened to that batch, in every cell and warehouse: this is how a recall is traced.",
     "lotExpiry": "From {days} days before expiry, the days left are shown next to the date. An expired lot stays visible here, but it can't be picked or shipped.",
     "variants": "Stock, lots and prices are kept per variant: one version of the product, such as a strength, form and pack size. Two variants of one product can't have the same attributes.",
-    "roles": "Demo only: try the app as each role. A storekeeper handles stock, receipts and the catalogue; an accountant handles payments, cancelling receipts and suppliers. Every role can see everything."
+    "roles": "Demo only: try the app as each role. A storekeeper handles stock, receipts and the catalogue; an accountant handles payments, cancelling receipts and suppliers. Every role can see everything.",
+    "register": "Official data from Ukraine's State Register of Medicines (Ministry of Health open data). The app compares it with our catalogue: the Rx flag, whether the registration is still valid, and, on receipts, the shelf life."
   },
   "Assistant": {
     "open": "Ask the warehouse",
@@ -1057,5 +1065,56 @@
     "reset": "Reset",
     "dateFrom": "From",
     "dateTo": "To"
+  },
+  "Register": {
+    "title": "State Register of Medicines",
+    "subtitle": "Official data for each variant, from Ukraine's register (shown as published, in Ukrainian).",
+    "inn": "International name (INN)",
+    "composition": "Active ingredients",
+    "form": "Form and packs",
+    "atc": "ATC code and group",
+    "manufacturer": "Manufacturer",
+    "applicant": "Registration holder",
+    "validUntil": "Registration valid until",
+    "unlimited": "No end date",
+    "shelfLife": "Shelf life",
+    "dispensingText": "Dispensing (as written)",
+    "dispensing": {
+      "RX": "Prescription only",
+      "OTC": "Over the counter",
+      "MIXED": "Depends on the pack",
+      "HOSPITAL": "Hospitals only",
+      "UNKNOWN": "Not stated"
+    },
+    "state": {
+      "valid": "Valid",
+      "ended": "Registration ended",
+      "terminated": "Registration withdrawn"
+    },
+    "catalogueRx": "Prescription only",
+    "catalogueOtc": "Over the counter",
+    "rxMismatch": "Our catalogue: \"{catalogue}\". The register: \"{register}\". Check the product's Rx flag.",
+    "mixed": "Prescription status depends on the pack size: check which packs we sell (see \"Dispensing\" below).",
+    "ended": "The registration ended on {date}, according to this copy of the register.",
+    "terminated": "The registration was withdrawn on {date}",
+    "more": "Register details",
+    "instruction": "Official instruction for use",
+    "instructionNote": "(.mht file on the State Expert Centre's site)",
+    "unlinked": "Not linked to the register: {variants}. To link one, use \"{edit}\" in its row.",
+    "source": "Source: <link>State Register of Medicines of Ukraine</link>, Ministry of Health, data.gov.ua ({licence}).",
+    "asOf": "Copy downloaded {fetched}; newest registration in it: {latest}.",
+    "field": "Registration certificate",
+    "fieldHint": "Search by name or UA/… number",
+    "searchPlaceholder": "e.g. Нурофєн or UA/6313/02/02",
+    "noMatches": "Nothing found in the register.",
+    "clear": "Remove the link",
+    "notLinked": "Not linked",
+    "unknownNumber": "This registration number isn't in the register.",
+    "listFilter": "Register check",
+    "listAll": "All",
+    "listIssues": "Disagrees with the register",
+    "listUnlinked": "Medicines not linked",
+    "listIssue": "Register",
+    "listIssueLong": "Disagrees with the State Register of Medicines: see the product page."
   }
 }
