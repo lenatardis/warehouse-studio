@@ -495,15 +495,9 @@
   "Movements": {
     "title": "Movements",
     "subtitle": "{count, plural, one {# movement} other {# movements}} · every change of stock, newest first",
-    "filterProduct": "Product or lot",
-    "productPlaceholder": "SKU or lot number…",
     "filterWarehouse": "Warehouse",
     "filterCell": "Cell",
     "filterReason": "Reason",
-    "from": "From",
-    "to": "To",
-    "all": "All",
-    "reset": "Reset",
     "empty": "No movements match these filters.",
     "colDate": "Date",
     "colReason": "Reason",
@@ -521,7 +515,10 @@
     "emptyNoneText": "Every change of stock appears here: posted receipts, picks, moves and adjustments.",
     "colBy": "By",
     "lot": "lot {lot}",
-    "transfer": "Transfer {number}"
+    "transfer": "Transfer {number}",
+    "searchPlaceholder": "Product, lot or document…",
+    "filterFromWarehouse": "From warehouse",
+    "filterToWarehouse": "To warehouse"
   },
   "Variants": {
     "chooseKey": "Choose…",
@@ -971,7 +968,7 @@
     "movements": {
       "intro": "The audit trail: every change to stock, newest first. Rows are never edited or deleted; a mistake is corrected by a new movement.",
       "steps": [
-        "Filter by product or lot, cell, reason and dates.",
+        "Search by product, lot or document number; filter by cell, reason and dates. For transfers you can also pick the other warehouse: where the goods came from or where they went.",
         "Search by a lot number to see everything that happened to that batch: this is how a recall is traced.",
         "Each row links its receipt or transfer and shows who made the change."
       ]
@@ -1023,7 +1020,7 @@
     "cell": "Only cells of the receipt's warehouse that suit the product's storage condition. \"free\" is the room left in the cell; if a line doesn't fit, cells with room are suggested.",
     "lot": "The lot number and expiry date as printed on the box. A lot that is already on record has its expiry filled in, and a different date for the same lot is refused. Expired goods can't be received.",
     "payments": "Payments are entered in the receipt's currency and can't be more than what is still owed. Accountants record them.",
-    "lotSearch": "Type a SKU or a lot number. A lot number lists everything that happened to that batch, in every cell and warehouse: this is how a recall is traced.",
+    "lotSearch": "Type a SKU, a product name, a lot number or a receipt or transfer number. A lot number lists everything that happened to that batch, in every cell and warehouse: this is how a recall is traced.",
     "lotExpiry": "From {days} days before expiry, the days left are shown next to the date. An expired lot stays visible here, but it can't be picked or shipped.",
     "variants": "Stock, lots and prices are kept per variant: one version of the product, such as a strength, form and pack size. Two variants of one product can't have the same attributes.",
     "roles": "Demo only: try the app as each role. A storekeeper handles stock, receipts and the catalogue; an accountant handles payments, cancelling receipts and suppliers. Every role can see everything."

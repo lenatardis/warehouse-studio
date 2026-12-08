@@ -11,7 +11,7 @@ import type { Prisma } from '@/generated/prisma/client';
 import { formatAttributes } from '@/lib/variants';
 import { cn } from '@/lib/utils';
 import { endOfDay, startOfDay } from '@/lib/dates';
-import { MovementFilters } from './MovementFilters';
+import { FilterBar } from '@/components/FilterBar';
 import { cellHref } from '@/lib/cells';
 import { localName } from '@/lib/localized';
 import { localNote } from '@/lib/notes';
@@ -30,6 +30,12 @@ const FiltersSchema = z.object({
     .optional()
     .catch(undefined),
   reason: z.enum(MovementReason).optional().catch(undefined),
+  /** For transfer movements: the other warehouse (where it came from / went to). */
+  peer: z
+    .string()
+    .regex(/^[A-Z]{2,10}$/)
+    .optional()
+    .catch(undefined),
   from: isoDate,
   to: isoDate,
   page: z.coerce.number().int().min(1).default(1).catch(1),
@@ -44,6 +50,11 @@ export default async function MovementsPage({
   const [scope, locale] = await Promise.all([getScope(), getLocale()]);
   // The sidebar's warehouse, or with "all warehouses" the one picked in the filter.
   const warehouse = scope.current ?? scope.warehouses.find((w) => w.code === f.wh);
+  const isTransfer = f.reason === 'TRANSFER_IN' || f.reason === 'TRANSFER_OUT';
+  // Only with a transfer reason, and never the warehouse the list is about.
+  const peerOptions = isTransfer ? scope.warehouses.filter((w) => w.id !== warehouse?.id) : [];
+  const peer = peerOptions.find((w) => w.code === f.peer);
+  const q = f.q && { contains: f.q, mode: 'insensitive' as const };
   // Dates are Kyiv calendar days, and "to" includes the whole day.
   const where: Prisma.MovementWhereInput = {
     reason: f.reason,
@@ -51,24 +62,34 @@ export default async function MovementsPage({
       ...(f.from && { gte: startOfDay(f.from) }),
       ...(f.to && { lt: endOfDay(f.to) }),
     },
-    unit: {
-      cell: { warehouseId: warehouse?.id, code: f.cell },
-      // SKU or lot number: a lot search lists everything that happened to one
-      // batch, which is how a recall is traced.
-      ...(f.q && {
-        OR: [
-          { variant: { product: { sku: { contains: f.q, mode: 'insensitive' } } } },
-          { lot: { number: { contains: f.q, mode: 'insensitive' } } },
-        ],
-      }),
-    },
+    unit: { cell: { warehouseId: warehouse?.id, code: f.cell } },
+    // Arriving from / sent to another warehouse.
+    ...(peer && {
+      transfer:
+        f.reason === 'TRANSFER_IN' ? { fromWarehouseId: peer.id } : { toWarehouseId: peer.id },
+    }),
+    // Product (SKU or name in either language), lot or document number. A lot
+    // search lists everything that happened to one batch: that's how a recall
+    // is traced.
+    ...(q && {
+      OR: [
+        { unit: { variant: { product: { sku: q } } } },
+        { unit: { variant: { product: { name: q } } } },
+        { unit: { variant: { product: { nameUk: q } } } },
+        { unit: { lot: { number: q } } },
+        { receipt: { number: q } },
+        { transfer: { number: q } },
+      ],
+    }),
   };
 
   const byName = await getByName();
-  const [t, tr, tu, format, total, movements, cells] = await Promise.all([
+  const [t, tr, tu, tf, tt, format, total, movements, cells] = await Promise.all([
     getTranslations('Movements'),
     getTranslations('Reason'),
     getTranslations('Units'),
+    getTranslations('Filters'),
+    getTranslations('Tips'),
     getFormatter(),
     prisma.movement.count({ where }),
     prisma.movement.findMany({
@@ -135,17 +156,66 @@ export default async function MovementsPage({
       </div>
       <PageHelp page="movements" />
 
-      <MovementFilters
-        cells={cells.map((c) => c.code)}
-        warehouses={scope.current ? undefined : scope.warehouses}
+      <FilterBar
+        fields={[
+          {
+            kind: 'search',
+            param: 'q',
+            label: tf('search'),
+            placeholder: t('searchPlaceholder'),
+            tip: tt('lotSearch'),
+          },
+          ...(scope.current
+            ? []
+            : [
+                {
+                  kind: 'select' as const,
+                  param: 'wh',
+                  label: t('filterWarehouse'),
+                  allLabel: tf('all'),
+                  options: scope.warehouses.map((w) => ({ value: w.code, label: w.name })),
+                  clears: ['cell', 'peer'],
+                },
+              ]),
+          {
+            kind: 'select',
+            param: 'cell',
+            label: t('filterCell'),
+            allLabel: tf('all'),
+            options: cells.map((c) => ({ value: c.code, label: c.code })),
+          },
+          {
+            kind: 'select',
+            param: 'reason',
+            label: t('filterReason'),
+            allLabel: tf('all'),
+            options: Object.values(MovementReason).map((r) => ({ value: r, label: tr(r) })),
+            clears: ['peer'],
+          },
+          ...(isTransfer
+            ? [
+                {
+                  kind: 'select' as const,
+                  param: 'peer',
+                  label: t(
+                    f.reason === 'TRANSFER_IN' ? 'filterFromWarehouse' : 'filterToWarehouse',
+                  ),
+                  allLabel: tf('all'),
+                  options: peerOptions.map((w) => ({ value: w.code, label: w.name })),
+                },
+              ]
+            : []),
+          { kind: 'date', param: 'from', label: tf('dateFrom') },
+          { kind: 'date', param: 'to', label: tf('dateTo') },
+        ]}
       />
 
       {movements.length === 0 ? (
-        f.wh || f.q || f.cell || f.reason || f.from || f.to ? (
+        f.wh || f.q || f.cell || f.reason || f.peer || f.from || f.to ? (
           <EmptyState
             icon={SearchX}
             title={t('empty')}
-            action={{ href: '/movements', label: t('reset') }}
+            action={{ href: '/movements', label: tf('reset') }}
           />
         ) : (
           <EmptyState icon={ArrowLeftRight} title={t('emptyNone')} text={t('emptyNoneText')} />
